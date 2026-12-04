@@ -454,6 +454,10 @@
   background:linear-gradient(135deg,rgba(129,140,248,.2),rgba(167,139,250,.15));
   border-color:rgba(129,140,248,.2); color:var(--accent-primary);
 }
+.dev-row__avatar.device-avatar--photo {
+  width:48px;height:60px;flex:0 0 48px;border:0;border-radius:0;
+  background:none;box-shadow:none;overflow:visible;
+}
 .dev-row .app-row__pkg { font-family:var(--font-sans); font-size:.68rem; }
 .dev-row__check { flex-shrink:0; display:none; color:var(--accent-primary); margin-inline-start:auto; }
 .app-row.is-selected .dev-row__check { display:grid; place-items:center; }

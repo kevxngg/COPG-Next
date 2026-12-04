@@ -50,6 +50,7 @@
   let selectedKey = null;
 
   function close() {
+    const list=$d('#dpList');if(w.DeviceArt)w.DeviceArt.release(list);list.replaceChildren();rowData=[];cb=null;
     const s = sheet();
     if (s) { s.classList.remove('open'); s.style.transition = ''; s.style.transform = ''; }
     if (![...document.querySelectorAll('.bottom-sheet.open')].length) overlay()?.classList.remove('visible');
@@ -61,6 +62,7 @@
 
   function render() {
     const list = $d('#dpList');
+    if(w.DeviceArt)w.DeviceArt.release(list);
     list.innerHTML = '';
     rowData = [];
     const devs = (w.COPG && COPG.listDevices) ? COPG.listDevices() : [];
@@ -83,6 +85,7 @@
         `<span class="dev-row__check">${CHECK_SVG}</span>`;
       row.querySelector('.app-row__label').textContent = d.name;
       row.querySelector('.app-row__pkg').textContent = sub;
+      if(w.DeviceArt)w.DeviceArt.attach(row.querySelector('.dev-row__avatar'),d,{interactiveCredits:false});
       row.addEventListener('click', () => {
         const fn = cb; cb = null;
         close();

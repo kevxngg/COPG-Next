@@ -7,7 +7,7 @@ function present(dev){const props=dev.props||{},entry=catalog[dev.key]||Object.v
  if(dev.key==='PACKAGES_RANDOM_DEVICE')name=I18N.t('device_random');
  return {...dev,name,photo:entry||null};
 }
-let observer=null;
+let observer=null;const photoOptions=new WeakMap();
 function forModel(model){return model==='23129RA5FL'?catalog.PACKAGES_REDMI_NOTE_13_DEVICE:Object.values(catalog).find(p=>p.model&&p.model===model)||null;}
 function lazyCurrent(host){
  const run=async()=>{try{const photo=await w.DevicePhotos.current();if(photo&&host.isConnected)paint(host,photo);}catch(e){/* Keep the lightweight fallback if the bridge is unavailable. */}};
@@ -15,15 +15,15 @@ function lazyCurrent(host){
  if(!observer)observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);if(e.target.isConnected)w.DevicePhotos.current().then(photo=>{if(photo&&e.target.isConnected)paint(e.target,photo);}).catch(()=>{});}},{rootMargin:'80px'});
  observer.observe(host);
 }
-function release(root){if(observer)for(const host of root.querySelectorAll('.device-card__avatar'))observer.unobserve(host);}
-function attach(host,dev){const d=present(dev);let photo=d.photo;
+function release(root){if(observer)for(const host of root.querySelectorAll('.device-card__avatar, .dev-row__avatar'))observer.unobserve(host);}
+function attach(host,dev,options={}){photoOptions.set(host,options);const d=present(dev);let photo=d.photo;
  if(dev.key==='PACKAGES_THISDEVICE_DEVICE'&&dev.model==='23129RA5FL')photo=catalog.PACKAGES_REDMI_NOTE_13_DEVICE;
  if(!photo){if(dev.key==='PACKAGES_THISDEVICE_DEVICE'&&w.DevicePhotos&&w.COPG?.hasBridge())lazyCurrent(host);return;}paint(host,photo);
 }
 function paint(host,photo){const fallback=host.innerHTML,frame=document.createElement('span'),img=document.createElement('img');
  host.classList.add('device-avatar--photo');frame.className='device-photo-frame';frame.style.width='46px';frame.style.height='58px';
  img.loading='lazy';img.decoding='async';img.alt='';img.width=photo.width;img.height=photo.height;img.style.width='100%';img.style.height='100%';img.style.objectFit='contain';img.style.left='0';img.style.top='0';
- img.addEventListener('error',()=>{host.classList.remove('device-avatar--photo');host.innerHTML=fallback;},{once:true});if(photo.author){img.title=photo.name+' — '+photo.author+' · '+photo.license;img.alt=img.title;host.addEventListener('click',e=>{e.stopPropagation();w.Modals?.info({title:photo.name,message:[photo.author,photo.license,photo.filePage,photo.licenseUrl].join('\n')});});}
+ img.addEventListener('error',()=>{host.classList.remove('device-avatar--photo');host.innerHTML=fallback;},{once:true});if(photo.author){img.title=photo.name+' — '+photo.author+' · '+photo.license;img.alt=img.title;if(photoOptions.get(host)?.interactiveCredits!==false)host.addEventListener('click',e=>{e.stopPropagation();w.Modals?.info({title:photo.name,message:[photo.author,photo.license,photo.filePage,photo.licenseUrl].join('\n')});});}
  img.src=photo.src;frame.appendChild(img);host.replaceChildren(frame);
 }
 w.DeviceArt={present,attach,release,forModel};
