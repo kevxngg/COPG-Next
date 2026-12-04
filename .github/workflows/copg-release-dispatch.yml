@@ -12,6 +12,7 @@ on:
 
 jobs:
   dispatch:
+    if: github.repository == 'AlirezaParsi/COPG'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

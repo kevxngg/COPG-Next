@@ -1,0 +1,49 @@
+package com.kevxngg.copg.runtime;
+
+import android.util.Log;
+import org.json.JSONObject;
+
+/** Loaded only in an exact, opted-in app process, before ActivityThread.main. */
+public final class RuntimeInit {
+    private static SimSpoof sim;
+    private static LocationSpoof location;
+    private static RegionSpoof region;
+    private static AppBootstrap bootstrap;
+    private static int requested,installed;
+    private static boolean finished;
+    private static native void setPropertyMask(int mask);
+    static void error(String stage,Throwable error){Log.w("COPGEnvironment",stage+": "+error.getClass().getSimpleName()+": "+error.getMessage());}
+    public static int prepare(String pkg,String text,int allowed) {
+        int mask=0;
+        try {
+            JSONObject profile=new JSONObject(text);
+            bootstrap=new AppBootstrap();
+            // Constructors do contract/argument preflight, not framework mutations.
+            if((allowed&1)!=0)try{sim=new SimSpoof(profile.getJSONObject("sim"));mask|=1;}catch(Throwable e){error("SIM preflight",e);}
+            if((allowed&2)!=0)try{location=new LocationSpoof(pkg,profile.getJSONObject("location"));mask|=2;}catch(Throwable e){error("location preflight",e);}
+            if((allowed&4)!=0)try{region=new RegionSpoof(pkg,profile.getJSONObject("region"));mask|=4;}catch(Throwable e){error("region preflight",e);}
+        }catch(Throwable e){error("runtime profile",e);return 0;}
+        return mask;
+    }
+    interface Installer {void run(Reflect.Changes changes) throws Throwable;}
+    static boolean group(String name,Installer installer) {
+        Reflect.Changes changes=new Reflect.Changes();
+        try{installer.run(changes);Log.i("COPGEnvironment",name+" installed");return true;}
+        catch(Throwable e){changes.rollback();error(name+" install",e);return false;}
+    }
+    public static int install(int ready) {
+        requested=ready;
+        if(ready==0||bootstrap==null)return 0;
+        return group("bootstrap",bootstrap::install)?ready:0;
+    }
+    static void finishInstall() {
+        if(finished)return;finished=true;
+        int mask=0;
+        if((requested&1)!=0&&sim!=null){setPropertyMask(mask|1);if(group("SIM",sim::install))mask|=1;else setPropertyMask(mask);}
+        if((requested&2)!=0&&location!=null){setPropertyMask(mask|2);if(group("location",location::install))mask|=2;else setPropertyMask(mask);}
+        if((requested&4)!=0&&region!=null){setPropertyMask(mask|4);if(group("region",region::install))mask|=4;else setPropertyMask(mask);}
+        installed=mask;setPropertyMask(mask);
+    }
+    static RegionSpoof activeRegion(){return (installed&4)!=0?region:null;}
+    private RuntimeInit(){}
+}

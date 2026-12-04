@@ -14,10 +14,7 @@ function navigateTo(pageKey) {
   if (!prev || !next) return;
 
   prev.classList.remove('active');
-  prev.classList.add('exit-up');
-  setTimeout(() => prev.classList.remove('exit-up'), 350);
-
-  requestAnimationFrame(() => next.classList.add('active'));
+  next.classList.add('active');
 
   $$('.nav-item').forEach(item => {
     const hit = item.dataset.page === pageKey;
@@ -26,6 +23,7 @@ function navigateTo(pageKey) {
   });
 
   State.activePage = pageKey;
+  if (pageKey === 'library' && typeof renderLibrary === 'function') renderLibrary();
   const sa = next.querySelector('.scroll-area');
   if (sa) sa.scrollTop = 0;
 }

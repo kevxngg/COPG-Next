@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/JSON/module/banner.png" width="560" alt="COPG banner" />
 
-# 🎮 COPG — 安卓高级定制与伪装
+# 🎮 COPG Next — 安卓高级定制与伪装
 
 **一个强大的平台，支持设备与应用伪装、系统级控制以及高级 ROM 功能。**
 

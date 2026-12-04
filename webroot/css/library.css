@@ -11,7 +11,7 @@
   display:flex;gap:8px;margin-bottom:10px;
   background:var(--glass-bg);border:1px solid var(--glass-border);
   border-radius:var(--radius-lg);padding:5px;
-  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+
 }
 .inner-tab {
   flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
@@ -26,7 +26,7 @@
 }
 .inner-tab:active { transform:scale(.95); }
 .inner-tab.active { background:var(--bg-surface-3);color:var(--text-primary);box-shadow:0 2px 10px rgba(0,0,0,.3); }
-.inner-tab.active svg { color:var(--accent-primary);filter:drop-shadow(0 0 4px rgba(129,140,248,.5)); }
+.inner-tab.active svg { color:var(--accent-primary); }
 .inner-tab__count {
   font-size:.65rem;font-weight:600;
   background:rgba(129,140,248,.15);color:var(--accent-primary);
@@ -34,7 +34,7 @@
   padding:1px 6px;border-radius:var(--radius-full);line-height:1.4;
 }
 .lib-panel { display:none; }
-.lib-panel.active { display:block;animation:fadeIn var(--dur-med) var(--ease-out); }
+.lib-panel.active { display:block; }
 
 /* ── Search bar ── (solid surface so it stays readable while sticky) */
 .lib-search {
@@ -63,7 +63,7 @@
 .lib-empty {
   text-align:center;color:var(--text-tertiary);
   font-size:.82rem;font-weight:500;padding:32px 16px;
-  animation:fadeIn var(--dur-med) var(--ease-out);
+
 }
 
 /* ── Device list ── */
@@ -72,12 +72,12 @@
   background:var(--glass-bg);border:1px solid var(--glass-border);
   border-radius:var(--radius-lg);padding:14px 16px;
   display:flex;align-items:center;gap:14px;
-  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+
   cursor:pointer;
   transition: background var(--dur-fast) var(--ease-out),
               border-color var(--dur-fast) var(--ease-out),
               transform var(--dur-fast) var(--spring);
-  animation:slideUp var(--dur-med) var(--ease-out) both;
+
 }
 .device-card:hover  { background:var(--glass-bg-hover);border-color:var(--glass-border-active); }
 .device-card:active { transform:scale(.97); }
@@ -100,12 +100,12 @@
   background:var(--glass-bg);border:1px solid var(--glass-border);
   border-radius:var(--radius-lg);padding:12px 14px;
   display:flex;align-items:flex-start;gap:12px;
-  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+
   cursor:pointer;
   transition: background var(--dur-fast) var(--ease-out),
               border-color var(--dur-fast) var(--ease-out),
               transform var(--dur-fast) var(--spring);
-  animation:slideUp var(--dur-med) var(--ease-out) both;
+
 }
 .package-card:hover  { background:var(--glass-bg-hover);border-color:var(--glass-border-active); }
 .package-card:active { transform:scale(.97); }
@@ -217,4 +217,4 @@
 }
 
 /* the panel itself slides a touch when swapping via swipe */
-.lib-panel.active { animation:fadeIn var(--dur-med) var(--ease-out); }
+.lib-panel.active {  }

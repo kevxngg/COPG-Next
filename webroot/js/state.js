@@ -4,9 +4,9 @@
 const State = {
   activePage:   'home',
   activeLibTab: 'devices',
-  theme:        'dark',
+  theme:        'light',
   language:     'en',
-  moduleActive: true,
+  moduleActive: null,
   rootEnv:      '—',
   rootSecondary: [],
   debugLogs:    false,

@@ -18,8 +18,8 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")" && pwd)"
 cd "$REPO"
 
-VERSION="${1:-5.4.0}"
-VERSION_CODE="${2:-540}"
+VERSION="${1:-0.1.0}"
+VERSION_CODE="${2:-1}"
 OUT_DIR="/storage/emulated/0/Download/COPG"
 BUILD_DIR="$REPO/.build"
 STAGE="$BUILD_DIR/module"
@@ -63,15 +63,27 @@ cp -r module/.   "$STAGE/"            # everything that ships at module root: cu
                                       # common/, COPG.json, list.json, META-INF/
 cp -r webroot/.  "$STAGE/webroot/"
 
+# The Java helper is loaded in memory only by selected app processes.
+RUNTIME_DEX="${COPG_RUNTIME_DEX:-$BUILD_DIR/runtime/classes.dex}"
+if [ ! -s "$RUNTIME_DEX" ]; then
+  [ -n "${ANDROID_HOME:-}" ] && [ -n "${JAVA_HOME:-}" ] || die "Set COPG_RUNTIME_DEX to a built classes.dex, or ANDROID_HOME and JAVA_HOME to build runtime/build.py"
+  need python python
+  python runtime/build.py --sdk "$ANDROID_HOME" --jdk "$JAVA_HOME" --output "$BUILD_DIR/runtime"
+fi
+mkdir -p "$STAGE/runtime"
+cp "$RUNTIME_DEX" "$STAGE/runtime/classes.dex"
+cp runtime/NOTICE.md "$STAGE/runtime/NOTICE.md"
+cp -r runtime/third_party "$STAGE/runtime/third_party"
+
 cat > "$STAGE/module.prop" <<EOF
 id=COPG
-name=✨ COPG SPOOF ✨
+name=COPG Next
 version=$VERSION
 versionCode=$VERSION_CODE
-author=AlirezaParsi
+author=AlirezaParsi, kevxngg (COPG Next)
 description=Spoof your device for games/apps to unlock new features.
 support=https://t.me/theaosp
-updateJson=https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/JSON/update.json
+
 minMagisk=20.4
 banner=banner.png
 EOF
@@ -106,7 +118,7 @@ chmod 0644 "$STAGE/COPG.json" "$STAGE/list.json" 2>/dev/null || true
 
 # ── package ──────────────────────────────────────────────────────────────────
 mkdir -p "$OUT_DIR"
-ZIP="$OUT_DIR/COPG-v$VERSION-$ABI.zip"
+ZIP="$OUT_DIR/COPG-Next-v$VERSION-$ABI.zip"
 rm -f "$ZIP"
 ( cd "$STAGE" && zip -r -q -X "$ZIP" . -x '.*' )
 ok "packaged → $ZIP  ($(du -h "$ZIP" | cut -f1))"

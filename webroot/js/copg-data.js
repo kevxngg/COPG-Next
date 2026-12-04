@@ -28,8 +28,8 @@
   // busybox wget (each a single, simple command — no compound shell).
   // COPG.json / list.json live under module/ in the repo; branch stays JSON (this
   // repo is PR'd into JSON), so only the path carries the module/ prefix.
-  const SYNC_CONFIG_URL = 'https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/JSON/module/COPG.json';
-  const SYNC_LIST_URL   = 'https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/JSON/module/list.json';
+  const SYNC_CONFIG_URL = 'https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/module/COPG.json';
+  const SYNC_LIST_URL   = 'https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/module/list.json';
 
   /* ─── KernelSU exec bridge (Promise wrapper, from old.js) ─── */
   function execCommand(command) {
@@ -114,6 +114,9 @@
     { key: '9030pro',    name: 'HiSilicon Kirin 9030 Pro' },
     { key: 'xuanjie_o1', name: 'Xiaomi Xring O1' },
     { key: 'xuanjie_o3', name: 'Xiaomi Xring O3' },
+    { key: '9030s', name: 'HiSilicon Kirin 9030S' },
+    { key: 'dimensity8350', name: 'MediaTek Dimensity 8350' },
+    { key: 'dimensity9400plus', name: 'MediaTek Dimensity 9400+' },
   ];
   let cpuModelsCache = null;
   async function getCpuModels() {
@@ -210,6 +213,7 @@
   let keyOrder = [];   // key insertion order
   let names    = {};   // list.json: cleanPkg -> display name
   let previewUnsaved = false;   // browser-preview edits not persisted
+  const environmentCache = new WeakMap();
 
   /* ─── Device key derivation ─── */
   const deviceKeyFromName = name => `PACKAGES_${name.trim().toUpperCase().replace(/ /g, '_')}_DEVICE`;
@@ -257,7 +261,11 @@
   }
 
   /* ─── Selectors ─── */
-  const nameFor = c => names[c] || c;
+  let packageCatalog=new Map(),catalogRequest=null;
+  const validCatalogPackage=s=>typeof s==='string'&&s.length<=255&&/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/.test(s);
+  function setPackageCatalog(data){const next=new Map();for(const row of Array.isArray(data?.packages)?data.packages:[]){if(next.size>=2000)break;if(!row||!validCatalogPackage(row.package)||next.has(row.package))continue;next.set(row.package,{package:row.package,name:String(row.name||row.package).slice(0,160),deviceKey:typeof row.deviceKey==='string'&&row.deviceKey.startsWith('PACKAGES_')?row.deviceKey:null});}packageCatalog=next;}
+  function loadPackageCatalog(){return catalogRequest||(catalogRequest=readFilePreview('data/package-presets.json').then(raw=>{setPackageCatalog(JSON.parse(raw));return packageCatalog.size;}).catch(()=>{catalogRequest=null;return 0;}));}
+  const nameFor = c => names[c] || packageCatalog.get(c)?.name || c;
 
   function listDevices() {
     const out = [];
@@ -268,15 +276,15 @@
         const games   = Array.isArray(config[pkgKey]) ? config[pkgKey] : [];
         out.push({
           key, pkgKey,
-          name:  props.DEVICE || key.replace('PACKAGES_', '').replace('_DEVICE', ''),
-          model: props.MODEL || 'Unknown',
+          name:  props.NAME || props.DEVICE || key.replace('PACKAGES_', '').replace('_DEVICE', ''),
+          model: props.MODEL || (pkgKey === 'PACKAGES_THISDEVICE' ? sysCache?.deviceModel : '') || '—',
           brand: props.BRAND || '',
           props,
           gameCount: games.length,
         });
       }
     }
-    return out;
+    return w.DeviceArt ? out.map(d => w.DeviceArt.present(d)) : out;
   }
 
   /* Flat package list across devices + cpu_spoof, deduped by clean name.
@@ -302,6 +310,7 @@
         kso: hasTag(raw, 'kso'),
         nolog: hasTag(raw, 'nolog'),
         name: nameFor(c),
+        environment: getEnvironment(c),
       });
     };
     const cpu = config.cpu_spoof || {};
@@ -310,16 +319,49 @@
     for (const key of keyOrder) {
       if (key.startsWith('PACKAGES_') && !key.endsWith('_DEVICE') && Array.isArray(config[key])) {
         const dk = `${key}_DEVICE`;
-        const dn = config[dk]?.DEVICE || key.replace('PACKAGES_', '');
+        const rawName = config[dk]?.NAME || config[dk]?.DEVICE || key.replace('PACKAGES_', '');
+        const dn = w.DeviceArt ? w.DeviceArt.present({key:dk,props:config[dk]||{},name:rawName}).name : rawName;
         config[key].forEach(p => push(p, 'device', key, dn));
       }
     }
+    for (const pkg of Object.keys(config.app_environment || {})) {
+      if (w.EnvironmentConfig && EnvironmentConfig.validPackage(pkg)) push(pkg, 'environment');
+    }
+    // Presets are discoverable recommendations, never native configuration or enabled tags.
+    for(const row of packageCatalog.values())if(!seen.has(row.package))push(row.package,'catalog',row.deviceKey);
     return out;
+  }
+
+  function getEnvironment(pkg) {
+    const saved = config.app_environment?.[pkg];
+    if (w.EnvironmentConfig) {
+      try {
+        if (saved && typeof saved === 'object') {
+          if (!environmentCache.has(saved)) environmentCache.set(saved, EnvironmentConfig.normalize(saved));
+          return JSON.parse(JSON.stringify(environmentCache.get(saved)));
+        }
+        return EnvironmentConfig.normalize({});
+      } catch (_) { return EnvironmentConfig.normalize({}); }
+    }
+    return {sim:{enabled:false},location:{enabled:false},region:{enabled:false}};
+  }
+  function setEnvironment(pkg, input, displayName) {
+    if (!w.EnvironmentConfig || !EnvironmentConfig.validPackage(pkg)) throw Error('Indica un paquete Android exacto, sin comodines.');
+    const normalized = EnvironmentConfig.normalize(input);
+    if (!config.app_environment || typeof config.app_environment !== 'object' || Array.isArray(config.app_environment)) config.app_environment = {};
+    config.app_environment[pkg] = normalized;
+    environmentCache.set(normalized, normalized);
+    if (displayName) names[pkg] = String(displayName).trim();
+    return normalized;
+  }
+  function removeEnvironment(pkg) {
+    if (config.app_environment) delete config.app_environment[pkg];
   }
 
   /* Find which list a clean package currently lives in (for duplicate detection). */
   function locate(cleanName, ignoreClean) {
     if (ignoreClean === cleanName) return '';
+    if (ignoreClean && config.app_environment?.[cleanName]) return w.I18N ? I18N.t('env_profile') : 'App environment';
     const cpu = config.cpu_spoof || {};
     if ((cpu.blacklist || []).some(p => clean(p) === cleanName)) return 'blocklist';
     if ((cpu.cpu_only_packages || []).some(p => clean(p) === cleanName)) return 'CPU only list';
@@ -335,7 +377,7 @@
   function deviceNameExists(name, model, ignoreKey) {
     for (const [key, val] of Object.entries(config)) {
       if (key.endsWith('_DEVICE') && key !== ignoreKey) {
-        if (val.DEVICE === name)  return { field: 'name' };
+        if (String(val.NAME || val.DEVICE || '').trim().toLowerCase() === name.trim().toLowerCase()) return { field: 'name' };
         if (model && val.MODEL === model) return { field: 'model' };
       }
     }
@@ -360,6 +402,8 @@
     const brand = (form.brand || '').trim() || 'Unknown';
     const deviceKey = deviceKeyFromName(name);
     const packageKey = pkgKeyOf(deviceKey);
+    if (editingKey !== deviceKey && (config[deviceKey] !== undefined || config[packageKey] !== undefined)) throw Error('Ya existe un perfil con este nombre.');
+    if (deviceNameExists(name, '', editingKey)) throw Error('Ya existe un perfil con este nombre.');
 
     // Merge over the existing object on edit (not a full rebuild) so keys the
     // form doesn't manage — e.g. a hand-added PROPS:{} object — survive. Spread
@@ -369,7 +413,8 @@
       ? config[editingKey] : {};
     const data = { ...prev };
     data.BRAND = brand;
-    data.DEVICE = name;
+    data.NAME = name;
+    data.DEVICE = editingKey && prev.DEVICE ? prev.DEVICE : name;
     data.MANUFACTURER = (form.manufacturer || '').trim() || 'Unknown';
     data.MODEL = model;
     data.FINGERPRINT = (form.fingerprint || '').trim()
@@ -423,6 +468,8 @@
             dnd, dab, kso, nolog }
      editing: { clean, type, deviceKey } | null  */
   function upsertPackage(form, editing) {
+    const destination=clean(form.pkg.trim());
+    if(editing && editing.clean!==destination && config.app_environment?.[destination])throw Error('El destino ya tiene un perfil de entorno.');
     ensureCpuSpoof();
     const cpu = config.cpu_spoof;
     const cleanName = clean(form.pkg.trim());
@@ -438,7 +485,15 @@
     // Build the tagged package string. Spoof tags (with_cpu/blocked/cow) are device-only;
     // tweak tags (dnd/dab/kso/nolog) apply to device AND cpu_only (controller comfort toggles).
     // with_cpu (mount) and blocked (unmount) are mutually exclusive — with_cpu wins if both.
-    let finalPkg = cleanName;
+    // Editing a supported toggle must not erase imported/future settings.
+    let original = form.pkg.trim();
+    if (editing) {
+      const group = editing.type === 'cpu_only' ? cpu.cpu_only_packages
+        : editing.type === 'blocked' ? cpu.blacklist : config[editing.deviceKey];
+      original = (Array.isArray(group) && group.find(p => clean(p) === editing.clean)) || original;
+    }
+    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'dnd', 'dab', 'kso', 'nolog']);
+    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !t.startsWith('cpu=')));
     if (type === 'device') {
       // CPU spoof writes a single cpu=<key> tag (no redundant 'with_cpu'); the key
       // both enables the mount and picks the profile. Default pick = sd8elite
@@ -475,11 +530,15 @@
 
     // Remove from previous home if type/device changed
     if (oldClean) {
+      if (oldClean !== cleanName && config.app_environment?.[oldClean]) {
+        config.app_environment[cleanName] = config.app_environment[oldClean];
+        delete config.app_environment[oldClean];
+      }
       const bi = cpu.blacklist.findIndex(p => clean(p) === oldClean);
       const ci = cpu.cpu_only_packages.findIndex(p => clean(p) === oldClean);
-      if (bi !== -1 && type !== 'blocked')  cpu.blacklist.splice(bi, 1);
-      if (ci !== -1 && type !== 'cpu_only') cpu.cpu_only_packages.splice(ci, 1);
-      if (oldDevKey && (type !== 'device' || oldDevKey !== newPkgKey) && Array.isArray(config[oldDevKey])) {
+      if (bi !== -1 && (type !== 'blocked' || oldClean !== cleanName)) cpu.blacklist.splice(bi, 1);
+      if (ci !== -1 && (type !== 'cpu_only' || oldClean !== cleanName)) cpu.cpu_only_packages.splice(ci, 1);
+      if (oldDevKey && (type !== 'device' || oldDevKey !== newPkgKey || oldClean !== cleanName) && Array.isArray(config[oldDevKey])) {
         const oi = config[oldDevKey].findIndex(p => clean(p) === oldClean);
         if (oi !== -1) config[oldDevKey].splice(oi, 1);
       }
@@ -516,6 +575,7 @@
   }
 
   function deletePackage(cleanName, type, deviceKey) {
+    removeEnvironment(cleanName);
     ensureCpuSpoof();
     const cpu = config.cpu_spoof;
     if (type === 'blocked') {
@@ -728,15 +788,19 @@
     return { preview: false, name, path };
   }
 
-  // "Sync from GitHub": pull the latest COPG.json + list.json from the repo and
-  // adopt them. Both are fetched BEFORE anything is applied so a half-failed
-  // sync can't leave a mismatched config/list pair; then one save() persists.
+  function mergeCatalogConfig(current,remote){const next=JSON.parse(JSON.stringify(current));for(const [key,value] of Object.entries(remote)){if(!key.startsWith('PACKAGES_')||!key.endsWith('_DEVICE')||!isPlainObject(value)||Object.hasOwn(next,key))continue;next[key]=value;const group=key.slice(0,-7);if(!Object.hasOwn(next,group))next[group]=[];}return next;}
+  // Refresh definitions and names, keeping all local scopes, tags and custom profiles.
+  // Fetch the complete set before changing any in-memory or persisted settings.
   async function syncFromGitHub() {
     if (!hasBridge()) return { saved: false, preview: true, synced: [] };
     const cfg = await fetchRemoteJson(SYNC_CONFIG_URL);   // throws → caller shows fail toast
     const lst = await fetchRemoteJson(SYNC_LIST_URL);
-    applyConfigObject(cfg);
-    applyNamesObject(lst);
+    const cat=await fetchRemoteJson('https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/webroot/data/package-presets.json');
+    if(!Array.isArray(cat.packages))throw Error('Invalid package catalog');
+    const merged=mergeCatalogConfig(config,cfg);
+    applyConfigObject(merged);
+    applyNamesObject({...lst,...names});
+    setPackageCatalog(cat);
     const res = await save();
     return { ...res, synced: ['config', 'list'] };
   }
@@ -876,6 +940,10 @@
     sysCache = {
       androidVer: android ? `${android}${sdk ? ` (API ${sdk})` : ''}` : '—',
       sdk,
+      deviceModel: propOf(props, 'ro.product.model'),
+      deviceBrand: propOf(props, 'ro.product.brand'),
+      deviceManufacturer: propOf(props, 'ro.product.manufacturer'),
+      deviceCode: propOf(props, 'ro.product.device'),
       abi: abi || '—',
       fingerprint: propOf(props, 'ro.build.fingerprint'),
       kernel: kernel.trim() || '—',
@@ -954,8 +1022,15 @@
          ' bridge=' + hasBridge());
   }
 
-  async function getInstalledPackages() {
-    if (installedCache) return installedCache;
+  let installedPending = null;
+  function getInstalledPackages() {
+    if (installedCache) return Promise.resolve(installedCache);
+    if (!installedPending) {
+      installedPending = enumerateInstalledPackages().finally(() => { installedPending = null; });
+    }
+    return installedPending;
+  }
+  async function enumerateInstalledPackages() {
     logApis();
     let arr = [], via = '';
     // 1) KernelSU API. Per kernelsu-alt, ksu.listPackages(type) is SYNCHRONOUS
@@ -1074,6 +1149,7 @@
             if (i.flags != null) { sawSystemFlag = true; if (flagsAreSystem(i.flags)) system.add(pkg); }
             n++;
           }
+          if ((n % 16) === 0) await new Promise(requestAnimationFrame);
         } catch (_) { /* skip this app */ }
       }
       dlog('enrich: $packageManager.getApplicationInfo → ' + n + ' apps', 'info');
@@ -1205,8 +1281,10 @@
     loadAll,
     // selectors
     listDevices, listPackages, nameFor, locate, deviceNameExists,
+    setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage,
+    getEnvironment, setEnvironment, removeEnvironment,
     // persistence
     save, exportText,
     // backup / restore

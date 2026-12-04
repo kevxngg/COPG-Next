@@ -1,11 +1,11 @@
 schemaVersion: 1
 id: COPG
-name: COPG
-summary: "Advanced Android customization & spoofing — per-app device, CPU, GPU, Build, SIM, DRM and ID control with a WebUI."
+name: COPG Next
+summary: "Per-app Build, CPU, Android ID, SIM, location and region settings with a lightweight WebUI."
 description: README.md
 license: Apache-2.0
-homepage: https://vendors.copg.my
-support: https://t.me/TheAOSP
+homepage: https://github.com/kevxngg/COPG-Next
+support: https://github.com/kevxngg/COPG-Next/issues
 icon: webroot/icon.png
 tags:
   - gaming
@@ -19,4 +19,4 @@ compatibility:
     - arm64-v8a
     - armeabi-v7a
 release:
-  assetPattern: "COPG-*.zip"
+  assetPattern: "COPG-Next-*.zip"

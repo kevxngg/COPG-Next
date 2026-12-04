@@ -80,7 +80,7 @@ I18N.register('ar', {
   theme_opt_amoled: 'أسود AMOLED',
 
   /* About */
-  about_module:  'وحدة COPG',
+  about_module:  'وحدة COPG Next',
   about_version: 'الإصدار',
   about_build:   'تاريخ البناء',
   about_vcode:   'رقم الإصدار',

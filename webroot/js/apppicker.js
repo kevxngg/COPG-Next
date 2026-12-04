@@ -46,6 +46,7 @@
 
   let cb = null;
   let loaded = false;
+  let loading = false;
   let rowData = [];            // [{el, label, search, system}]
   let query = '';
   let filter = 'user';         // 'all' | 'user' | 'system' (default: user apps)
@@ -63,8 +64,9 @@
   function showEmpty(msg) { $a('#apEmptyMsg').textContent = msg; $a('#apEmpty').hidden = false; }
   function hideEmpty() { $a('#apEmpty').hidden = true; }
 
-  function render(apps) {
+  async function render(apps) {
     const list = $a('#apList');
+    if (w.Icons && Icons.release) Icons.release(list);
     list.innerHTML = '';
     rowData = [];
     if (!apps.length) {
@@ -72,8 +74,9 @@
       return;
     }
     hideEmpty();
-    const frag = document.createDocumentFragment();
-    apps.forEach(app => {
+    let frag = document.createDocumentFragment();
+    for (let index = 0; index < apps.length; index++) {
+      const app = apps[index];
       const label = app.label || app.pkg;
       const row = document.createElement('button');
       row.type = 'button';
@@ -93,7 +96,11 @@
       });
       frag.appendChild(row);
       rowData.push({ el: row, label, search: (label + ' ' + app.pkg).toLowerCase(), system: !!app.system });
-    });
+      if ((index + 1) % 24 === 0) {
+        list.appendChild(frag); frag = document.createDocumentFragment(); applyView();
+        await new Promise(requestAnimationFrame);
+      }
+    }
     list.appendChild(frag);
     sortRows();
     applyView();
@@ -122,7 +129,9 @@
     const dir = sortDir === 'za' ? -1 : 1;
     rowData.sort((a, b) => dir * a.label.toLowerCase().localeCompare(b.label.toLowerCase()));
     const list = $a('#apList');
-    rowData.forEach(r => list.appendChild(r.el));
+    const frag = document.createDocumentFragment();
+    rowData.forEach(r => frag.appendChild(r.el));
+    list.appendChild(frag);
   }
 
   function updateSortLabel() {
@@ -140,6 +149,8 @@
   }
 
   async function loadList() {
+    if (loading) return;
+    loading = true;
     const list = $a('#apList');
     hideEmpty();
     list.innerHTML = '<div class="picker-loading"><span class="spin"></span></div>';
@@ -150,8 +161,8 @@
     } catch (err) {
       if (window.logEvent) logEvent('App picker: load failed — ' + err, 'error');
     }
-    render(apps);                       // show immediately (fast labels)
-    loaded = true;
+    await render(apps);                       // show immediately (fast labels)
+    loaded = true; loading = false;
     if (window.logEvent) logEvent('App picker: ' + apps.length + ' apps loaded.', apps.length ? 'success' : 'warn');
     if (apps.length) enrichInBackground(apps.map(a => a.pkg));
   }

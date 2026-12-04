@@ -80,7 +80,7 @@ I18N.register('zh', {
   theme_opt_amoled: 'AMOLED 纯黑',
 
   /* About */
-  about_module:  'COPG 模块',
+  about_module:  'COPG Next 模块',
   about_version: '版本',
   about_build:   '构建日期',
   about_vcode:   '版本号',

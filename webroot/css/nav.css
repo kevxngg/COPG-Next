@@ -14,8 +14,8 @@
 .bottom-nav__dock {
   display:flex;gap:8px;
   background:var(--nav-bg);
-  backdrop-filter:blur(28px) saturate(1.8);
-  -webkit-backdrop-filter:blur(28px) saturate(1.8);
+
+
   border:1px solid var(--glass-border);
   border-radius:var(--radius-xl);padding:6px 12px;
   box-shadow:0 8px 32px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.06) inset;
@@ -51,7 +51,7 @@
   transition:transform var(--dur-med) var(--spring);
 }
 .nav-item.active .nav-item__pill { transform:translateX(-50%) scaleX(1); }
-.nav-item.active svg { filter:drop-shadow(0 0 6px rgba(129,140,248,.6)); }
+.nav-item.active svg {  }
 
 /* ── Tablet / large-screen sizing ──
    The dock self-centers via the base `left:0;right:0;justify-content:center`

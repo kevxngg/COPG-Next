@@ -50,7 +50,7 @@
 .sheet-overlay {
   position:fixed;inset:0;z-index:200;
   background:var(--overlay-bg);
-  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+
   opacity:0;pointer-events:none;
   transition:opacity var(--dur-med) var(--ease-out);
 }
@@ -65,7 +65,7 @@
   padding-bottom:var(--inset-bottom,0px);
   transform:translateY(100%);
   transition:transform var(--dur-slow) var(--spring);
-  will-change:transform;
+
   max-width:480px;margin:0 auto;
 }
 .bottom-sheet.open { transform:translateY(0); }

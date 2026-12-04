@@ -424,7 +424,7 @@
 .picker-empty {
   position:absolute; inset:0; display:grid; place-content:center; justify-items:center;
   gap:10px; pointer-events:none; color:var(--text-tertiary);
-  animation:fadeIn var(--dur-med) var(--ease-out);
+
 }
 .picker-empty[hidden] { display:none; }
 .picker-empty svg { opacity:.6; }

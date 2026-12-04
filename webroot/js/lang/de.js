@@ -80,7 +80,7 @@ I18N.register('de', {
   theme_opt_amoled: 'AMOLED-Schwarz',
 
   /* About */
-  about_module:  'COPG-Modul',
+  about_module:  'COPG Next-Modul',
   about_version: 'Version',
   about_build:   'Build-Datum',
   about_vcode:   'Versionscode',

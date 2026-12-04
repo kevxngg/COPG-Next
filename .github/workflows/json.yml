@@ -17,7 +17,7 @@ on:
         description: 'Branch to build from'
         type: string
         required: true
-        default: 'rewrite'
+        default: 'JSON'
       title:
         description: 'Custom title for Telegram message'
         type: string
@@ -71,7 +71,7 @@ jobs:
             exit 1
           fi
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
           mkdir -p $ANDROID_HOME/ndk
           wget https://dl.google.com/android/repository/android-ndk-r29-linux.zip -O ndk.zip
           unzip -q ndk.zip -d $ANDROID_HOME/ndk
@@ -91,19 +91,19 @@ jobs:
       - name: Build Unified Controller (All Architectures)
         run: |
           echo "Building ARM64..."
-          ${{ env.NDK_PATH }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang++ \
+          ${{ env.NDK_PATH }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang++ \
             -std=c++17 -O3 -Os -fPIE -pie -static-libstdc++ \
             -fdata-sections -ffunction-sections -Wl,--gc-sections \
             -I src/include src/unified_controller.cpp -o controller_arm64
-          
+
           echo "Building ARMv7..."
-          ${{ env.NDK_PATH }}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi34-clang++ \
+          ${{ env.NDK_PATH }}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi29-clang++ \
             -std=c++17 -O3 -Os -fPIE -pie -static-libstdc++ \
             -fdata-sections -ffunction-sections -Wl,--gc-sections \
             -I src/include src/unified_controller.cpp -o controller_armv7
-          
+
           echo "Building x86_64..."
-          ${{ env.NDK_PATH }}/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android34-clang++ \
+          ${{ env.NDK_PATH }}/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android29-clang++ \
             -std=c++17 -O3 -Os -fPIE -pie -static-libstdc++ \
             -fdata-sections -ffunction-sections -Wl,--gc-sections \
             -I src/include src/unified_controller.cpp -o controller_x86_64
@@ -122,7 +122,7 @@ jobs:
           cmake -S . -B ../build/arm64-v8a \
             -DCMAKE_TOOLCHAIN_FILE=${{ env.NDK_PATH }}/build/cmake/android.toolchain.cmake \
             -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-34 \
+            -DANDROID_PLATFORM=android-29 \
             -DCMAKE_MAKE_PROGRAM=/usr/bin/make
           cmake --build ../build/arm64-v8a
 
@@ -133,7 +133,7 @@ jobs:
           cmake -S . -B ../build/armeabi-v7a \
             -DCMAKE_TOOLCHAIN_FILE=${{ env.NDK_PATH }}/build/cmake/android.toolchain.cmake \
             -DANDROID_ABI=armeabi-v7a \
-            -DANDROID_PLATFORM=android-34 \
+            -DANDROID_PLATFORM=android-29 \
             -DCMAKE_MAKE_PROGRAM=/usr/bin/make
           cmake --build ../build/armeabi-v7a
 
@@ -144,13 +144,20 @@ jobs:
           cmake -S . -B ../build/x86_64 \
             -DCMAKE_TOOLCHAIN_FILE=${{ env.NDK_PATH }}/build/cmake/android.toolchain.cmake \
             -DANDROID_ABI=x86_64 \
-            -DANDROID_PLATFORM=android-34 \
+            -DANDROID_PLATFORM=android-29 \
             -DCMAKE_MAKE_PROGRAM=/usr/bin/make
           cmake --build ../build/x86_64
+
+      - name: Build per-app environment runtime
+        run: python3 runtime/build.py --sdk "$ANDROID_HOME" --jdk "$JAVA_HOME" --output build/runtime
 
       - name: Prepare module structure
         run: |
           mkdir -p module/zygisk module/webroot module/common
+          mkdir -p module/runtime
+          cp build/runtime/classes.dex module/runtime/classes.dex
+          cp runtime/NOTICE.md module/runtime/NOTICE.md
+          cp -r runtime/third_party module/runtime/third_party
 
           # Zygisk Libraries
           cp build/arm64-v8a/libspoof.so module/zygisk/arm64-v8a.so
@@ -170,17 +177,17 @@ jobs:
 
           chmod 755 module/customize.sh module/service.sh module/uninstall.sh module/META-INF/com/google/android/update-binary
 
-          VERSION="${{ github.event.inputs.custom_version || '5.4.0' }}"
-          VERSION_CODE="${{ github.event.inputs.custom_version_code || '540' }}"
+          VERSION="${{ github.event.inputs.custom_version || '0.1.0' }}"
+          VERSION_CODE="${{ github.event.inputs.custom_version_code || '1' }}"
           cat > module/module.prop << EOF
           id=COPG
-          name=✨ COPG SPOOF ✨
+          name=COPG Next
           version=$VERSION
           versionCode=$VERSION_CODE
-          author=AlirezaParsi
+          author=AlirezaParsi, kevxngg (COPG Next)
           description=Spoof your device for games/apps to unlock new features.
           support=https://t.me/theaosp
-          updateJson=https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/JSON/update.json
+
           minMagisk=20.4
           banner=banner.png
           EOF
@@ -188,7 +195,7 @@ jobs:
       - name: Package module into ZIP
         run: |
           VERSION=$(grep "version=" module/module.prop | cut -d'=' -f2)
-          ZIP_NAME="COPG-v$VERSION.zip"
+          ZIP_NAME="COPG-Next-v$VERSION.zip"
           cd module
           zip -r "../$ZIP_NAME" .
           cd ..
@@ -234,18 +241,18 @@ jobs:
       - name: Upload Module ZIP as Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: COPG
+          name: COPG-Next
           path: ${{ env.ZIP_NAME }}
 
       - name: Upload ZIP to GitHub Release
         if: github.event.inputs.upload_to_release == 'true'
         run: |
           TAG="v${{ env.VERSION }}"
-          
+
           echo "📝 Preparing release notes for v${{ env.VERSION }}..."
-          
+
           RELEASE_NOTES="## COPG v${{ env.VERSION }}\n\n"
-          
+
           if [ -f "changelog.md" ]; then
             CHANGELOG_SECTION=$(awk -v version="${{ env.VERSION }}" '
               $0 ~ "^## v" version {
@@ -260,7 +267,7 @@ jobs:
                 print
               }
             ' changelog.md)
-            
+
             if [ -n "$CHANGELOG_SECTION" ]; then
               RELEASE_NOTES+="$CHANGELOG_SECTION"
             else
@@ -269,13 +276,13 @@ jobs:
           else
             RELEASE_NOTES+="No changelog file available.\n\n"
           fi
-          
+
           RELEASE_NOTES+="\n---\n"
           RELEASE_NOTES+="**Build Date**: $(date -u +'%Y-%m-%d %H:%M:%S UTC')\n"
           RELEASE_NOTES+="**Branch**: ${{ github.event.inputs.branch }}\n"
           RELEASE_NOTES+="**Commit**: ${{ github.sha }}\n\n"
           RELEASE_NOTES+="Read the full changelog for all versions in [changelog.md](https://github.com/${{ github.repository }}/blob/${{ github.event.inputs.branch }}/changelog.md)"
-          
+
           echo -e "$RELEASE_NOTES" > release_notes.txt
 
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -301,12 +308,12 @@ jobs:
         run: |
           git config --global user.name "github-actions"
           git config --global user.email "github-actions@github.com"
-    
+
           VERSION="${{ env.VERSION }}"
           VERSION_CODE="${{ env.VERSION_CODE || env.VERSION }}"
           ZIP_URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}/${{ env.ZIP_NAME }}"
           CHANGELOG_URL="https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.inputs.branch }}/changelog.md"
-    
+
           cat > update.json << EOF
           {
             "version": "v${VERSION}",
@@ -315,19 +322,19 @@ jobs:
             "changelog": "${CHANGELOG_URL}"
           }
           EOF
-          
+
           git fetch origin
           git checkout JSON
           git pull origin JSON
-    
+
           mv -f update.json update.json.new 2>/dev/null || true
           cp update.json.new update.json 2>/dev/null || cp update.json update.json
           rm -f update.json.new
-    
+
           git add update.json
           git commit -m "Update update.json to v${VERSION}" || echo "No changes to update.json"
           git push origin JSON
-    
+
           echo "✅ update.json updated successfully in JSON branch"
 
       - name: Create Telegram Notification Script
@@ -339,7 +346,7 @@ jobs:
           import os
           import asyncio
           import re
-          
+
           async def send_notification():
               try:
                   bot_token = os.getenv('TELEGRAM_TOKEN')
@@ -352,10 +359,10 @@ jobs:
                   workflow_url = os.getenv('WORKFLOW_RUN_URL')
                   changelog_raw = os.getenv('CHANGELOG', '').strip()
                   is_release = os.getenv('UPLOAD_TO_RELEASE') == 'true'
-                  
+
                   client = TelegramClient('github_bot', 2040, 'b18441a1ff607e10a989891a5462e627')
                   await client.start(bot_token=bot_token)
-                  
+
                   build_type = "🚀 **Release Build**" if is_release else "🔧 **CI Build**"
                   message = (
                       f"✨ **{title}** ✨\n\n"
@@ -364,7 +371,7 @@ jobs:
                       f"▫️ **Branch**: {branch}\n"
                       f"▫️ **Commit**: {commit}\n\n"
                   )
-                  
+
                   telegraph_url = ""
                   if is_release and changelog_raw and not changelog_raw.startswith("No changelog"):
                       telegraph = Telegraph()
@@ -374,7 +381,7 @@ jobs:
                       in_list = False
                       for line in lines:
                           line = line.strip()
-                          if not line: 
+                          if not line:
                               if in_list:
                                   content_html += "</ul>"
                                   in_list = False
@@ -417,9 +424,9 @@ jobs:
                       )
                       telegraph_url = f"https://telegra.ph/{response['path']}"
                       message += f"📋 **[Full Changelog]({telegraph_url})**\n\n"
-                  
+
                   message += f"🔗 [View Workflow Run]({workflow_url})"
-                  
+
                   await client.send_file(
                       chat_id,
                       file=zip_name,
@@ -434,7 +441,7 @@ jobs:
               except Exception as e:
                   print(f"❌ Failed to send notification: {e}")
                   exit(1)
-          
+
           asyncio.run(send_notification())
           PYEOF
 

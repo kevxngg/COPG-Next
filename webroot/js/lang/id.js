@@ -80,7 +80,7 @@ I18N.register('id', {
   theme_opt_amoled: 'AMOLED Hitam',
 
   /* About */
-  about_module:  'Modul COPG',
+  about_module:  'Modul COPG Next',
   about_version: 'Versi',
   about_build:   'Tanggal Build',
   about_vcode:   'Kode Versi',

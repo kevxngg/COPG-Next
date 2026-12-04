@@ -43,7 +43,7 @@ grep_prop() {
 
 print_module_version() {
   print_box_start
-  ui_print "      ✦ COPG Module Version ✦    "
+  ui_print "      ✦ COPG Next Version ✦    "
   print_empty_line
   MODULE_PROP="$MODPATH/module.prop"
   if [ -f "$MODULE_PROP" ]; then
@@ -162,7 +162,7 @@ check_zygisk() {
 
 cleanup_unused_architectures() {
   ABI_LIST=$(getprop ro.product.cpu.abilist)
-  
+
   # IMPORTANT: Check in order from most specific to least specific
   # x86_64 is the most specific (emulators with full compatibility)
   if echo "$ABI_LIST" | grep -q "x86_64"; then
@@ -175,7 +175,11 @@ cleanup_unused_architectures() {
   elif echo "$ABI_LIST" | grep -qE "arm64|armeabi|armv7|arm"; then
     ui_print " 🧹 ARM device - removing x86_64 library..."
     rm -f "$MODPATH/zygisk/x86_64.so" 2>/dev/null
-    ui_print " ✓ Kept: ARM64 + ARM32"
+    if [ -f "$MODPATH/zygisk/armeabi-v7a.so" ]; then
+      ui_print " Kept: ARM64 + ARM32"
+    else
+      ui_print " Kept: ARM64 only"
+    fi
   fi
 
   # Remove all controller source files (we only need 'controller')
@@ -193,13 +197,18 @@ if ! $BOOTMODE; then
   print_failure_and_exit "initial"
 fi
 
-if [ "$API" -lt 26 ]; then
+if [ "$API" -lt 29 ]; then
   print_box_start
   ui_print "      ✦ Installation Error ✦     "
   print_empty_line
   ui_print " ✗ Android Version Too Old!      "
-  ui_print " ➤ Requires Android 9.0+         "
+  ui_print " ➤ Requires Android 10+         "
   print_failure_and_exit "initial"
+fi
+
+if [ ! -s "$MODPATH/runtime/classes.dex" ]; then
+  ui_print "Missing COPG Next environment runtime; installation aborted."
+  INSTALL_SUCCESS=false
 fi
 
 if $INSTALL_SUCCESS; then
@@ -238,7 +247,7 @@ if $INSTALL_SUCCESS; then
           ui_print " ✔ Installed ARM64 Controller     "
           ui_print " ➤ ($ABI)                        "
           CONTROLLER_INSTALLED=true
-          
+
           rm -f "$MODPATH/controller_armv7" "$MODPATH/controller_x86_64" 2>/dev/null
           break
         fi
@@ -255,7 +264,7 @@ if $INSTALL_SUCCESS; then
           ui_print " ✔ Installed ARM32 Controller     "
           ui_print " ➤ ($ABI)                        "
           CONTROLLER_INSTALLED=true
-          
+
           rm -f "$MODPATH/controller_arm64" "$MODPATH/controller_x86_64" 2>/dev/null
           break
         fi
@@ -272,7 +281,7 @@ if $INSTALL_SUCCESS; then
           ui_print " ✔ Installed x86_64 Controller     "
           ui_print " ➤ ($ABI)                        "
           CONTROLLER_INSTALLED=true
-          
+
           rm -f "$MODPATH/controller_arm64" "$MODPATH/controller_armv7" 2>/dev/null
           break
         fi
@@ -315,11 +324,20 @@ fi
         [ -f "$file" ] && chcon u:object_r:system_file:s0 "$file" 2>/dev/null
       done
     fi
-    
+
     # Clean up unused architecture files to reduce module size
     cleanup_unused_architectures
   fi
 
+
+  # Keep this phone's bounded photo cache across upgrades; never copy profiles.
+  if [ "$MODPATH" != "/data/adb/modules/COPG" ] && [ -d "/data/adb/modules/COPG/webroot/device-cache" ]; then
+    mkdir -p "$MODPATH/webroot/device-cache"
+    for cache_file in current.json current.jpg; do
+      [ -f "/data/adb/modules/COPG/webroot/device-cache/$cache_file" ] && cp -f "/data/adb/modules/COPG/webroot/device-cache/$cache_file" "$MODPATH/webroot/device-cache/$cache_file"
+    done
+    chmod 644 "$MODPATH/webroot/device-cache/"* 2>/dev/null
+  fi
 
   if $INSTALL_SUCCESS; then
     print_empty_line

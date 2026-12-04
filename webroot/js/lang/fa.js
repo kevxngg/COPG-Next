@@ -80,7 +80,7 @@ I18N.register('fa', {
   theme_opt_amoled: 'مشکی AMOLED',
 
   /* About (module info) */
-  about_module:  'ماژول COPG',
+  about_module:  'ماژول COPG Next',
   about_version: 'نسخه',
   about_build:   'تاریخ ساخت',
   about_vcode:   'کد نسخه',

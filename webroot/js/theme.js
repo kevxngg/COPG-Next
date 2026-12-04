@@ -117,7 +117,7 @@ window.matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () =
 });
 
 /* ─── Init from saved prefs ─── */
-const _savedTheme = (() => { try { return localStorage.getItem('copg-theme') || 'dark'; } catch(_){ return 'dark'; }})();
+const _savedTheme = (() => { try { return localStorage.getItem('copg-theme') || 'light'; } catch(_){ return 'light'; }})();
 const _savedLang  = (() => { try { return localStorage.getItem('copg-lang')  || 'en';   } catch(_){ return 'en';   }})();
 buildLangSheet();
 applyTheme(_savedTheme);

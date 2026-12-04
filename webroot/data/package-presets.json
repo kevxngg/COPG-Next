@@ -1,0 +1,613 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "repository": "AlirezaParsi/COPG",
+    "revision": "306ec8dceb0c331b145fb400edf78c6618d8b3a9",
+    "release": "v7.8.2",
+    "configSha256": "233b4a2216c049c7e20267e2cb732b7aaab8818687babe867d2dc80d22534097"
+  },
+  "packages": [
+    {
+      "package": "com.epicgames.fortnite",
+      "name": "Fortnite",
+      "deviceKey": "PACKAGES_THISDEVICE",
+      "suggestedTags": [
+        "cpu=sd8elite"
+      ]
+    },
+    {
+      "package": "com.miraclegames.farlight84",
+      "name": "Farlight84",
+      "deviceKey": "PACKAGES_THISDEVICE",
+      "suggestedTags": [
+        "cpu=sd8elite"
+      ]
+    },
+    {
+      "package": "com.bbl.mobilebanking",
+      "name": "Bangkok Bank",
+      "deviceKey": "PACKAGES_THISDEVICE",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.netease.yysls",
+      "name": "Where Winds Meet",
+      "deviceKey": "PACKAGES_THISDEVICE",
+      "suggestedTags": [
+        "gpu=adreno830"
+      ]
+    },
+    {
+      "package": "com.tencent.mhadv",
+      "name": "Monster Hunter Outlanders",
+      "deviceKey": "PACKAGES_THISDEVICE",
+      "suggestedTags": [
+        "gpu=adreno840",
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.mho",
+      "name": "Monster Hunter Outlanders",
+      "deviceKey": "PACKAGES_THISDEVICE",
+      "suggestedTags": [
+        "gpu=adreno840",
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.supercell.brawlstars",
+      "name": "Brawl Stars",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.blizzard.diablo.immortal",
+      "name": "Diablo Immortal",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.netease.newspike",
+      "name": "Blood Strike",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked",
+        "gpu=adreno830"
+      ]
+    },
+    {
+      "package": "com.gamedevltd.destinywarfare",
+      "name": "Infinity Ops",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.pikpok.dr2.play",
+      "name": "Dead Rising 2",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.CarXTech.highWay",
+      "name": "CarX Highway Racing",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.nekki.shadowfight3",
+      "name": "Shadow Fight 3",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.nekki.shadowfightarena",
+      "name": "Shadow Fight Arena",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.gameloft.android.ANMP.GloftA8HM",
+      "name": "Asphalt 8: Airborne",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.nekki.shadowfight",
+      "name": "Shadow Fight 2",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.ea.game.nfs14_row",
+      "name": "Need for Speed: No Limits",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.supercell.squad",
+      "name": "Squad Busters",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.blitzteam.battleprime",
+      "name": "Battle Prime",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.tmgp.gnyx",
+      "name": "High Energy Heroes",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.ss.android.ugc.trill",
+      "name": "TikTok (Global)",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.zhiliaoapp.musically",
+      "name": "TikTok (US)",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.df",
+      "name": "Delta Force Garena",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.levelinfinite.hotta.gp",
+      "name": "Tower of Fantasy",
+      "deviceKey": "PACKAGES_XIAOMI_11T_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.supercell.clashofclans",
+      "name": "Clash of Clans",
+      "deviceKey": "PACKAGES_XIAOMI_11T_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.vng.mlbbvn",
+      "name": "Mobile Legends: Bang Bang VNG",
+      "deviceKey": "PACKAGES_XIAOMI_11T_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.levelinfinite.sgameGlobal",
+      "name": "Arena of Valor (Global)",
+      "deviceKey": "PACKAGES_XIAOMI_13_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.netflix.mediaclient",
+      "name": "Netflix",
+      "deviceKey": "PACKAGES_XIAOMI_13_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.netflix.ninja",
+      "name": "Netflix beta",
+      "deviceKey": "PACKAGES_XIAOMI_13_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.tmgp.sgame",
+      "name": "Honor of Kings (China)",
+      "deviceKey": "PACKAGES_XIAOMI_14",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.riotgames.league.wildrift",
+      "name": "League of Legends: Wild Rift (Global)",
+      "deviceKey": "PACKAGES_ONEPLUS_8_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.riotgames.league.wildrifttw",
+      "name": "League of Legends: Wild Rift (Taiwan)",
+      "deviceKey": "PACKAGES_ONEPLUS_8_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.riotgames.league.wildriftvn",
+      "name": "League of Legends: Wild Rift (Vietnam)",
+      "deviceKey": "PACKAGES_ONEPLUS_8_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.madfingergames.legends",
+      "name": "Madfinger Games: Shadowgun Legends",
+      "deviceKey": "PACKAGES_ROG_PHONE_6D_ULTIMATE",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.pearlabyss.blackdesertm",
+      "name": "Black Desert Mobile",
+      "deviceKey": "PACKAGES_ROG_PHONE_6D_ULTIMATE",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.pearlabyss.blackdesertm.gl",
+      "name": "Black Desert Mobile (Global)",
+      "deviceKey": "PACKAGES_ROG_PHONE_6D_ULTIMATE",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.proximabeta.mf.uamo",
+      "name": "Arena Breakout",
+      "deviceKey": "PACKAGES_BLACK_SHARK_KTUS_A0",
+      "suggestedTags": []
+    },
+    {
+      "package": "com.activision.callofduty.shooter",
+      "name": "Call of Duty: Mobile",
+      "deviceKey": "PACKAGES_LEGION_Y700_(2023)",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.lolm",
+      "name": "League of Legends: Wild Rift (China)",
+      "deviceKey": "PACKAGES_XIAOMI_13",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.proxima.dfm",
+      "name": "Delta Force Mobile",
+      "deviceKey": "PACKAGES_ONEPLUS_13",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.kurogame.wutheringwaves.global",
+      "name": "Wuthering Waves (Global)",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.vng.codmvn",
+      "name": "Call of Duty: Mobile (Vietnam)",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.tmgp.kr.codm",
+      "name": "Call of Duty: Mobile (Korea)",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.codm",
+      "name": "Call of Duty: Mobile (Garena)",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.pubg.krmobile",
+      "name": "PUBG Mobile (Korea)",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.rekoo.pubgm",
+      "name": "PUBG Mobile (Rekoo)",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.tmgp.pubgmhd",
+      "name": "Game for Peace",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.vng.pubgmobile",
+      "name": "PUBG Mobile (Vietnam)",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.ig",
+      "name": "PUBG Mobile (Global)",
+      "deviceKey": "PACKAGES_REDMAGIC_11_PRO",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.ngame.allstar.eu",
+      "name": "Arena of Valor (Europe)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.clashoftitansandroid.india",
+      "name": "Clash of Titans (India)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.kgvn",
+      "name": "Arena of Valor (Vietnam)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.kgid",
+      "name": "Arena of Valor (Indonesia)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.kgth",
+      "name": "Arena of Valor (Thailand)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.ngjp",
+      "name": "Arena of Valor (Japan, Tencent)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.kgtw",
+      "name": "Arena of Valor (Taiwan)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.ngame.chty",
+      "name": "Arena of Valor (China, Tencent)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.kgvntest",
+      "name": "Arena of Valor (Vietnam Test)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.levelinfinite.aov",
+      "name": "Arena of Valor (Global, Level Infinite)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.aovindia",
+      "name": "Arena of Valor (India, Tencent)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.kgms",
+      "name": "Arena of Valor (Malaysia/Singapore)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.tencent.aovjp",
+      "name": "Arena of Valor (Japan, Tencent)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.kgph",
+      "name": "Arena of Valor (Philippines)",
+      "deviceKey": "PACKAGES_REALME_15_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.ea.gp.fifamobile",
+      "name": "EA Sports FC Mobile (FIFA Mobile)",
+      "deviceKey": "PACKAGES_GALAXY_Z_FOLD_5",
+      "suggestedTags": [
+        "cow",
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.pubg.imobile",
+      "name": "PUBG Mobile (India)",
+      "deviceKey": "PACKAGES_GALAXY_TAB_S9_ULTRA",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.gameloft.android.ANMP.GloftA9HM",
+      "name": "Asphalt 9: Legends",
+      "deviceKey": "PACKAGES_SONY_XPERIA_1_III",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.dts.freefireth",
+      "name": "Free Fire",
+      "deviceKey": "PACKAGES_INFINIX_GT_50_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.dts.freefiremax",
+      "name": "Free Fire MAX",
+      "deviceKey": "PACKAGES_INFINIX_GT_50_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.garena.game.ffi",
+      "name": "Free Fire (India)",
+      "deviceKey": "PACKAGES_INFINIX_GT_50_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.mobile.legends",
+      "name": "Mobile Legends: Bang Bang",
+      "deviceKey": "PACKAGES_INFINIX_GT_50_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.mobile.legends.usa",
+      "name": "Mobile Legends: Bang Bang.US",
+      "deviceKey": "PACKAGES_INFINIX_GT_50_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.moonton.mobilelegends.ymzg",
+      "name": "决胜巅峰",
+      "deviceKey": "PACKAGES_INFINIX_GT_50_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.moonton.mobilelegends.samsung",
+      "name": "Mobile Legends: Bang Bang (Samsung Galaxy Store)",
+      "deviceKey": "PACKAGES_INFINIX_GT_50_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.moonton.mobilelegends.huawei",
+      "name": "Mobile Legends: Bang Bang (Huawei AppGallery)",
+      "deviceKey": "PACKAGES_INFINIX_GT_50_PRO_5G",
+      "suggestedTags": [
+        "blocked"
+      ]
+    },
+    {
+      "package": "com.google.android.apps.photos",
+      "name": "Google Photos",
+      "deviceKey": "PACKAGES_PIXEL_XL",
+      "suggestedTags": [
+        "cow"
+      ]
+    }
+  ]
+}

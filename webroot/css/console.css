@@ -39,7 +39,7 @@
 }
 #conLogcat.active .con-dot {
   background:var(--accent-success); box-shadow:0 0 8px rgba(52,211,153,.8);
-  animation:pulse-dot 1.4s var(--ease-out) infinite;
+
 }
 
 /* ── Output ── */
@@ -54,7 +54,7 @@
 .con-line {
   display:flex; gap:8px; align-items:flex-start;
   padding:1px 0; white-space:pre-wrap; word-break:break-word;
-  animation:fadeIn var(--dur-fast) var(--ease-out);
+
 }
 .con-ts  { color:var(--text-tertiary); flex-shrink:0; opacity:.7; -webkit-user-select:none; user-select:none; }
 .con-msg { flex:1; min-width:0; color:var(--text-secondary); }
@@ -92,5 +92,5 @@
   transition:transform var(--dur-fast) var(--spring), filter var(--dur-fast);
 }
 .con-run:active { transform:scale(.9); }
-.con-run:hover  { filter:brightness(1.08); }
+.con-run:hover  {  }
 [data-theme="light"] .con-run { color:#fff; }

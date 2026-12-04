@@ -29,6 +29,7 @@
     State.rootSecondary = info.secondary || [];
     if (typeof info.moduleActive === 'boolean') State.moduleActive = info.moduleActive;
 
+    if (typeof renderDevices === 'function') renderDevices();
     if (typeof populateSysInfo === 'function') populateSysInfo();
     if (typeof populateAbout === 'function')   populateAbout();
     if (typeof updateHeroStatus === 'function') updateHeroStatus();
@@ -40,6 +41,7 @@
     log('Boot: ' + (window.COPG && COPG.hasBridge() ? 'bridge available' : 'no bridge (preview)'), 'info');
     try {
       if (window.COPG && typeof COPG.loadAll === 'function') await COPG.loadAll();
+      if (window.COPG?.loadPackageCatalog) COPG.loadPackageCatalog().then(repaintLibrary);
       log('Config loaded: ' + COPG.listDevices().length + ' devices, ' + COPG.listPackages().length + ' packages.', 'success');
     } catch (err) {
       console.error('COPG.loadAll failed:', err);

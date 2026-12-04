@@ -118,6 +118,7 @@
           </div></label>
         <label class="field"><span class="field__label" data-i18n="pkg_f_name">Display Name</span>
           <input class="field__input" id="pfName" type="text" placeholder="My Game" /></label>
+        <button type="button" class="btn btn--secondary" id="pfEnvironment" data-i18n="env_open">SIM, location and region</button>
 
         <div class="field"><span class="field__label" data-i18n="pkg_f_type">Type</span>
           <div class="seg" id="pfType">
@@ -324,7 +325,7 @@
 
     if (deviceKey) {
       const d = COPG.config[deviceKey] || {};
-      $m('#dfName').value = d.DEVICE || '';
+      $m('#dfName').value = d.NAME || d.DEVICE || '';
       $m('#dfBrand').value = d.BRAND || '';
       $m('#dfModel').value = d.MODEL || '';
       $m('#dfManufacturer').value = d.MANUFACTURER || '';
@@ -610,8 +611,8 @@
     const form = $m('#packageForm');
     clearErrors(form);
     $m('#pfError').hidden = true;
-    editingPkg = pkg ? { clean: pkg.clean, type: pkg.type, deviceKey: pkg.deviceKey } : null;
-    $m('#packageModalTitle').textContent = I18N.t(pkg ? 'pkg_edit_title' : 'pkg_add_title');
+    editingPkg = pkg&&!pkg.catalog ? { clean: pkg.clean, type: pkg.type, deviceKey: pkg.deviceKey } : null;
+    $m('#packageModalTitle').textContent = I18N.t(pkg&&!pkg.catalog ? 'pkg_edit_title' : 'pkg_add_title');
 
     if (pkg) {
       $m('#pfPackage').value = pkg.clean;
@@ -638,6 +639,12 @@
     syncCpuPick();
     openModal('packageModal');
   }
+
+  $m('#pfEnvironment').addEventListener('click', () => {
+    const pkg=$m('#pfPackage').value.trim();
+    if (!EnvironmentConfig.validPackage(pkg)) { showToast(I18N.t('env_choose_package')); $m('#pfPackage').focus(); return; }
+    if(w.AppEnvironment)w.AppEnvironment.open(pkg,$m('#pfName').value,'packageModal');
+  });
 
   $m('#packageForm').addEventListener('submit', async e => {
     e.preventDefault();

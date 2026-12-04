@@ -16,6 +16,7 @@
     sheet.style.transform = '';
     sheet.classList.remove('open');
     if (![...document.querySelectorAll('.bottom-sheet.open')].length) overlay()?.classList.remove('visible');
+    sheet.dispatchEvent(new CustomEvent('sheetdismiss'));
   }
   function snapBack(sheet) {
     sheet.style.transition = 'transform var(--dur-med) var(--spring)';

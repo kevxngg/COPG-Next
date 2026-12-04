@@ -2,11 +2,23 @@
    es.js — Español (Spanish)
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 I18N.register('es', {
+  catalog_available:'Paquete del catálogo',catalog_inactive:'Sin activar',
+  env_title:'Entorno por app', env_open:'SIM, ubicación y región', env_profile:'Entorno por app', env_off:'Sin cambios de entorno',
+  env_choose_package:'Primero elige un paquete Android exacto.', env_package:'Paquete de la aplicación', env_pick:'Elegir app instalada',
+  env_name:'Nombre visible', env_notice:'Android 12 o posterior. Se aplica al volver a iniciar esta app. Las demás apps no cambian.',
+  env_sim:'SIM / operador', env_sim_help:'Operador y país de las SIM existentes. No modifica la SIM física ni el IMEI.',
+  env_operator:'MCC + MNC', env_carrier:'Nombre del operador', env_country:'Código ISO del país', env_virtual:'Simular identidad si no hay una SIM insertada',
+  env_location:'Ubicación', env_location_help:'APIs de ubicación de Android; respeta permisos y proveedores. No cambia tu IP.',
+  env_latitude:'Latitud', env_longitude:'Longitud', env_altitude:'Altitud (m)', env_accuracy:'Precisión (m)', env_interval:'Intervalo de actualización (ms)',
+  env_region:'Región', env_region_help:'Idioma, configuración de recursos y zona horaria dentro de esta app.', env_locale:'Idioma', env_timezone:'Zona horaria',
+  env_save:'Guardar entorno', env_close:'Volver', env_saved:'Entorno guardado. Reinicia la app elegida para aplicarlo.',
   _meta: { name: 'Español', flag: '🇪🇸', dir: 'ltr' },
 
   /* Hero */
   hero_module_id: 'Módulo Zygisk',
   hero_sub:       'Suplantación avanzada de dispositivo y apps',
+  status_preview: 'Vista previa',
+  status_checking: 'Comprobando módulo',
   status_active:   'Activo',
   status_inactive: 'Inactivo',
 
@@ -80,7 +92,7 @@ I18N.register('es', {
   theme_opt_amoled: 'Negro AMOLED',
 
   /* About */
-  about_module:  'Módulo COPG',
+  about_module:  'Módulo COPG Next',
   about_version: 'Versión',
   about_build:   'Fecha de compilación',
   about_vcode:   'Código de versión',
@@ -322,4 +334,29 @@ I18N.register('es', {
   toast_package_deleted: 'Paquete eliminado',
   toast_preview_only:    'Solo vista previa — no guardado en el dispositivo',
   toast_save_failed:     'Error al guardar',
+  place_country: "País",
+  place_region: "Región",
+  place_choose_country: "Elige un país…",
+  place_city: "Elegir ciudad",
+  place_map: "Elegir en el mapa",
+  place_operator: "Elegir operador",
+  place_manual_sim: "Editar datos del operador",
+  place_manual_location: "Coordenadas y precisión",
+  place_offline: "Las ciudades funcionan sin conexión. Abrir el mapa usa Internet.",
+  place_auto_language: "El idioma se ajusta a la región. Puedes elegir otro idioma local o zona horaria.",
+  place_custom_point: "Punto elegido en el mapa",
+  place_search: "Buscar por nombre",
+  place_results: "Se muestran hasta {n} resultados. Escribe para filtrar.",
+  place_empty: "Sin resultados. Prueba otro nombre o usa los datos manuales.",
+  place_loading: "Cargando…",
+  place_catalog_error: "No se pudo cargar el catálogo. Abre el selector otra vez o usa coordenadas manuales.",
+  place_map_title: "Elegir ubicación",
+  place_map_hint: "Toca el mapa o arrastra el marcador. Confirma cuando esté listo.",
+  place_map_error: "Mapa no disponible. Revisa la conexión; puedes usar coordenadas manuales.",
+  place_pin: "Arrastra para elegir la ubicación",
+  place_center: "Marcar centro",
+  place_use: "Usar esta ubicación",
+  place_saving: "Guardando cambios…",
+  device_this: "Este teléfono",
+  device_random: "Perfil aleatorio",
 });

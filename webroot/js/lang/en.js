@@ -2,11 +2,23 @@
    en.js — English (reference language)
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 I18N.register('en', {
+  catalog_available:'Available preset',catalog_inactive:'Not activated',
+  env_title:'App environment', env_open:'SIM, location and region', env_profile:'App environment', env_off:'No environment changes',
+  env_choose_package:'Choose an exact Android package first.', env_package:'Application package', env_pick:'Choose installed app',
+  env_name:'Display name', env_notice:'Android 12+. Changes apply when this app starts again. Other apps are unchanged.',
+  env_sim:'SIM / carrier', env_sim_help:'Carrier and country for existing SIMs. Does not change the physical SIM or IMEI.',
+  env_operator:'MCC + MNC', env_carrier:'Carrier name', env_country:'Country ISO code', env_virtual:'Simulate an identity if no SIM is inserted',
+  env_location:'Location', env_location_help:'Android location APIs; respects app permissions and provider settings. Does not change your IP.',
+  env_latitude:'Latitude', env_longitude:'Longitude', env_altitude:'Altitude (m)', env_accuracy:'Accuracy (m)', env_interval:'Update interval (ms)',
+  env_region:'Region', env_region_help:'Language, resource locale and timezone inside this app.', env_locale:'Language', env_timezone:'Timezone',
+  env_save:'Save environment', env_close:'Back', env_saved:'Environment saved. Restart the selected app to apply.',
   _meta: { name: 'English', flag: '🇬🇧', dir: 'ltr' },
 
   /* Hero */
   hero_module_id: 'Zygisk Module',
   hero_sub:       'Advanced Device & App Spoofing',
+  status_preview: 'Browser preview',
+  status_checking: 'Checking module',
   status_active:   'Active',
   status_inactive: 'Inactive',
 
@@ -80,7 +92,7 @@ I18N.register('en', {
   theme_opt_amoled: 'AMOLED Black',
 
   /* About (module info) */
-  about_module:  'COPG Module',
+  about_module:  'COPG Next Module',
   about_version: 'Version',
   about_build:   'Build Date',
   about_vcode:   'Version Code',
@@ -323,4 +335,29 @@ I18N.register('en', {
   toast_package_deleted: 'Package deleted',
   toast_preview_only:    'Preview only — not saved to device',
   toast_save_failed:     'Save failed',
+  place_country: "Country",
+  place_region: "Region",
+  place_choose_country: "Choose a country…",
+  place_city: "Choose a city",
+  place_map: "Choose on map",
+  place_operator: "Choose an operator",
+  place_manual_sim: "Edit operator details",
+  place_manual_location: "Coordinates and precision",
+  place_offline: "Cities work offline. Opening the map uses Internet.",
+  place_auto_language: "Language follows the selected region. Choose a local language or time zone below.",
+  place_custom_point: "Point selected on map",
+  place_search: "Search by name",
+  place_results: "Showing up to {n} matches. Type to narrow the list.",
+  place_empty: "No matches. Try another name or use manual details.",
+  place_loading: "Loading…",
+  place_catalog_error: "Could not load this catalog. Reopen the selector or use manual coordinates.",
+  place_map_title: "Choose a location",
+  place_map_hint: "Tap the map or drag the pin. Apply when ready.",
+  place_map_error: "Map unavailable. Check your connection; manual coordinates still work.",
+  place_pin: "Drag to choose the location",
+  place_center: "Use center",
+  place_use: "Use this location",
+  place_saving: "Saving changes…",
+  device_this: "This phone",
+  device_random: "Random profile",
 });

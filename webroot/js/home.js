@@ -8,8 +8,9 @@ function updateHeroStatus() {
   const active = State.moduleActive;
   const badge  = $('#heroBadge');
   if (!badge) return;
-  badge.className = `badge badge--${active ? 'active' : 'inactive'}`;
-  const label = active ? I18N.t('status_active') : I18N.t('status_inactive');
+  const preview = !COPG.hasBridge();
+  badge.className = `badge badge--${preview || active === null ? 'neutral' : active ? 'active' : 'inactive'}`;
+  const label = preview ? I18N.t('status_preview') : active === null ? I18N.t('status_checking') : active ? I18N.t('status_active') : I18N.t('status_inactive');
   badge.innerHTML = `<span class="badge__dot"></span>${label}`;
   const envBadge = $('#envBadge');
   if (envBadge) {
@@ -65,28 +66,6 @@ $('#consoleCard')?.addEventListener('keydown', e => {
 });
 
 /* ─── Entrance animation ─── */
-function runEntranceAnim() {
-  const items = [
-    document.querySelector('.hero'),
-    document.querySelector('.stats-grid'),
-    document.querySelector('.sys-card'),
-    document.querySelector('.console-card'),
-  ].filter(Boolean);
-
-  items.forEach((elem, i) => {
-    elem.style.opacity = '0';
-    elem.style.transform = 'translateY(16px)';
-    elem.style.transition = 'opacity 400ms ease, transform 400ms cubic-bezier(0.34,1.56,0.64,1)';
-    setTimeout(() => {
-      elem.style.opacity = '';
-      elem.style.transform = '';
-      setTimeout(() => { elem.style.opacity=''; elem.style.transform=''; elem.style.transition=''; }, 450);
-    }, 80 + i * 70);
-  });
-}
-
-/* ─── Init ─── */
 updateHeroStatus();
 updateStats();
 populateSysInfo();
-runEntranceAnim();

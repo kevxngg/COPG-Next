@@ -34,23 +34,16 @@
   }
   /* Raw <svg> markup for INLINE DOM injection (NOT a data: URI — CSP-safe). */
   function genSVGMarkup(pkg, label) {
-    const [c1, c2] = PALETTE[hash(pkg || label || '?') % PALETTE.length];
+    const [color] = PALETTE[hash(pkg || label || '?') % PALETTE.length];
     const ch = escapeXml(initialOf(label, pkg));
-    const id = 'g' + (hash(pkg || label || '?') % 100000);
-    return (
-      `<svg class="app-icon-img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">` +
-      `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">` +
-      `<stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>` +
-      `<rect width="40" height="40" rx="11" fill="url(#${id})"/>` +
-      `<text x="20" y="21" font-family="system-ui,sans-serif" font-size="19" font-weight="700" ` +
-      `fill="#0A0A12" fill-opacity="0.85" text-anchor="middle" dominant-baseline="central">${ch}</text></svg>`
-    );
+    return `<svg class="app-icon-img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="${color}"/><text x="20" y="21" font-family="system-ui,sans-serif" font-size="18" font-weight="600" fill="#162a2b" text-anchor="middle" dominant-baseline="central">${ch}</text></svg>`;
   }
 
   function safeName(pkg) { return String(pkg).replace(/[^A-Za-z0-9._-]/g, '_'); }
   // Set on refresh() so subsequent local-file <img> bypass the WebView image
   // cache (a deleted file may otherwise serve a stale cached hit).
   let BUST = 0;
+  let revision = 0;
   function localUrl(pkg, bust) {
     const v = bust || BUST;
     return 'icons/' + safeName(pkg) + '.png' + (v ? ('?v=' + v) : '');
@@ -79,6 +72,8 @@
      whole set; timed retries then re-attempt the local file as the worker fills
      them (no extra bridge polling). ── */
   const WATCH = new Map();        // pkg -> { el, label } rows on SVG awaiting a file
+  const ATTEMPTED = new Set();
+  const RETRY_TIMERS = new Set();
   const PENDING = new Set();      // pkgs queued for the next batch
   let batchTimer = null;
   const RETRY_AT = [5000, 13000, 25000, 42000, 65000];  // ms after a batch fires
@@ -87,7 +82,7 @@
     return !!(w.COPG && COPG.batchFetchIcons && COPG.hasBridge && COPG.hasBridge());
   }
   function enqueueBatch(pkg) {
-    if (!bridgeReady()) return;
+    if (!bridgeReady() || ATTEMPTED.has(pkg)) return;
     PENDING.add(pkg);
     clearTimeout(batchTimer);
     batchTimer = setTimeout(flushBatch, 1200);
@@ -95,29 +90,39 @@
   function flushBatch() {
     const pkgs = [...PENDING]; PENDING.clear();
     if (!pkgs.length || !bridgeReady()) return;
-    COPG.batchFetchIcons(pkgs);                  // fire-and-forget, returns fast
-    RETRY_AT.forEach(t => setTimeout(retryWatchers, t));
+    pkgs.forEach(pkg => ATTEMPTED.add(pkg));
+    Promise.resolve(COPG.batchFetchIcons(pkgs)).catch(() => {});                  // fire-and-forget, returns fast
+    RETRY_AT.forEach(t => {
+      const timer = setTimeout(() => { RETRY_TIMERS.delete(timer); retryWatchers(); }, t);
+      RETRY_TIMERS.add(timer);
+    });
   }
   function retryWatchers() {
     if (!WATCH.size) return;
     const bust = Date.now();
-    WATCH.forEach((row, pkg) => tryLocal(row.el, pkg, row.label, bust));
+    WATCH.forEach((row, pkg) => {
+      if (!row.el.isConnected) { WATCH.delete(pkg); return; }
+      tryLocal(row.el, pkg, row.label, bust);
+    });
   }
 
   /* Attempt the local file; success paints it (+clears watcher), failure shows
      the SVG fallback, registers a watcher, and enqueues the pkg for the batch. */
   function tryLocal(el, pkg, label, bust) {
+    if (!el.isConnected) return;
     const img = new Image();
     img.alt = '';
     img.decoding = 'async';
     img.className = 'app-icon-img';
     img.style.opacity = '0';
     img.onload = () => {
+      if (!el.isConnected) return;
       img.style.opacity = '1';
       el.innerHTML = ''; el.appendChild(img);
       WATCH.delete(pkg);
     };
     img.onerror = () => {
+      if (!el.isConnected) return;
       if (!el.firstChild) paintSVG(el, pkg, label);
       else if (!el.querySelector('svg')) paintSVG(el, pkg, label);
       WATCH.set(pkg, { el, label });
@@ -127,12 +132,14 @@
   }
 
   async function resolve(el, pkg, label) {
+    if (!bridgeReady() || !el.isConnected) return;
     // installed apps → bridge icon scheme (instant, always current)
     let installed = false;
     try {
       const set = (w.COPG && COPG.getInstalledPackages) ? await COPG.getInstalledPackages() : null;
       installed = !!(set && set.has(pkg));
     } catch (_) {}
+    if (!el.isConnected) return;
     if (installed) { paintImg(el, `ksu://icon/${pkg}`, pkg, label); return; }
     // non-installed → local file (batch fills it); onerror → SVG + queue batch
     tryLocal(el, pkg, label);
@@ -165,10 +172,20 @@
   /* Wipe cached files + in-memory state so every icon re-downloads fresh.
      Caller repaints the library afterwards (re-runs Icons.load on new rows). */
   async function refresh() {
-    WATCH.clear(); PENDING.clear(); clearTimeout(batchTimer);
+    revision++;
+    WATCH.clear(); PENDING.clear(); ATTEMPTED.clear(); clearTimeout(batchTimer);
+    RETRY_TIMERS.forEach(clearTimeout); RETRY_TIMERS.clear();
     BUST = Date.now();   // cache-bust all subsequent local-file loads
     if (w.COPG && COPG.clearIconCache) { try { await COPG.clearIconCache(); } catch (_) {} }
   }
 
-  w.Icons = { load, genSVGMarkup, refresh };
+  function release(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-icon]').forEach(el => {
+      if (observer) observer.unobserve(el);
+      const row = WATCH.get(el.dataset.pkg);
+      if (row && row.el === el) WATCH.delete(el.dataset.pkg);
+    });
+  }
+  w.Icons = { load, genSVGMarkup, refresh, release, get revision() { return revision; } };
 })(window);

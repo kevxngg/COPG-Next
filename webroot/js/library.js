@@ -14,16 +14,24 @@ const LibQuery = {
 };
 
 const installedSet = () => (window.COPG && COPG.installedSet) ? COPG.installedSet : new Set();
+function openPackageEditor(pkg) {
+  if(pkg.type==='catalog')pkg={...pkg,type:'device',catalog:true};
+  if(pkg.type==='environment'&&window.AppEnvironment)AppEnvironment.open(pkg.clean,pkg.name);
+  else Modals.openPackage(pkg);
+}
 
 /* ─── Inner tab switch ─── */
+const LibraryPaint = { devices: '', packages: '', generation: 0 };
+const libraryVisible = tab => State.activePage === 'library' && State.activeLibTab === tab;
+function renderLibrary() {
+  if (State.activeLibTab === 'packages') renderPackages(); else renderDevices();
+}
+
 function switchLibTab(tabKey) {
   if (tabKey === State.activeLibTab) return;
   State.activeLibTab = tabKey;
-  $$('.inner-tab').forEach(t => t.classList.toggle('active', t.dataset.libTab === tabKey));
-  $$('.lib-panel').forEach(p => {
-    const isActive = p.id === (tabKey === 'devices' ? 'libDevices' : 'libPackages');
-    p.classList.toggle('active', isActive);
-  });
+  LibraryPanels.activate(tabKey);
+  renderLibrary();
 }
 
 $$('.inner-tab').forEach(tab => {
@@ -88,7 +96,11 @@ function renderDevices() {
   if (!list) return;
   const devices = COPG.listDevices();
   const cnt = $('#devTabCount');
-  if (cnt) cnt.textContent = devices.length;
+  if (cnt && cnt.textContent !== String(devices.length)) cnt.textContent = devices.length;
+  if (!libraryVisible('devices')) return;
+  const signature = JSON.stringify([devices, LibQuery.devices, LibQuery.devSort, State.language]);
+  if (signature === LibraryPaint.devices) return;
+  LibraryPaint.devices = signature;
 
   const q = LibQuery.devices.trim().toLowerCase();
   let rows = q
@@ -96,13 +108,14 @@ function renderDevices() {
     : devices;
   rows = sortDevices(rows);
 
+  if (window.DeviceArt) DeviceArt.release(list);
   list.innerHTML = '';
   if (!rows.length) { list.appendChild(libEmpty('empty_devices')); return; }
 
+  const fragment = document.createDocumentFragment();
   rows.forEach((dev, i) => {
     const card = document.createElement('div');
     card.className = 'device-card';
-    card.style.animationDelay = `${Math.min(i * 45, 400)}ms`;
     card.innerHTML = `
       <div class="device-card__avatar">${SVG_PHONE}</div>
       <div class="device-card__info">
@@ -113,7 +126,9 @@ function renderDevices() {
         <button class="card-btn card-btn--edit" aria-label="${I18N.t('act_edit')}">${SVG_EDIT}</button>
         <button class="card-btn card-btn--delete" aria-label="${I18N.t('act_delete')}">${SVG_TRASH}</button>
       </div>`;
-    card.querySelector('.device-card__name').textContent = dev.name;
+    const shown = window.DeviceArt ? DeviceArt.present(dev) : dev;
+    card.querySelector('.device-card__name').textContent = shown.name;
+    if (window.DeviceArt) DeviceArt.attach(card.querySelector('.device-card__avatar'), shown);
     card.querySelector('.device-card__meta').textContent =
       `${I18N.t('dev_model')}: ${dev.model} · ${dev.gameCount} ${I18N.t('dev_apps')}`;
 
@@ -129,8 +144,9 @@ function renderDevices() {
       );
     });
     card.addEventListener('click', e => { spawnRipple(e, card); Modals.openDevice(dev.key); });
-    list.appendChild(card);
+    fragment.appendChild(card);
   });
+  list.appendChild(fragment);
 }
 
 /* ─── Render Packages ─── */
@@ -139,7 +155,11 @@ function renderPackages() {
   if (!list) return;
   const pkgs = COPG.listPackages();
   const cnt = $('#pkgTabCount');
-  if (cnt) cnt.textContent = pkgs.length;
+  if (cnt && cnt.textContent !== String(pkgs.length)) cnt.textContent = pkgs.length;
+  if (!libraryVisible('packages')) return;
+  const signature = JSON.stringify([pkgs, LibQuery.packages, LibQuery.pkgSort, LibQuery.pkgFilter, State.language, [...installedSet()], window.Icons ? Icons.revision : 0]);
+  if (signature === LibraryPaint.packages) return;
+  LibraryPaint.packages = signature;
 
   const set = installedSet();
   const q = LibQuery.packages.trim().toLowerCase();
@@ -147,13 +167,21 @@ function renderPackages() {
   if (q) rows = rows.filter(p => (p.name + ' ' + p.clean).toLowerCase().includes(q));
   rows = sortPackages(rows);
 
+  const generation = ++LibraryPaint.generation;
+  if (window.Icons && Icons.release) Icons.release(list);
   list.innerHTML = '';
+  list.setAttribute('aria-busy', 'false');
   if (!rows.length) { list.appendChild(libEmpty('empty_packages')); return; }
-
-  rows.forEach((pkg, i) => {
+  list.setAttribute('aria-busy', 'true');
+  let cursor = 0;
+  function appendBatch() {
+    if (generation !== LibraryPaint.generation) return;
+    const fragment = document.createDocumentFragment();
+    const end = Math.min(cursor + 20, rows.length);
+    for (; cursor < end; cursor++) {
+    const pkg = rows[cursor];
     const card = document.createElement('div');
     card.className = 'package-card';
-    card.style.animationDelay = `${Math.min(i * 30, 400)}ms`;
     card.innerHTML = `
       <div class="package-card__icon" data-icon></div>
       <div class="package-card__info">
@@ -176,11 +204,14 @@ function renderPackages() {
     if (pkg.type === 'device')        aboveText = pkg.deviceName || '';
     else if (pkg.type === 'cpu_only') aboveText = I18N.t('pkgtype_cpu_only');   // "CPU Spoof"
     else if (pkg.type === 'blocked')  aboveText = I18N.t('pkgtype_blocked');    // "Block CPU Spoof"
+    else if (pkg.type === 'environment') aboveText = I18N.t('env_profile');
+    else if (pkg.type === 'catalog') aboveText = I18N.t('catalog_available');
     if (aboveText) devEl.textContent = aboveText;
     else devEl.remove();
 
     // chips: tags + installed (type now shown above the name, not as a chip)
     const chips = card.querySelector('.package-card__chips');
+    if(pkg.type==='catalog')chips.appendChild(chip('chip--tweak',I18N.t('catalog_inactive')));
     if (pkg.with_cpu)    chips.appendChild(chip('chip--withcpu', pkg.cpuModel ? COPG.cpuModelName(pkg.cpuModel) : I18N.t('tag_withcpu')));
     if (pkg.blocked)     chips.appendChild(chip('chip--blocked', I18N.t('tag_block')));
     if (pkg.cow)         chips.appendChild(chip('chip--cow', I18N.t('tag_cow')));
@@ -190,12 +221,16 @@ function renderPackages() {
     if (pkg.kso)         chips.appendChild(chip('chip--tweak', I18N.t('tag_kso')));
     if (pkg.nolog)       chips.appendChild(chip('chip--tweak', I18N.t('tag_nolog')));
     if (set.has(pkg.clean)) chips.appendChild(chip('chip--installed', I18N.t('badge_installed')));
+    for(const [key,label] of [['sim','env_sim'],['location','env_location'],['region','env_region']]) {
+      if(pkg.environment?.[key]?.enabled)chips.appendChild(chip('chip--tweak',I18N.t(label)));
+    }
+    if(pkg.type==='environment'&&!['sim','location','region'].some(k=>pkg.environment?.[k]?.enabled))chips.appendChild(chip('chip--tweak',I18N.t('env_off')));
 
     // lazy icon
     if (window.Icons) Icons.load(card.querySelector('[data-icon]'), pkg.clean, pkg.name);
 
     card.querySelector('.card-btn--edit').addEventListener('click', e => {
-      e.stopPropagation(); spawnRipple(e, card); Modals.openPackage(pkg);
+      e.stopPropagation(); spawnRipple(e, card); openPackageEditor(pkg);
     });
     card.querySelector('.card-btn--delete').addEventListener('click', e => {
       e.stopPropagation();
@@ -205,9 +240,17 @@ function renderPackages() {
         async () => { COPG.deletePackage(pkg.clean, pkg.type, pkg.deviceKey); await persistAndRefresh(I18N.t('toast_package_deleted')); }
       );
     });
-    card.addEventListener('click', e => { spawnRipple(e, card); Modals.openPackage(pkg); });
-    list.appendChild(card);
-  });
+    if(pkg.type==='catalog')card.querySelector('.card-btn--delete').remove();
+    card.addEventListener('click', e => { spawnRipple(e, card); openPackageEditor(pkg); });
+    fragment.appendChild(card);
+    }
+    list.appendChild(fragment);
+    // A fast tab change can happen while the remaining batches are queued.
+    if (!libraryVisible('packages')) LibraryPanels.syncFocus();
+    if (cursor < rows.length) requestAnimationFrame(appendBatch);
+    else list.setAttribute('aria-busy', 'false');
+  }
+  requestAnimationFrame(appendBatch);
 }
 
 /* ─── Persist + refresh both lists + banner ─── */
@@ -357,14 +400,17 @@ $('#addDeviceBtn')?.addEventListener('click', e => { spawnRipple(e, e.currentTar
 $('#addPackageBtn')?.addEventListener('click', e => { spawnRipple(e, e.currentTarget); Modals.openPackage(null); });
 
 /* ─── Search inputs ─── */
-$('#deviceSearch')?.addEventListener('input', e => { LibQuery.devices = e.target.value; renderDevices(); });
-$('#packageSearch')?.addEventListener('input', e => { LibQuery.packages = e.target.value; renderPackages(); });
+let deviceSearchTimer;
+$('#deviceSearch')?.addEventListener('input', e => { LibQuery.devices = e.target.value; clearTimeout(deviceSearchTimer); deviceSearchTimer = setTimeout(renderDevices, 100); });
+let packageSearchTimer;
+$('#packageSearch')?.addEventListener('input', e => { LibQuery.packages = e.target.value; clearTimeout(packageSearchTimer); packageSearchTimer = setTimeout(renderPackages, 100); });
 
 /* expose refresh so modals can call after saving */
 window.LibRefresh = persistAndRefresh;
 
 /* initial setup + paint */
 buildControls();
+LibraryPanels.activate(State.activeLibTab);
 wireSwipe();
 renderDevices();
 renderPackages();
