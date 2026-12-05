@@ -15,9 +15,9 @@
 #include <system_error>
 #include <dirent.h>
 #include <sys/stat.h>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <cstddef>
+#include <sys/file.h>
+#include <fcntl.h>
+#include <climits>
 #include <cerrno>
 #include <cstring>
 #include <unistd.h>
@@ -1012,20 +1012,25 @@ void signal_handler(int signal) {
 }
 
 // A soft reboot reruns service.sh while the previous controller keeps running.
-// An abstract socket is released by the kernel when its owner dies, so it acts
-// as a stale-proof single-instance lock: the instance that already runs wins.
+// flock() is released by the kernel when its owner dies, so it is stale-proof.
+// The lock file lives next to the executable (the root-only module directory),
+// so unprivileged apps cannot pre-create or hold it, unlike a public abstract
+// socket name. The instance that already runs wins.
 static int acquire_single_instance_lock() {
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    char exe[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (n <= 0) return -1;
+    exe[n] = '\0';
+    std::string path(exe);
+    size_t slash = path.rfind('/');
+    if (slash == std::string::npos) { errno = EINVAL; return -1; }
+    path = path.substr(0, slash) + "/.controller.lock";
+    int fd = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (fd < 0) return -1;
-    sockaddr_un addr{};
-    addr.sun_family = AF_UNIX;
-    static const char kName[] = "copg_next_controller";
-    std::memcpy(addr.sun_path + 1, kName, sizeof(kName) - 1);
-    socklen_t len = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + 1 + sizeof(kName) - 1);
-    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), len) != 0) {
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
         int err = errno;
         close(fd);
-        errno = err;
+        errno = (err == EWOULDBLOCK) ? EADDRINUSE : err;
         return -1;
     }
     return fd;
