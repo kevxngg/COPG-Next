@@ -225,7 +225,11 @@ inline int receiveCpuNamespace(int socket){
         if(waited==child&&WIFEXITED(status)&&WEXITSTATUS(status)==0)result=0;else result=-ECHILD;
     }while(false);
     if(result!=0&&state)cpuStore(&state->result,result);
-    if(state)munmap(state,cpuStateSize);if(profile>=0)close(profile);if(task>=0)close(task);if(pidfd>=0)close(pidfd);if(shared>=0)close(shared);
+    if(state)munmap(state,cpuStateSize);
+    if(profile>=0)close(profile);
+    if(task>=0)close(task);
+    if(pidfd>=0)close(pidfd);
+    if(shared>=0)close(shared);
     return result;
 }
 inline bool sendCpuNamespace(int socket,int shared,std::string_view key,uint64_t inherited,uid_t uid){
