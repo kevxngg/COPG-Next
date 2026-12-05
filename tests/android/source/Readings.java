@@ -51,6 +51,8 @@ final class Readings {
   put(j,"installer",()->c.getPackageManager().getInstallerPackageName(c.getPackageName()));
   put(j,"install_source",()->{android.content.pm.InstallSourceInfo i=c.getPackageManager().getInstallSourceInfo(c.getPackageName());JSONObject x=new JSONObject();x.put("installing",i.getInstallingPackageName());x.put("initiating",i.getInitiatingPackageName());x.put("originating",i.getOriginatingPackageName());x.put("source",i.getPackageSource());x.put("signed",i.getInitiatingPackageSigningInfo()!=null);return x;});
   put(j,"other_installer",()->c.getPackageManager().getInstallerPackageName("com.google.android.gms"));
+  put(j,"widevine",()->drm(new java.util.UUID(0xEDEF8BA979D64ACEL,0xA3C827DCD51D21EDL)));
+  put(j,"clearkey",()->drm(new java.util.UUID(0xE2719D58A985B3C9L,0x781AB030AF78D30EL)));
   put(j,"gsf_id",()->Readings.gsf(c));put(j,"mock_location_setting",()->Settings.Secure.getString(c.getContentResolver(),"mock_location"));
   put(j,"cpuinfo",()->{StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new FileReader("/proc/cpuinfo"))){String line;while((line=r.readLine())!=null)b.append(line).append('\n');}return b.toString();});
   return j;
@@ -91,6 +93,16 @@ final class Readings {
   t.requestCellInfoUpdate(ex,new TelephonyManager.CellInfoCallback(){public void onCellInfo(List<CellInfo> list){try{out[0]=cells(list);}catch(Exception ignored){}done.countDown();}});
   try{done.await(8,java.util.concurrent.TimeUnit.SECONDS);}finally{ex.shutdown();}
   return out[0];
+ }
+ // MediaDrm identity as an app sees it: each property is read separately so one failure does not hide the others.
+ static JSONObject drm(java.util.UUID scheme)throws Exception {
+  JSONObject x=new JSONObject();android.media.MediaDrm d;
+  try{d=new android.media.MediaDrm(scheme);}catch(Exception e){x.put("error",e.getClass().getSimpleName());return x;}
+  try{
+   for(String k:new String[]{"securityLevel","systemId","vendor","version"})try{x.put(k,d.getPropertyString(k));}catch(Exception e){x.put(k,"ERROR:"+e.getClass().getSimpleName());}
+   try{byte[] id=d.getPropertyByteArray("deviceUniqueId");StringBuilder h=new StringBuilder();for(byte b:id)h.append(String.format("%02x",b&0xff));x.put("deviceUniqueId",h.toString());}catch(Exception e){x.put("deviceUniqueId","ERROR:"+e.getClass().getSimpleName());}
+  }finally{d.close();}
+  return x;
  }
  static void write(Context c,String file,JSONObject j){try(FileOutputStream f=c.openFileOutput(file,Context.MODE_PRIVATE)){f.write(j.toString(2).getBytes("UTF-8"));}catch(Exception e){android.util.Log.e("COPGProbe","write",e);}}
 }

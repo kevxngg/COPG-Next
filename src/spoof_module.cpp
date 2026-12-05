@@ -23,6 +23,7 @@
 #include "cpu_namespace.hpp"
 #include "environment_profile.hpp"
 #include "environment_bridge.hpp"
+#include "hook_engine.hpp"
 #include <fstream>
 #include <unordered_map>
 #include <dlfcn.h>
@@ -115,6 +116,8 @@ struct PackageFlags {
     long long cell_lac = 0, cell_ci = 0;
     std::string cell_mcc, cell_mnc;
     bool play_source = false;        // playsrc → own installer reads as com.android.vending
+    bool drm = false;                // drm / drm=L1|L2|L3 / drmid=<hex> / drmsys=<int> → Widevine (hook engine)
+    std::string drm_level = "L1", drm_id, drm_system;
 };
 
 static DeviceInfo current_info;
@@ -506,7 +509,7 @@ public:
             do_android_id=flags.needs_android_id&&(!flags.android_id_exact.empty()||current_info.should_spoof_android_id);
             if(do_android_id)current_info.android_id=flags.android_id_exact.empty()?copg::deriveAndroidId(current_info.android_id,package_name):flags.android_id_exact;
             if(flags.hide_dev)hideDeveloperProperties();
-            const bool google_ids=flags.hide_mock||flags.gsf||flags.gaid||flags.cell||flags.play_source;
+            const bool google_ids=flags.hide_mock||flags.gsf||flags.gaid||flags.cell||flags.play_source||flags.drm;
             if(do_android_id||flags.hide_dev||google_ids){
                 char sdk[PROP_VALUE_MAX]{};__system_property_get("ro.build.version.sdk",sdk);
                 if(std::atoi(sdk)>=31){
@@ -522,12 +525,19 @@ public:
                         if(flags.gaid)identifier["gaid"]=flags.gaid_literal;
                         if(flags.cell)identifier["cell"]={{"lac",flags.cell_lac},{"ci",flags.cell_ci},{"mcc",flags.cell_mcc},{"mnc",flags.cell_mnc}};
                         if(flags.play_source)identifier["play_source"]=true;
+                        if(flags.drm){
+                            // Engine feature: the libraries are read now and loaded only in this app's post stage.
+                            int module=api->getModuleDir();bool engine=false;
+                            if(module>=0){engine=hook_engine.read(module);close(module);}
+                            if(engine)identifier["drm"]={{"level",flags.drm_level},{"id",flags.drm_id},{"system",flags.drm_system}};
+                            else LOGW("[DRM] hook engine files unavailable");
+                        }
                         environment_profile["identifier"]=identifier;
                         environment_package=actual_package;environment_mask|=8;do_environment=true;do_android_id=false;
                     }else LOGW("[AID] compatible provider runtime unavailable");
                 }else{
                     if(flags.hide_dev)LOGW("[DEV] settings hiding requires Android 12+; properties only");
-                    if(google_ids)LOGW("[GID] mock/GSF/GAID/cell/playsrc require Android 12+");
+                    if(google_ids)LOGW("[GID] mock/GSF/GAID/cell/playsrc/drm require Android 12+");
                 }
             }
 
@@ -587,6 +597,10 @@ public:
         if(do_environment) {
             int ready=environment_dex.prepare(env,environment_package,environment_profile.dump(-1,' ',true),environment_mask);
             environment_runtime_props=environment_props;environment_allowed_mask=ready;
+            if((ready&8)&&hook_engine.requested()){
+                int attached=hook_engine.attach(env,environment_dex.runtimeClass(env,"com.kevxngg.copg.runtime.HookEngine"));
+                LOGI("[ENGINE] attach=%d",attached);
+            }
             const bool registered=ready&&environment_dex.registerProperties(env,reinterpret_cast<void*>(environmentApplyProperties));
             if(registered)keep_environment_native=true;else ready=0;
             int scheduled=environment_dex.install(env,ready);
@@ -609,6 +623,7 @@ private:
     json environment_profile;
     std::unordered_map<std::string,json> environment_packages;
     copg::EnvironmentDex environment_dex;
+    copg::HookEngineLoader hook_engine;
     using EnvironmentProp=EnvironmentRuntimeProperty;
     std::vector<EnvironmentProp> environment_props;
     bool prepareEnvironmentProp(const char* name,const std::string& value,int group,bool required=false) {
@@ -782,6 +797,26 @@ private:
             if (!ok) LOGW("[GAID] invalid literal ignored");
             break;
         }
+        // Widevine, original tag format. Any drm tag enables it; an invalid value disables it (fail closed).
+        bool drm_ok = true;
+        for (const auto& tag : tags) {
+            if (tag == "drm") flags.drm = true;
+            else if (tag.rfind("drm=", 0) == 0) {
+                flags.drm = true; flags.drm_level = tag.substr(4);
+                for (char& c : flags.drm_level) if (c == 'l') c = 'L';
+                if (flags.drm_level != "L1" && flags.drm_level != "L2" && flags.drm_level != "L3") drm_ok = false;
+            } else if (tag.rfind("drmid=", 0) == 0) {
+                flags.drm = true; flags.drm_id = tag.substr(6);
+                for (char& c : flags.drm_id) if (c >= 'A' && c <= 'F') c += 32;
+                if (flags.drm_id.empty() || flags.drm_id.size() % 2 || flags.drm_id.size() > 128 ||
+                    !std::all_of(flags.drm_id.begin(), flags.drm_id.end(), [](char c){ return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); })) drm_ok = false;
+            } else if (tag.rfind("drmsys=", 0) == 0) {
+                flags.drm = true; flags.drm_system = tag.substr(7);
+                if (flags.drm_system.empty() || flags.drm_system.size() > 10 ||
+                    !std::all_of(flags.drm_system.begin(), flags.drm_system.end(), [](char c){ return c >= '0' && c <= '9'; })) drm_ok = false;
+            }
+        }
+        if (flags.drm && !drm_ok) { flags.drm = false; LOGW("[DRM] invalid drm value ignored"); }
 
         return flags;
     }

@@ -87,7 +87,7 @@ jobs:
           sudo rm -rf /var/cache/man /var/lib/man-db /usr/share/man 2>/dev/null || true
           echo 'DPkg::Post-Invoke { ":"; };' | sudo tee /etc/apt/apt.conf.d/99noman >/dev/null
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake zip curl imagemagick python3 python3-pip upx-ucl
+          sudo apt-get install -y build-essential cmake ninja-build zip curl imagemagick python3 python3-pip upx-ucl
           pip3 install telethon telegraph requests
 
       - name: Build Unified Controller (All Architectures)
@@ -153,6 +153,11 @@ jobs:
       - name: Build per-app environment runtime
         run: python3 runtime/build.py --sdk "$ANDROID_HOME" --jdk "$JAVA_HOME" --output build/runtime
 
+      - name: Build hook engine from pinned sources (arm64-v8a)
+        run: |
+          python3 tools/fetch-engine.py
+          python3 tools/build-engine.py --ndk "${{ env.NDK_PATH }}" --out build/engine
+
       - name: Prepare module structure
         run: |
           mkdir -p module/zygisk module/webroot module/common
@@ -160,6 +165,12 @@ jobs:
           cp build/runtime/classes.dex module/runtime/classes.dex
           cp runtime/NOTICE.md module/runtime/NOTICE.md
           cp -r runtime/third_party module/runtime/third_party
+
+          # Hook engine: loaded only by apps with an engine feature (Widevine). LGPL notice ships with it.
+          mkdir -p module/engine
+          cp build/engine/liblsplant.so build/engine/libcopghook.so module/engine/
+          cp engine/NOTICE.md engine/sources.json module/engine/
+          cp -r engine/licenses module/engine/licenses
 
           # Zygisk Libraries
           cp build/arm64-v8a/libspoof.so module/zygisk/arm64-v8a.so

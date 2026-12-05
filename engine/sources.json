@@ -1,0 +1,33 @@
+{
+  "_comment": "Hook engine sources, fetched by tools/fetch-engine.py at these exact commits and verified by SHA-256 of the GitHub source tarball. Nothing prebuilt is downloaded.",
+  "lsplant": {
+    "repo": "LSPosed/LSPlant",
+    "commit": "d8b5d1dbb664abc606644036822e4bb64547edf6",
+    "tag": "master 2026-09-09 (last before NDK r30 / import std)",
+    "license": "LGPL-3.0",
+    "sha256": "d640013c09037c2b771a68127b2910076715e639e814864287af5e8e4dcb06c9",
+    "why": "v6.4 fails on current ART mainline (no FixupStaticTrampolines symbol); later commits need NDK r30 and the libcxx prefab"
+  },
+  "dex_builder": {
+    "repo": "LSPosed/DexBuilder",
+    "commit": "ac7fb2230954ee311808bad469b0db501f31bfb8",
+    "license": "LGPL-3.0",
+    "into": "lsplant/lsplant/src/main/jni/external/dex_builder",
+    "sha256": "23fdcd5e92acb74b4d0b1b77554c93077ec7255538d852124c9b794d88284efc"
+  },
+  "parallel_hashmap": {
+    "repo": "greg7mdp/parallel-hashmap",
+    "commit": "0cd57d29a959256ed66b2afdd1009928fc625d09",
+    "license": "Apache-2.0",
+    "into": "lsplant/lsplant/src/main/jni/external/dex_builder/external/parallel_hashmap",
+    "sha256": "88f37e8c06b034e972b65abcd55ebc753d49374be801006d98faec3f16512684"
+  },
+  "shadowhook": {
+    "repo": "bytedance/android-inline-hook",
+    "commit": "5ccd9152b447afc99a139fa58efc6368cd3b7476",
+    "tag": "v1.0.10",
+    "license": "MIT",
+    "sha256": "4ac3d3029ea99d121ba6dcebdbe6f71c4245649834676f6967f570505e61d5f4",
+    "why": "v1.0.10: init only resolves linker symbols; v1.1+ hooks the linker in every process and needs libshadowhook_nothing.so"
+  }
+}

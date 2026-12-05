@@ -247,6 +247,23 @@
             <span class="trow__label"><span data-i18n="pkg_t_playsrc">Fake Play Install Source</span>
               <span class="trow__info" role="button" tabindex="0" data-info="playsrc" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
             <span class="toggle"><input type="checkbox" id="pfPlaysrc"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <label class="trow" id="pfDrmRow">
+            <span class="trow__label"><span data-i18n="pkg_t_drm">Widevine Spoof</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="drm" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfDrm"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <div class="trow-sub trow-sub--stack" id="pfDrmSub" style="display:none">
+            <span class="field__label" data-i18n="drm_level"></span>
+            <div class="seg seg--small" id="pfDrmLevel">
+              <button type="button" class="seg__opt active" data-level="L1">L1</button>
+              <button type="button" class="seg__opt" data-level="L2">L2</button>
+              <button type="button" class="seg__opt" data-level="L3">L3</button>
+            </div>
+              <label class="field"><span class="field__head"><span class="field__label" data-i18n="drm_id_label"></span><span class="field__gen" id="pfDrmIdGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
+                <input class="field__input field__input--mono" id="pfDrmId" maxlength="128" type="text" placeholder="0123456789abcdef…" autocapitalize="off" spellcheck="false" /></label>
+              <label class="field"><span class="field__head"><span class="field__label" data-i18n="drm_sys_label"></span><span class="field__gen" id="pfDrmSysGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
+                <input class="field__input field__input--mono" id="pfDrmSys" maxlength="10" type="text" inputmode="numeric" placeholder="12345" autocapitalize="off" spellcheck="false" /></label>
+            <span class="field__opt" data-i18n="drm_help"></span>
+          </div>
 
           <div class="toggles__head has-divider" id="pfTweakHead" data-i18n="pkg_sec_tweaks">Tweaks</div>
           <label class="trow" id="pfDndRow">
@@ -605,8 +622,8 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow'];
-  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow'];
+  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
   function setType(type) {
@@ -625,7 +642,7 @@
     if (showSpoof) syncAidAvail();              // re-evaluate the AID toggle's seed gate
     syncCpuPick();                              // CPU model row visibility (device + with_cpu)
     syncBootid();
-    syncValueId('Gsf'); syncValueId('Gaid'); syncCell();
+    syncValueId('Gsf'); syncValueId('Gaid'); syncCell(); syncDrm();
   }
   function currentType() {
     return ($m('#pfType .seg__opt.active') || {}).dataset?.type || 'device';
@@ -686,6 +703,7 @@
     gaid:     ['info_gaid_pkg_title', 'info_gaid_pkg_msg'],
     cell:     ['info_cell_title',     'info_cell_msg'],
     playsrc:  ['info_playsrc_title',  'info_playsrc_msg'],
+    drm:      ['info_drm_title',      'info_drm_msg'],
   };
   function openInfo(el, e) {
     e.preventDefault(); e.stopPropagation();    // don't let the row's label toggle the checkbox
@@ -745,6 +763,7 @@
       setValueId('Gsf', pkg.gsf);
       setValueId('Gaid', pkg.gaid);
       setCell(pkg.cell);
+      setDrm(pkg.drm);
       $m('#pfPlaysrc').checked  = !!pkg.playsrc;
       setBootid(pkg.bootid);
       setCpuSelection(pkg.cpuModel || '');
@@ -754,6 +773,7 @@
       setValueId('Gsf', null);
       setValueId('Gaid', null);
       setCell(null);
+      setDrm(null);
       setType('device');
       populateDeviceSelect(null);
       setCpuSelection('');
@@ -830,6 +850,27 @@
     return out;
   }
   $m('#pfCell').addEventListener('change', syncCell);
+
+  /* -- Widevine: reported level, device unique ID and system ID (blank = derived per app) -- */
+  function syncDrm() { $m('#pfDrmSub').style.display = currentType() === 'device' && $m('#pfDrm').checked ? '' : 'none'; }
+  function drmLevel() { return ($m('#pfDrmLevel .seg__opt.active') || {}).dataset?.level || 'L1'; }
+  function setDrmLevel(level) {
+    document.querySelectorAll('#pfDrmLevel .seg__opt').forEach(b => b.classList.toggle('active', b.dataset.level === level));
+  }
+  function setDrm(d) {
+    $m('#pfDrm').checked = !!(d && d.on);
+    setDrmLevel(d && d.on ? d.level : 'L1');
+    $m('#pfDrmId').value = (d && d.id) || '';
+    $m('#pfDrmSys').value = (d && d.sys) || '';
+    syncDrm();
+  }
+  const drmForm = () => ({ on: $m('#pfDrm').checked, level: drmLevel(), id: $m('#pfDrmId').value.trim(), sys: $m('#pfDrmSys').value.trim() });
+  function genDrmId() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); }
+  function genDrmSys() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 90000 + 10000); }
+  document.querySelectorAll('#pfDrmLevel .seg__opt').forEach(b => b.addEventListener('click', () => setDrmLevel(b.dataset.level)));
+  $m('#pfDrm').addEventListener('change', syncDrm);
+  wireGen('pfDrmIdGen', 'pfDrmId', genDrmId);
+  wireGen('pfDrmSysGen', 'pfDrmSys', genDrmSys);
   wireGen('pfBootidGen', 'pfBootidValue', genBootId);
 
   /* ── SIM / location / region cards ── */
@@ -892,6 +933,8 @@
     if($m('#pfGsf').checked&&$m('#pfGsfValue').value.trim()&&!COPG.validGsfId($m('#pfGsfValue').value)){markError($m('#pfGsfValue'),I18N.t('gsf_invalid'));return;}
     if($m('#pfGaid').checked&&$m('#pfGaidValue').value.trim()&&!COPG.validGaid($m('#pfGaidValue').value)){markError($m('#pfGaidValue'),I18N.t('gaid_invalid'));return;}
     if($m('#pfCell').checked&&!COPG.validCell(cellForm())){markError($m('#pfCellLac'),I18N.t('cell_invalid'));return;}
+    if($m('#pfDrm').checked&&$m('#pfDrmId').value.trim()&&!COPG.validDrmId($m('#pfDrmId').value)){markError($m('#pfDrmId'),I18N.t('drm_invalid'));return;}
+    if($m('#pfDrm').checked&&$m('#pfDrmSys').value.trim()&&!COPG.validDrmSys($m('#pfDrmSys').value)){markError($m('#pfDrmSys'),I18N.t('drm_invalid'));return;}
     COPG.upsertPackage({
       pkg: raw, name: $m('#pfName').value, type, deviceKey,
       with_cpu: $m('#pfWithCpu').checked,
@@ -910,6 +953,7 @@
       gsf: valueIdForm('Gsf'),
       gaid: valueIdForm('Gaid'),
       cell: cellForm(),
+      drm: drmForm(),
       playsrc: $m('#pfPlaysrc').checked,
     }, editingPkg);
 

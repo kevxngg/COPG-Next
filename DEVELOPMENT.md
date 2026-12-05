@@ -93,4 +93,8 @@ La consulta externa envía marca/modelo a las APIs de Wikipedia y Wikimedia Comm
 
 El arranque difiere la instalación hasta H.BIND_APPLICATION: el caché de servicios del framework debe inicializarse primero. Las propiedades privadas se confirman por grupo y se restauran si falla su instalación. La biblioteca permanece cargada en procesos con entorno habilitado para mantener válidos los callbacks JNI; no se carga el helper en aplicaciones sin perfil.
 
+### Motor de hooks (`engine/`)
+
+`python tools/fetch-engine.py` descarga LSPlant, DexBuilder, parallel-hashmap y ShadowHook en los commits de `engine/sources.json` y comprueba el SHA-256 de cada tarball (`--record` solo al fijar un commit nuevo). `python tools/build-engine.py` compila `liblsplant.so` y `libcopghook.so` para arm64-v8a con el NDK (CMake 3.28+ y Ninja); `tools/package-module.py --engine-dir .build/engine` los añade al ZIP con `engine/NOTICE.md` y `engine/licenses/`. Solo las apps con una función de motor (hoy `drm`) los cargan; `HookEngine` (Java) expone `install(miembro, Hook, cambios)` y cada instalación se deshace si su grupo falla. La clase `HookEngine.Hook` debe seguir siendo pública: la clase que genera LSPlant vive en otro DEX.
+
 `tests/environment.test.cjs` cubre independencia, validación, persistencia sin pérdida, colisiones al renombrar y caché de zona horaria. `tests/environment-native-tests.cpp` puede compilarse para ARM64 y ejecutarse sin root en Android para verificar validación y ranuras. El diagnóstico físico lee APIs públicas en proceso principal/secundario, junto a un control sin perfil; no usa banderas internas del runtime como prueba de funcionamiento.

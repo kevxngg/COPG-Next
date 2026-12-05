@@ -24,3 +24,21 @@ jobs:
         run: python3 -m py_compile runtime/build.py tools/*.py
       - name: Android ID provider contract fixture
         run: python3 tools/test-identifier-runtime.py
+  engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch pinned hook-engine sources (SHA-256 verified)
+        run: python3 tools/fetch-engine.py
+      - name: Build hook engine with NDK r29
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          wget -q https://dl.google.com/android/repository/android-ndk-r29-linux.zip -O ndk.zip
+          unzip -q ndk.zip -d "$RUNNER_TEMP"
+          python3 tools/build-engine.py --ndk "$RUNNER_TEMP/android-ndk-r29" --out build/engine
+      - name: Engine exports only the bridge and the LSPlant API
+        run: |
+          R="$RUNNER_TEMP/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          test "$($R --dyn-syms build/engine/libcopghook.so | awk '$5=="GLOBAL" && $7!="UND"{print $8}')" = copg_hook_attach
+          ! $R --dyn-syms build/engine/liblsplant.so | awk '$5=="GLOBAL" && $7!="UND"{print $8}' | grep -vE '^_Z(GIW|.*lsplant)'
+          $R -d build/engine/libcopghook.so | grep -q 'NEEDED.*liblsplant.so'

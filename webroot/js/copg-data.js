@@ -111,6 +111,25 @@
     if(!validCell(c))throw Error('Cell tower needs a LAC/TAC (0-16777215) and a cell ID (0-68719476735); MCC 3 digits, MNC 2-3 digits after MCC');
     return 'cell='+[c.lac,c.ci,c.mcc,c.mnc].map(v=>String(v||'').trim()).filter(Boolean).join(',');
   }
+  // Widevine in the original format: drm (= L1) or drm=L1|L2|L3, drmid=<even-length hex>, drmsys=<decimal>.
+  // Blank ID / system ID are derived per device and app by the runtime.
+  const validDrmId=v=>/^([0-9a-f]{2}){1,64}$/.test(String(v||'').trim().toLowerCase());
+  const validDrmSys=v=>/^[0-9]{1,10}$/.test(String(v||'').trim());
+  function drmOf(raw){
+    const t=tagsOf(raw),lv=t.find(x=>x.startsWith('drm=')),id=t.find(x=>x.startsWith('drmid=')),sys=t.find(x=>x.startsWith('drmsys='));
+    return {on:t.includes('drm')||!!lv||!!id||!!sys,level:lv?lv.slice(4).toUpperCase():'L1',id:id?id.slice(6):'',sys:sys?sys.slice(7):''};
+  }
+  function drmTags(d){
+    if(!d||!d.on)return [];
+    const level=String(d.level||'L1').trim().toUpperCase(),id=String(d.id||'').trim().toLowerCase(),sys=String(d.sys||'').trim();
+    if(!/^L[123]$/.test(level))throw Error('Widevine level must be L1, L2 or L3');
+    if(id&&!validDrmId(id))throw Error('Widevine device ID must be hex with an even length (up to 128 digits)');
+    if(sys&&!validDrmSys(sys))throw Error('Widevine system ID must be a number of up to 10 digits');
+    const out=[level==='L1'?'drm':'drm='+level];
+    if(id)out.push('drmid='+id);
+    if(sys)out.push('drmsys='+sys);
+    return out;
+  }
   function bootidTag(b){
     if(!b||!b.on)return '';
     const lit=String(b.literal||'').trim().toLowerCase();
@@ -368,6 +387,7 @@
         gaid: valueTagOf(raw, 'gaid'),
         playsrc: hasTag(raw, 'playsrc'),
         cell: cellOf(raw),
+        drm: drmOf(raw),
         aid: hasTag(raw, 'aid') || validExactAndroidId(exactAndroidIdOf(raw)),
         androidId:exactAndroidIdOf(raw),
         cpuModel: cpuModelOf(raw),
@@ -546,6 +566,7 @@
     const gsfTag=form.type==='device'?valueTag('gsf',form.gsf,validGsfId,'GSF ID must be a positive decimal number'):'';
     const gaidTag=form.type==='device'?valueTag('gaid',form.gaid,validGaid,'Advertising ID must be a UUID'):'';
     const cellTagValue=form.type==='device'?cellTag(form.cell):'';
+    const drmTagValues=form.type==='device'?drmTags(form.drm):[];
     const destination=clean(form.pkg.trim());
     if(editing && editing.clean!==destination && config.app_environment?.[destination])throw Error('El destino ya tiene un perfil de entorno.');
     ensureCpuSpoof();
@@ -570,8 +591,8 @@
         : editing.type === 'blocked' ? cpu.blacklist : config[editing.deviceKey];
       original = (Array.isArray(group) && group.find(p => clean(p) === editing.clean)) || original;
     }
-    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'bootid', 'hidedev', 'mock', 'gsf', 'gaid', 'playsrc', 'dnd', 'dab', 'kso', 'nolog']);
-    const managedValue = ['cpu=', 'aid=', 'bootid=', 'gsf=', 'gaid=', 'cell='];
+    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'bootid', 'hidedev', 'mock', 'gsf', 'gaid', 'playsrc', 'drm', 'dnd', 'dab', 'kso', 'nolog']);
+    const managedValue = ['cpu=', 'aid=', 'bootid=', 'gsf=', 'gaid=', 'cell=', 'drm=', 'drmid=', 'drmsys='];
     let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !managedValue.some(p => t.startsWith(p))));
     if (type === 'device') {
       // CPU spoof writes a single cpu=<key> tag (no redundant 'with_cpu'); the key
@@ -588,6 +609,7 @@
       if (gsfTag)              finalPkg = addTag(finalPkg, gsfTag);
       if (gaidTag)             finalPkg = addTag(finalPkg, gaidTag);
       if (cellTagValue)        finalPkg = addTag(finalPkg, cellTagValue);
+      for (const t of drmTagValues) finalPkg = addTag(finalPkg, t);
       if (form.playsrc)        finalPkg = addTag(finalPkg, 'playsrc');
     }
     // cpu_only entries always mount (they're the global cpu-only list), so they
@@ -1424,7 +1446,7 @@
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage,
-    getEnvironment, setEnvironment, removeEnvironment, validBootId, validGsfId, validGaid, validCell,
+    getEnvironment, setEnvironment, removeEnvironment, validBootId, validGsfId, validGaid, validCell, validDrmId, validDrmSys,
     // persistence
     save, exportText,
     // backup / restore

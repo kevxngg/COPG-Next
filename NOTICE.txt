@@ -2,6 +2,11 @@ COPG original by Alireza Parsi: https://github.com/AlirezaParsi/COPG
 COPG Next changes: https://github.com/kevxngg/COPG-Next
 Base native source: a4880a6c982ec973832ac74439c63e672a9ec279, with local compatibility fixes.
 
+Hook engine (engine/ in the module, loaded only by apps with an engine feature):
+LSPlant (LGPL-3.0, separate unmodified liblsplant.so), DexBuilder (LGPL-3.0), parallel-hashmap
+(Apache-2.0), ShadowHook and xDL (MIT), linux-syscall-support (BSD-3-Clause). Sources, commits,
+how to replace liblsplant.so and full license texts: engine/NOTICE.md and engine/licenses/.
+
 JSON for Modern C++ 3.12.0 (MIT):
 Copyright (c) 2013-2025 Niels Lohmann
 

@@ -86,6 +86,20 @@ public:
         JNINativeMethod native={const_cast<char*>("setPropertyMask"),const_cast<char*>("(I)V"),callback};
         int result=env->RegisterNatives(runtime,&native,1);return clean(env,"setPropertyMask")&&result==0;
     }
+    // Another class of the runtime DEX (same class loader as RuntimeInit). Call between prepare and install.
+    jclass runtimeClass(JNIEnv* env,const char* name) {
+        if(!runtime)return nullptr;
+        jclass cls=env->GetObjectClass(runtime);
+        auto getLoader=method(env,cls,"getClassLoader","()Ljava/lang/ClassLoader;");
+        jclass loaderType=type(env,"java/lang/ClassLoader");
+        auto load=method(env,loaderType,"loadClass","(Ljava/lang/String;)Ljava/lang/Class;");
+        if(!getLoader||!load)return nullptr;
+        jobject loader=env->CallObjectMethod(runtime,getLoader);
+        if(!clean(env,"getClassLoader")||!loader)return nullptr;
+        jstring className=env->NewStringUTF(name);
+        jobject found=env->CallObjectMethod(loader,load,className);
+        return clean(env,name)?(jclass)found:nullptr;
+    }
     int install(JNIEnv* env,int desired) {
         int mask=0;
         if(runtime){auto method=env->GetStaticMethodID(runtime,"install","(I)I");

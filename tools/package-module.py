@@ -7,6 +7,7 @@ p.add_argument('--native-dir',required=True,type=Path)
 p.add_argument('--runtime-dex',required=True,type=Path)
 p.add_argument('--strip-tool',required=True,type=Path)
 p.add_argument('--output',required=True,type=Path)
+p.add_argument('--engine-dir',type=Path,help='liblsplant.so + libcopghook.so from tools/build-engine.py (optional)')
 p.add_argument('--version',default='0.3.0-test1');p.add_argument('--version-code',default=6,type=int)
 a=p.parse_args();root=Path(__file__).resolve().parents[1]
 if not re.fullmatch(r'[0-9A-Za-z._-]{1,50}',a.version) or a.version_code<1:raise ValueError('Invalid version')
@@ -25,6 +26,14 @@ with tempfile.TemporaryDirectory(dir=scratch,prefix='package-') as temp:
   subprocess.run([str(a.strip_tool),'--strip-unneeded',str(f)],check=True)
   files[target]=f.read_bytes()
 files['runtime/classes.dex']=a.runtime_dex.read_bytes()
+if a.engine_dir:
+ # Hook engine, loaded only by apps with an engine feature. LGPL notice and source pointers ship with it.
+ for name in ['liblsplant.so','libcopghook.so']:
+  body=(a.engine_dir/name).read_bytes()
+  if body[:4]!=b'ELF':raise ValueError(name+' is not an ELF library')
+  files['engine/'+name]=body
+ for f in (root/'engine').rglob('*'):
+  if f.is_file() and (f.name in ['NOTICE.md','sources.json'] or 'licenses' in f.parts):files[f.relative_to(root).as_posix()]=f.read_bytes()
 for f in (root/'runtime').rglob('*'):
  if f.is_file() and (f.name=='NOTICE.md' or 'third_party' in f.parts):files[f.relative_to(root).as_posix()]=f.read_bytes()
 for name in ['LICENSE','NOTICE.txt']:files[name]=(root/name).read_bytes()
@@ -43,7 +52,7 @@ for name,body in list(files.items()):
  if name.endswith(('.sh','.prop')) or Path(name).name in ['update-binary','updater-script']:files[name]=body.replace(b'\r\n',b'\n')
 revision=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()
 dirty=bool(subprocess.check_output(['git','-C',str(root),'status','--porcelain'],text=True).strip())
-manifest={'version':a.version,'source_revision':revision,'source_dirty':dirty,'abi':'arm64-v8a','android_min_api':29,'environment_min_api':31,'default_targets':0,'files':{n:hashlib.sha256(b).hexdigest() for n,b in sorted(files.items())}}
+manifest={'hook_engine':bool(a.engine_dir),'version':a.version,'source_revision':revision,'source_dirty':dirty,'abi':'arm64-v8a','android_min_api':29,'environment_min_api':31,'default_targets':0,'files':{n:hashlib.sha256(b).hexdigest() for n,b in sorted(files.items())}}
 files['BUILD-MANIFEST.json']=(json.dumps(manifest,indent=2)+'\n').encode()
 a.output.parent.mkdir(parents=True,exist_ok=True)
 with zipfile.ZipFile(a.output,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
