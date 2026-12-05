@@ -170,10 +170,10 @@ I18N.register('zh', {
   pkg_cpu_default: "Qualcomm Snapdragon 8 Elite",
   pkg_t_aid: "伪装 Android ID",
   info_pkgaid_title: "伪装 Android ID（按应用）",
-  info_pkgaid_msg: "为此应用提供专属的伪造 ANDROID_ID，由所选设备配置的种子加上该包名派生而来——因此每个应用获得不同的 ID，与真实的 Android 8+ 行为一致。模块在应用运行前卸载，因此内存中不会残留任何 COPG 痕迹。",
+
   info_pkgaid_value: "此应用将读取：",
   info_pkgaid_nopkg: "输入包名以预览其 ID。",
-  info_pkgaid_noseed: "所选设备配置没有 Android ID 种子。请在设备配置（Android ID 字段）中添加一个以启用。",
+
 
   /* Backup & Sync */
   lib_backup:           '备份与同步',
@@ -254,7 +254,7 @@ I18N.register('zh', {
   opt_optional:       '（可选）',
   serial_gen:         '生成',
   info_androidid_title: '伪装 Android ID',
-  info_androidid_msg: '让此设备配置下的应用读取伪造的 ANDROID_ID（来自 Settings.Secure 的标识符）。16 位十六进制字符。模块在应用运行前卸载，因此应用内存中不留任何 COPG 痕迹。留空则保留真实 ID。注意：执意的应用仍可通过其他方式读取真实 ID——此项仅改变标准 Settings 查询。',
+
   info_sdk_title:     'SDK Int',
   info_sdk_msg:       'SDK 级别与 Android 版本是配对的——它会根据 Android 版本自动填充。如果设置了与版本不匹配的 SDK，部分应用会检测到不一致并崩溃。仅当模块尚不认识某个全新 Android 版本时才手动编辑。',
 

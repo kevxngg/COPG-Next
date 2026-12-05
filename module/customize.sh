@@ -330,7 +330,35 @@ fi
   fi
 
 
-  # Keep this phone's bounded photo cache across upgrades; never copy profiles.
+  # Preserve the user's exact configuration on upgrades. Shipped defaults are inert.
+  if [ "$MODPATH" != "/data/adb/modules/COPG" ]; then
+    for saved_file in COPG.json list.json; do
+      if [ -s "/data/adb/modules/COPG/$saved_file" ]; then
+        cp -f "/data/adb/modules/COPG/$saved_file" "$MODPATH/$saved_file" || abort "Cannot preserve $saved_file"
+        chmod 644 "$MODPATH/$saved_file"
+        chcon u:object_r:system_file:s0 "$MODPATH/$saved_file" 2>/dev/null
+      fi
+    done
+    # Keep imported CPU data without replacing updated bundled profiles.
+    for metadata in custom-models.json previous-models.json; do
+      [ ! -s "/data/adb/modules/COPG/CPU/$metadata" ] || cp -f "/data/adb/modules/COPG/CPU/$metadata" "$MODPATH/CPU/$metadata"
+    done
+    if [ ! -s "$MODPATH/CPU/previous-models.json" ] && [ -s /data/adb/modules/COPG/CPU/manifest.json ]; then
+      cp -f /data/adb/modules/COPG/CPU/manifest.json "$MODPATH/CPU/previous-models.json"
+    fi
+    for saved_cpu in /data/adb/modules/COPG/CPU/cpuinfo_*; do
+      [ -f "$saved_cpu" ] || continue
+      cpu_name=${saved_cpu##*/}
+      if [ ! -e "$MODPATH/CPU/$cpu_name" ]; then
+        cp -f "$saved_cpu" "$MODPATH/CPU/$cpu_name"
+        chmod 444 "$MODPATH/CPU/$cpu_name"
+        chcon u:object_r:system_file:s0 "$MODPATH/CPU/$cpu_name" 2>/dev/null
+      fi
+    done
+    chmod 644 "$MODPATH/CPU/"*.json 2>/dev/null
+  fi
+
+  # Keep this phone's bounded photo cache across upgrades; never copy app targets from a catalog.
   if [ "$MODPATH" != "/data/adb/modules/COPG" ] && [ -d "/data/adb/modules/COPG/webroot/device-cache" ]; then
     mkdir -p "$MODPATH/webroot/device-cache"
     for cache_file in current.json current.jpg; do

@@ -170,10 +170,10 @@ I18N.register('de', {
   pkg_cpu_default: "Qualcomm Snapdragon 8 Elite",
   pkg_t_aid: "Android ID fälschen",
   info_pkgaid_title: "Android ID fälschen (pro App)",
-  info_pkgaid_msg: "Gibt dieser App ihre eigene gefälschte ANDROID_ID, abgeleitet aus dem Seed des gewählten Geräteprofils plus diesem Paket — so erhält jede App eine andere ID, genau wie es echtes Android 8+ macht. Das Modul wird entladen, bevor die App startet, sodass nichts von COPG im Speicher bleibt.",
+
   info_pkgaid_value: "Diese App liest:",
   info_pkgaid_nopkg: "Paketnamen eingeben, um die ID anzuzeigen.",
-  info_pkgaid_noseed: "Das gewählte Geräteprofil hat keinen Android-ID-Seed. Füge einen im Geräteprofil (Feld Android ID) hinzu, um dies zu aktivieren.",
+
 
   /* Backup & Sync */
   lib_backup:           'Sicherung & Sync',
@@ -254,7 +254,7 @@ I18N.register('de', {
   opt_optional:       '(optional)',
   serial_gen:         'Generieren',
   info_androidid_title: 'Android-ID fälschen',
-  info_androidid_msg: 'Lässt Apps dieses Geräteprofils eine gefälschte ANDROID_ID lesen (die Kennung aus Settings.Secure). 16 Hex-Zeichen. Das Modul entlädt sich vor dem App-Start, sodass nichts von COPG im Speicher der App bleibt. Leer lassen, um die echte ID zu behalten. Hinweis: Eine entschlossene App kann die echte ID anders auslesen — dies ändert nur die Standard-Settings-Abfrage.',
+
   info_sdk_title:     'SDK Int',
   info_sdk_msg:       'SDK-Level und Android-Version gehören zusammen — es wird automatisch aus der Android-Version ausgefüllt. Wenn du ein nicht passendes SDK einstellst, erkennen manche Apps die Abweichung und stürzen ab. Bearbeite es nur von Hand für eine brandneue Android-Version, die das Modul noch nicht kennt.',
 

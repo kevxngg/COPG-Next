@@ -7,6 +7,7 @@
 #include <vector>
 #include <string>
 #include <android/log.h>
+#include "profile_compat.hpp"
 
 namespace copg {
 class EnvironmentDex {
@@ -78,7 +79,7 @@ public:
             mask=env->CallStaticIntMethod(runtime,prepare,env->NewStringUTF(package.c_str()),env->NewStringUTF(profile.c_str()),allowed);
             if(!clean(env))mask=0;
         }while(false);
-        env->PopLocalFrame(nullptr);bytes.clear();return mask&allowed&7;
+        env->PopLocalFrame(nullptr);bytes.clear();return runtimeReadyMask(mask,allowed);
     }
     bool registerProperties(JNIEnv* env,void* callback) {
         if(!runtime)return false;

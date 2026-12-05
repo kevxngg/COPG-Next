@@ -8,8 +8,10 @@ public final class RuntimeInit {
     private static SimSpoof sim;
     private static LocationSpoof location;
     private static RegionSpoof region;
+    private static IdentifierSpoof identifier;
     private static AppBootstrap bootstrap;
-    private static int requested,installed;
+    private static int requested;
+    private static volatile int installed;
     private static boolean finished;
     private static native void setPropertyMask(int mask);
     static void error(String stage,Throwable error){Log.w("COPGEnvironment",stage+": "+error.getClass().getSimpleName()+": "+error.getMessage());}
@@ -22,6 +24,7 @@ public final class RuntimeInit {
             if((allowed&1)!=0)try{sim=new SimSpoof(profile.getJSONObject("sim"));mask|=1;}catch(Throwable e){error("SIM preflight",e);}
             if((allowed&2)!=0)try{location=new LocationSpoof(pkg,profile.getJSONObject("location"));mask|=2;}catch(Throwable e){error("location preflight",e);}
             if((allowed&4)!=0)try{region=new RegionSpoof(pkg,profile.getJSONObject("region"));mask|=4;}catch(Throwable e){error("region preflight",e);}
+            if((allowed&8)!=0)try{identifier=new IdentifierSpoof(profile.getJSONObject("identifier"));mask|=8;}catch(Throwable e){error("identifier preflight",e);}
         }catch(Throwable e){error("runtime profile",e);return 0;}
         return mask;
     }
@@ -42,8 +45,10 @@ public final class RuntimeInit {
         if((requested&1)!=0&&sim!=null){setPropertyMask(mask|1);if(group("SIM",sim::install))mask|=1;else setPropertyMask(mask);}
         if((requested&2)!=0&&location!=null){setPropertyMask(mask|2);if(group("location",location::install))mask|=2;else setPropertyMask(mask);}
         if((requested&4)!=0&&region!=null){setPropertyMask(mask|4);if(group("region",region::install))mask|=4;else setPropertyMask(mask);}
+        if((requested&8)!=0&&identifier!=null&&group("identifier",identifier::install))mask|=8;
         installed=mask;setPropertyMask(mask);
     }
     static RegionSpoof activeRegion(){return (installed&4)!=0?region:null;}
+    static IdentifierSpoof activeIdentifier(){return (installed&8)!=0?identifier:null;}
     private RuntimeInit(){}
 }

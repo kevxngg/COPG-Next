@@ -1,0 +1,1 @@
+package org.json; public class JSONObject { private final String id; public JSONObject(String id){this.id=id;} public String getString(String key){return id;} }

@@ -52,7 +52,7 @@ Hace falta un dispositivo Android con root, un gestor compatible (Magisk, Kernel
 
 Las rutas previstas por los scripts originales son:
 
-- Termux en Android: Bash, clang, zip y llvm; acceso a almacenamiento mediante `termux-setup-storage`. `bash build.sh <version> <versionCode>` compila para la arquitectura del dispositivo. El script intenta instalar herramientas faltantes y usa por defecto la versión inicial 0.1.0 del fork.
+- Termux en Android: Bash, clang, zip y llvm; acceso a almacenamiento mediante `termux-setup-storage`. `bash build.sh <version> <versionCode>` compila para la arquitectura del dispositivo. El script intenta instalar herramientas faltantes y usa por defecto 0.3.0-test1 del fork.
 - Entorno de compilación Linux: el workflow usa JDK 17, SDK Android 36, build-tools 36.0.0, NDK r29, CMake, herramientas C++ y zip. Compila ARM64, ARMv7 y x86_64 con objetivo Android API 29. No equivale a ejecutar `build.sh` directamente en PowerShell.
 
 La base de compilación y los metadatos del fork se alinearon a API 29 (Android 10). Esto debe validarse en un teléfono. Las declaraciones de Android 9 del README upstream archivado no son una promesa de este fork.

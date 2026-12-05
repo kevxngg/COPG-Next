@@ -3,6 +3,9 @@
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 I18N.register('en', {
   catalog_available:'Available preset',catalog_inactive:'Not activated',
+  sync_busy:'Wait for the catalog update to finish, then try again.',
+  aid_exact:'Exact Android ID for this app',aid_exact_help:'16 hexadecimal digits. Leave blank to use the device seed. Applies only when the toggle is enabled.',aid_exact_invalid:'Enter 16 hexadecimal digits.',
+  custom_props:'Custom properties',custom_props_help:'One existing key=value per line. Applies only with COW enabled.',custom_props_invalid:'Check key=value, duplicate keys and the 91-byte limit per value.',
   env_title:'App environment', env_open:'SIM, location and region', env_profile:'App environment', env_off:'No environment changes',
   env_choose_package:'Choose an exact Android package first.', env_package:'Application package', env_pick:'Choose installed app',
   env_name:'Display name', env_notice:'Android 12+. Changes apply when this app starts again. Other apps are unchanged.',
@@ -242,7 +245,7 @@ I18N.register('en', {
   opt_optional:       '(optional)',
   serial_gen:         'Generate',
   info_androidid_title: 'Android ID spoof (per-app)',
-  info_androidid_msg: 'This is a SEED, not the literal ID. Each app on this device profile gets its OWN distinct fake ANDROID_ID (from Settings.Secure), derived from this seed + the app’s package — so no two apps ever share an ID. That matches real Android 8+, which gives every app a different ANDROID_ID on the same device; a shared ID across apps is itself a detection signal. 16 hex characters, stable across reboots. The module unloads before the app runs, so nothing of COPG stays in the app’s memory. Leave empty to keep the real ID. Note: a determined app can still read the real ID by other means — this only changes the standard Settings lookup.',
+  info_androidid_msg: 'Optional 16-hex seed for deriving a different Android ID per app. Enable Android ID in the app editor, where you can also enter an exact value without a seed. The system-wide ID does not change.',
   info_sdk_title:     'SDK Int',
   info_sdk_msg:       'The SDK level and the Android Version are a matched pair — it auto-fills from the Android Version. If you set an SDK that doesn’t match the version, some apps detect the mismatch and crash. Only edit it by hand for a brand-new Android version the module doesn’t know yet.',
 
@@ -296,10 +299,10 @@ I18N.register('en', {
   info_cow_title:      'COW Prop Spoof',
   info_cow_msg:        'Spoofs the device system properties (ro.product.*, ro.build.fingerprint, …) for this app so even its native code sees the fake device. Stealth: the values are written into a private copy-on-write view of the property area and the module unloads before the app runs, so nothing of COPG stays in the app’s memory — safe against anti-cheat memory scans. Use it for games that read props natively.',
   info_pkgaid_title:   'Spoof Android ID (per-app)',
-  info_pkgaid_msg:     'Gives this app its own fake ANDROID_ID, derived from the selected device profile’s seed plus this package — so every app gets a different ID, matching how real Android 8+ works. The module unloads before the app runs, so nothing of COPG stays in its memory.',
+  info_pkgaid_msg: 'Changes the standard ANDROID_ID read for this app. Use an exact value or derive one from its profile seed and package. On Android 12+, a COPG component stays in this process while the app runs. Other apps keep their own values.',
   info_pkgaid_value:   'This app will read:',
   info_pkgaid_nopkg:   'Enter a package name to preview its ID.',
-  info_pkgaid_noseed:  'The selected device profile has no Android ID seed. Add one in the device profile (Android ID field) to enable this.',
+  info_pkgaid_noseed: 'Enter an exact 16-hex Android ID or choose a device profile with a seed.',
   info_dnd_title:      'Do Not Disturb',
   info_dnd_msg:        'Silences calls and notifications while you’re in this game, so nothing interrupts your match. Your normal setting comes back when you leave.',
   info_dab_title:      'Disable Auto-Brightness',

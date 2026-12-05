@@ -19,6 +19,7 @@
 #include <zygisk.hpp>
 #include "json.hpp"
 #include "profile_compat.hpp"
+#include "cpu_namespace.hpp"
 #include "environment_profile.hpp"
 #include "environment_bridge.hpp"
 #include <fstream>
@@ -84,7 +85,7 @@ struct DeviceInfo {
     std::string fingerprint;
     std::string product;
     std::string android_version;
-    int sdk_int;
+    int sdk_int = 0;
     bool should_spoof_android_version = false;
     bool should_spoof_sdk_int = false;
     std::string serial;                       // Build.SERIAL spoof (optional, per device profile)
@@ -96,6 +97,7 @@ struct DeviceInfo {
 };
 
 struct PackageFlags {
+    std::string android_id_exact;
     std::string cpu_model = "sd8elite";
     bool needs_android_id = false;
     bool needs_device_spoof = false;
@@ -197,35 +199,8 @@ static bool ipc_readU64(int fd, uint64_t& v) {
 // Companion (runs as root)
 // ─────────────────────────────────────────
 static void companion(int fd) {
-    COMPANION_LOG("Started");
-    char buffer[2048];
-    ssize_t bytes = read(fd, buffer, sizeof(buffer)-1);
-    
-    if (bytes > 0) {
-        buffer[bytes] = '\0';
-        std::string command = buffer;
-        
-        const bool cpu_mount = command.rfind("mount_spoof:", 0) == 0;
-        if (command == "unmount_spoof" || cpu_mount) {
-            int result = -1;
-            if (command == "unmount_spoof") {
-                result = system("/system/bin/umount /proc/cpuinfo 2>/dev/null");
-                COMPANION_LOG("CPU unmount");
-            } else {
-                const std::string key = command.substr(12);
-                if (!copg::validCpuKey(key)) { int error = -1; write(fd, &error, sizeof(error)); close(fd); return; }
-                const std::string profile = cpu_profile_dir + key;
-                if (access(profile.c_str(), F_OK) == 0) {
-                    system("/system/bin/umount /proc/cpuinfo 2>/dev/null");
-                    char mount_cmd[512];
-                    snprintf(mount_cmd, sizeof(mount_cmd), "/system/bin/mount --bind %s /proc/cpuinfo", profile.c_str());
-                    result = system(mount_cmd);
-                    COMPANION_LOG("CPU mount");
-                }
-            }
-            write(fd, &result, sizeof(result));
-        }
-    }
+    timeval timeout{10,0};setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
+    const int result=copg::receiveCpuNamespace(fd);send(fd,&result,sizeof(result),MSG_NOSIGNAL);
     close(fd);
 }
 
@@ -353,6 +328,7 @@ static bool ensurePropAreaPrivate(const void* addr) {
 static void forgeProp(const char* name, const char* val) {
     const prop_info* cpi = __system_property_find(name);
     if (!cpi) { LOGW("[PROP] %s: not found, skip", name); return; }
+    if(!copg::shortPropertySerial(__system_property_serial(cpi))){LOGW("[PROP] %s: original long property kept",name);return;}
     size_t len = strlen(val);
     if (len >= PROP_VALUE_MAX) { LOGW("[PROP] %s: value len %zu >= %d (long prop), skip", name, len, PROP_VALUE_MAX); return; }
     if (!ensurePropAreaPrivate(cpi)) { LOGE("[PROP] %s: COW remap failed", name); return; }
@@ -400,14 +376,15 @@ public:
     }
 
     void preAppSpecialize(zygisk::AppSpecializeArgs* args) override {
-        if (!args || !args->nice_name) {
+        if (!args || !args->app_data_dir) {
             api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
             return;
         }
 
-        JniString pkg(env, args->nice_name);
-        const char* package_name = pkg.get();
-        if (!package_name) {
+        JniString data_dir(env, args->app_data_dir);
+        const std::string actual_package=std::string(copg::appPackageFromDataDir(data_dir.get()?data_dir.get():"",args->uid));
+        const char* package_name = actual_package.c_str();
+        if (actual_package.empty()) {
             api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
             return;
         }
@@ -502,8 +479,6 @@ public:
                 spoofDevice(current_info);
                 // ANDROID_ID is forged in postAppSpecialize (the MemoryIntArray
                 // wants the app's uid / SELinux domain); just flag it here.
-                do_android_id = copg::shouldSpoofAndroidId(current_info.should_spoof_android_id, flags.needs_android_id);
-                if (do_android_id) current_info.android_id = copg::deriveAndroidId(current_info.android_id, package_name);
 
                 // `cow` tag → stealth COW prop spoof. The device props are forged
                 // (below, still in pre) into a per-process copy-on-write view of
@@ -515,10 +490,35 @@ public:
                 }
             }
 
-            if (flags.needs_cpu_unmount) {
-                executeCompanionCommand("unmount_spoof");
-            } else if (flags.needs_cpu_mount) {
-                executeCompanionCommand("mount_spoof:" + flags.cpu_model);
+            // Exact per-app ID is independent of a Build profile or a legacy seed.
+            do_android_id=flags.needs_android_id&&(!flags.android_id_exact.empty()||current_info.should_spoof_android_id);
+            if(do_android_id)current_info.android_id=flags.android_id_exact.empty()?copg::deriveAndroidId(current_info.android_id,package_name):flags.android_id_exact;
+            if(do_android_id){
+                char sdk[PROP_VALUE_MAX]{};__system_property_get("ro.build.version.sdk",sdk);
+                if(std::atoi(sdk)>=31){
+                    bool loaded=do_environment;
+                    if(!loaded){int module=api->getModuleDir();if(module>=0){loaded=environment_dex.read(module);close(module);}}
+                    if(loaded){
+                        if(!environment_profile.is_object())environment_profile=json::object();
+                        environment_profile["identifier"]={{"android_id",current_info.android_id}};
+                        environment_package=actual_package;environment_mask|=8;do_environment=true;do_android_id=false;
+                    }else LOGW("[AID] compatible provider runtime unavailable");
+                }
+            }
+
+            // A fresh, unselected process inherits the real CPU; never unmount globally.
+            if(flags.needs_cpu_mount){
+                LOGI("[CPU] private mount requested");
+                struct stat inherited{};
+                if(stat("/proc/self/ns/mnt",&inherited)==0){
+                    int socket=api->connectCompanion();
+                    if(socket>=0){
+                        timeval timeout{3,0};setsockopt(socket,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
+                        setsockopt(socket,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
+                        int result=-1;cpu_state=copg::prepareCpuNamespace(socket,flags.cpu_model,inherited.st_ino,args->uid,result);
+                        close(socket);LOGI("[CPU] private namespace queued=%d result=%d",cpu_state!=nullptr,result);
+                    }else LOGW("[CPU] companion connection unavailable");
+                }else LOGW("[CPU] inherited namespace inaccessible errno=%d",errno);
             }
         }
 
@@ -534,13 +534,18 @@ public:
         for(auto& p:environment_props)if(p.present){char value[PROP_VALUE_MAX]{};__system_property_get(p.name.c_str(),value);p.original=value;}
 
         // Stealth Mode: close now unless ANDROID_ID still needs postAppSpecialize.
-        if (!do_android_id && !do_environment && !keep_environment_native) {
+        if (!do_android_id && !do_environment && !keep_environment_native && !cpu_state) {
             PKG_LOG("%s: No deferred work, closing module for stealth", package_name);
             api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
         }
     }
 
     void postAppSpecialize(const zygisk::AppSpecializeArgs* args) override {
+        if(cpu_state){
+            int phase=copg::cpuPrepare;
+            int result=copg::finishCpuNamespace(cpu_state,&phase);cpu_state=nullptr;
+            LOGI("[CPU] private namespace result=%d phase=%s(%d)",result,copg::cpuPhaseName(phase),phase);
+        }
         // ANDROID_ID is the only thing deferred to post (it needs the app uid for
         // its ashmem). Forge it, then unload: the fake lives in the ART heap, so
         // nothing of COPG stays mapped when the app's anti-cheat scans its memory.
@@ -562,6 +567,7 @@ public:
 private:
     zygisk::Api* api;
     JNIEnv* env;
+    copg::CpuSharedState* cpu_state=nullptr;
     bool do_android_id = false;
     bool do_prop_cow = false;    // cow tag → stealth COW prop spoof
     bool do_environment = false;
@@ -695,6 +701,7 @@ private:
         flags.needs_cpu_mount = cpu_enabled && !tags.count("blocked");
         flags.needs_cpu_unmount = !flags.needs_cpu_mount;
         flags.needs_android_id = tags.count("aid") != 0;
+        for(const auto& tag:tags)if(tag.rfind("aid=",0)==0){auto exact=tag.substr(4);flags.needs_android_id=copg::validExactAndroidId(exact);if(flags.needs_android_id){for(char& c:exact)if(c>='A'&&c<='F')c+=32;flags.android_id_exact=exact;}break;}
         if (tags.find("cow") != tags.end()) {
             flags.needs_cow = true;
         }
@@ -800,18 +807,20 @@ private:
             int device_count = 0;
             for (auto& [key, value] : config.items()) {
                 if (key.find("PACKAGES_") == 0 && key.rfind("_DEVICE") != key.size() - 7) {
+                    if(!value.is_array())continue;
+                    try {
                     std::string device_key = key + "_DEVICE";
                     if (!config.contains(device_key) || !config[device_key].is_object()) continue;
                     
                     auto device = config[device_key];
                     DeviceInfo info;
                     info.has_device_profile = !device.empty();
-                    info.brand = device.value("BRAND", "generic");
-                    info.device = device.value("DEVICE", "generic");
-                    info.manufacturer = device.value("MANUFACTURER", "generic");
-                    info.model = device.value("MODEL", "generic");
-                    info.fingerprint = device.value("FINGERPRINT", "generic/brand/device:13/TQ3A.230805.001/123456:user/release-keys");
-                    info.product = device.value("PRODUCT", info.brand);
+                    info.brand = device.value("BRAND", "");
+                    info.device = device.value("DEVICE", "");
+                    info.manufacturer = device.value("MANUFACTURER", "");
+                    info.model = device.value("MODEL", "");
+                    info.fingerprint = device.value("FINGERPRINT", "");
+                    info.product = device.value("PRODUCT", "");
                     info.serial = device.value("SERIAL", "");
                     info.should_spoof_serial = !info.serial.empty();
                     info.android_id = device.value("ANDROID_ID", "");
@@ -826,17 +835,15 @@ private:
                     }
                     if (!info.serial.empty()) info.prop_overrides["ro.serialno"] = info.serial;
 
-                    // Auto-generate props
-                    info.prop_overrides["ro.product.model"] = info.model;
-                    info.prop_overrides["ro.product.brand"] = info.brand;
-                    info.prop_overrides["ro.product.manufacturer"] = info.manufacturer;
-                    info.prop_overrides["ro.product.device"] = info.device;
-                    info.prop_overrides["ro.build.fingerprint"] = info.fingerprint;
-                    info.prop_overrides["ro.product.name"] = info.product;
+                    // Sparse profiles keep every unspecified real Build/prop value.
+                    const auto prop=[&](const char* key,const std::string& value){if(!value.empty()&&copg::validPropertyOverride(key,value))info.prop_overrides[key]=value;};
+                    prop("ro.product.model",info.model);prop("ro.product.brand",info.brand);
+                    prop("ro.product.manufacturer",info.manufacturer);prop("ro.product.device",info.device);
+                    prop("ro.build.fingerprint",info.fingerprint);prop("ro.product.name",info.product);
                     
                     if (device.contains("PROPS") && device["PROPS"].is_object()) {
                         for (auto& [pk, pv] : device["PROPS"].items()) {
-                            info.prop_overrides[pk] = pv.get<std::string>();
+                            if(pv.is_string()&&copg::validPropertyOverride(pk,pv.get<std::string>())&&info.prop_overrides.size()<96)info.prop_overrides[pk] = pv.get<std::string>();
                         }
                     }
 
@@ -876,6 +883,7 @@ private:
                     std::unordered_map<std::string, PackageFlags> package_settings;
                     if (value.is_array()) {
                         for (const auto& pkg_entry : value) {
+                            if(!pkg_entry.is_string())continue;
                             std::string pkg_str = pkg_entry.get<std::string>();
                             auto [pkg_name, tags] = parsePackageWithTags(pkg_str);
                             PackageFlags flags = getFlagsFromTags(tags);
@@ -886,6 +894,7 @@ private:
                     // ✅ Store ONE entry per device with ALL its packages
                     new_device_packages.emplace_back(info, package_settings);
                     device_count++;
+                    }catch(const std::exception&){LOGW("Skipping malformed device definition");}
                 }
             }
 
@@ -907,7 +916,7 @@ private:
         if (!buildClass) return;
 
         auto setStr = [&](jfieldID field, const std::string& value, jclass owner = nullptr) {
-            if (!field) return;
+            if (!field || value.empty()) return;
             jstring js = env->NewStringUTF(value.c_str());
             if (!js || env->ExceptionCheck()) { env->ExceptionClear(); return; }
             env->SetStaticObjectField(owner ? owner : buildClass, field, js);

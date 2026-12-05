@@ -3,6 +3,9 @@
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 I18N.register('es', {
   catalog_available:'Paquete del catálogo',catalog_inactive:'Sin activar',
+  sync_busy:'Espera a que termine la actualización del catálogo y vuelve a intentarlo.',
+  aid_exact:'Android ID exacto para esta app',aid_exact_help:'16 caracteres hexadecimales. Vacío usa la semilla del dispositivo. Solo se aplica con el interruptor activado.',aid_exact_invalid:'Introduce 16 caracteres hexadecimales.',
+  custom_props:'Propiedades personalizadas',custom_props_help:'Una clave=valor existente por línea. Solo se aplica con COW activado.',custom_props_invalid:'Revisa clave=valor, claves repetidas y el límite de 91 bytes por valor.',
   env_title:'Entorno por app', env_open:'SIM, ubicación y región', env_profile:'Entorno por app', env_off:'Sin cambios de entorno',
   env_choose_package:'Primero elige un paquete Android exacto.', env_package:'Paquete de la aplicación', env_pick:'Elegir app instalada',
   env_name:'Nombre visible', env_notice:'Android 12 o posterior. Se aplica al volver a iniciar esta app. Las demás apps no cambian.',
@@ -182,10 +185,10 @@ I18N.register('es', {
   pkg_cpu_default: "Qualcomm Snapdragon 8 Elite",
   pkg_t_aid: "Falsificar Android ID",
   info_pkgaid_title: "Falsificar Android ID (por app)",
-  info_pkgaid_msg: "Da a esta app su propio ANDROID_ID falso, derivado de la semilla del perfil de dispositivo seleccionado más este paquete — así cada app obtiene un ID distinto, como funciona realmente Android 8+. El módulo se descarga antes de que la app se ejecute, así que nada de COPG queda en su memoria.",
+  info_pkgaid_msg: 'Cambia la lectura estándar de ANDROID_ID para esta app. Usa un valor exacto o deriva uno de la semilla y del paquete. En Android 12 o posterior, un componente de COPG permanece en el proceso mientras la app está abierta. Las demás apps conservan sus lecturas.',
   info_pkgaid_value: "Esta app leerá:",
   info_pkgaid_nopkg: "Introduce un nombre de paquete para ver su ID.",
-  info_pkgaid_noseed: "El perfil de dispositivo seleccionado no tiene semilla de Android ID. Añade una en el perfil de dispositivo (campo Android ID) para habilitarlo.",
+  info_pkgaid_noseed: 'Escribe un Android ID exacto de 16 caracteres hexadecimales o elige un perfil con semilla.',
 
   /* Backup & Sync */
   lib_backup:           'Copia y sincronización',
@@ -266,7 +269,7 @@ I18N.register('es', {
   opt_optional:       '(opcional)',
   serial_gen:         'Generar',
   info_androidid_title: 'Falsificar Android ID',
-  info_androidid_msg: 'Hace que las apps de este perfil de dispositivo lean un ANDROID_ID falso (el identificador de Settings.Secure). 16 caracteres hex. El módulo se descarga antes de que la app se ejecute, así no queda nada de COPG en su memoria. Déjalo vacío para mantener el ID real. Nota: una app decidida puede leer el ID real por otros medios — esto solo cambia la consulta estándar de Settings.',
+  info_androidid_msg: 'Semilla opcional de 16 caracteres hexadecimales para generar un Android ID distinto por app. Activa Android ID en el editor de la app; allí también puedes indicar un valor exacto sin usar esta semilla. No cambia el ID global del teléfono.',
   info_sdk_title:     'SDK Int',
   info_sdk_msg:       'El nivel de SDK y la versión de Android van emparejados — se rellena automáticamente desde la versión de Android. Si pones un SDK que no coincide, algunas apps detectan el desajuste y se cierran. Edítalo a mano solo para una versión de Android nueva que el módulo aún no conozca.',
 

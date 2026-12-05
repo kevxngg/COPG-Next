@@ -18,6 +18,8 @@
 (function (w) {
 
   const MODULE_DIR = '/data/adb/modules/COPG';
+  let syncInFlight=false,syncRevision=0;
+  function ensureMutable(){if(syncInFlight){const message=w.I18N?I18N.t('sync_busy'):'Wait for the catalog update to finish.';if(w.showToast)w.showToast(message);throw Error(message);}}
   const CONFIG_PATH = `${MODULE_DIR}/COPG.json`;
   const LIST_PATH   = `${MODULE_DIR}/list.json`;
   const BACKUP_DIR  = '/sdcard/Download/COPG';
@@ -64,6 +66,10 @@
     return join(clean(pkg), tagsOf(pkg).filter(x => x !== tag));
   }
   const hasTag = (pkg, tag) => tagsOf(pkg).includes(tag);
+  const exactAndroidIdOf=raw=>(tagsOf(raw).find(t=>t.startsWith('aid='))||'').slice(4);
+  const validExactAndroidId=id=>/^[0-9a-fA-F]{16}$/.test(id);
+  function normalizeProps(input){if(!isPlainObject(input)||Object.keys(input).length>64)throw Error('Invalid property map');const out=Object.create(null);for(const [key,value] of Object.entries(input)){let bytes;try{bytes=encodeURIComponent(value).replace(/%[a-f0-9]{2}/gi,'x').length;}catch(e){throw Error('Invalid property text');}if(!/^[A-Za-z0-9_.-]{1,128}$/.test(key)||typeof value!=='string'||bytes>91||/[\u0000-\u001f\u007f]/.test(value))throw Error('Invalid property: '+key);out[key]=value;}return out;}
+  function parseProps(text){const out=Object.create(null);for(const line of String(text||'').split(/\r?\n/)){if(!line.trim())continue;const i=line.indexOf('=');if(i<=0)throw Error('Expected key=value');const key=line.slice(0,i).trim();if(Object.hasOwn(out,key))throw Error('Duplicate property: '+key);out[key]=line.slice(i+1);}return normalizeProps(out);}
 
   /* ─── CPU model value-tag (cpu=<key>) ───
      For a with_cpu app, this picks WHICH cpuinfo profile the native companion mounts
@@ -107,6 +113,7 @@
   const CPU_DIR = MODULE_DIR + '/CPU';
   const BUILTIN_CPU_MODELS = [
     { key: 'sd8elite',   name: 'Qualcomm Snapdragon 8 Elite' },
+    { key: 'sd8elite_g5',name: 'Qualcomm Snapdragon 8 Elite Gen 5' },
     { key: '9000',       name: 'HiSilicon Kirin 9000' },
     { key: '9000s',      name: 'HiSilicon Kirin 9000S' },
     { key: '9020',       name: 'HiSilicon Kirin 9020' },
@@ -118,17 +125,13 @@
     { key: 'dimensity8350', name: 'MediaTek Dimensity 8350' },
     { key: 'dimensity9400plus', name: 'MediaTek Dimensity 9400+' },
   ];
-  let cpuModelsCache = null;
+  let cpuModelsCache = null,cpuModelsPending=null;
   async function getCpuModels() {
     if (cpuModelsCache) return cpuModelsCache;
     if (!hasBridge()) { cpuModelsCache = BUILTIN_CPU_MODELS.slice(); return cpuModelsCache; }
-    try {
-      const obj = JSON.parse(await execCommand(`cat ${CPU_DIR}/manifest.json`));
-      const models = (obj && Array.isArray(obj.models))
-        ? obj.models.filter(m => m && m.key && m.name) : [];
-      cpuModelsCache = models.length ? models : BUILTIN_CPU_MODELS.slice();
-    } catch (e) { cpuModelsCache = BUILTIN_CPU_MODELS.slice(); }
-    return cpuModelsCache;
+    if(cpuModelsPending)return cpuModelsPending;
+    cpuModelsPending=(async()=>{const byKey=new Map();for(const file of ['manifest.json','previous-models.json','custom-models.json'])try{const obj=JSON.parse(await execCommand(`cat ${CPU_DIR}/${file}`));for(const row of Array.isArray(obj.models)?obj.models:[])if(row&&/^[a-z0-9_]{1,40}$/.test(row.key)&&typeof row.name==='string'&&!byKey.has(row.key))byKey.set(row.key,{key:row.key,name:row.name.slice(0,120)});}catch(e){}cpuModelsCache=byKey.size?[...byKey.values()]:BUILTIN_CPU_MODELS.slice();return cpuModelsCache;})();
+    try{return await cpuModelsPending;}finally{cpuModelsPending=null;}
   }
   /* sync display-name lookup off the loaded cache (BUILTIN fallback before load) */
   function cpuModelName(key) {
@@ -179,6 +182,8 @@
       await execCommand(`chcon u:object_r:system_file:s0 ${mf}`);
     } catch (e) { console.warn('cpu manifest chmod/chcon:', e); }
     cpuModelsCache = next.models;
+    const custom={models:next.models.filter(row=>!BUILTIN_CPU_MODELS.some(b=>b.key===row.key))};
+    await persistFiles([[CPU_DIR+'/custom-models.json',JSON.stringify(custom,null,2)+'\n']]);
     return entry;
   }
 
@@ -243,6 +248,8 @@
   }
 
   async function loadAll() {
+    ensureMutable();
+    const revision=syncRevision;
     let cfgText = '', listText = '';
     if (hasBridge()) {
       try { cfgText  = await execCommand(`cat ${CONFIG_PATH}`); } catch (_) {}
@@ -252,6 +259,7 @@
       cfgText  = await readFilePreview('../COPG.json');
       listText = await readFilePreview('../list.json');
     }
+    ensureMutable();if(revision!==syncRevision)throw Error('Settings changed while reading; retry.');
     try { config = cfgText ? JSON.parse(cfgText) : {}; }
     catch (_) { config = {}; }
     try { names = listText ? JSON.parse(listText) : {}; }
@@ -303,7 +311,8 @@
         with_cpu: hasTag(raw, 'with_cpu') || !!cpuModelOf(raw),   // cpu=<key> alone = CPU spoof on
         blocked: hasTag(raw, 'blocked'),
         cow: hasTag(raw, 'cow'),
-        aid: hasTag(raw, 'aid'),
+        aid: hasTag(raw, 'aid') || validExactAndroidId(exactAndroidIdOf(raw)),
+        androidId:exactAndroidIdOf(raw),
         cpuModel: cpuModelOf(raw),
         dnd: hasTag(raw, 'dnd'),
         dab: hasTag(raw, 'dab'),
@@ -346,6 +355,7 @@
     return {sim:{enabled:false},location:{enabled:false},region:{enabled:false}};
   }
   function setEnvironment(pkg, input, displayName) {
+    ensureMutable();
     if (!w.EnvironmentConfig || !EnvironmentConfig.validPackage(pkg)) throw Error('Indica un paquete Android exacto, sin comodines.');
     const normalized = EnvironmentConfig.normalize(input);
     if (!config.app_environment || typeof config.app_environment !== 'object' || Array.isArray(config.app_environment)) config.app_environment = {};
@@ -355,6 +365,7 @@
     return normalized;
   }
   function removeEnvironment(pkg) {
+    ensureMutable();
     if (config.app_environment) delete config.app_environment[pkg];
   }
 
@@ -397,6 +408,7 @@
   /* form: {name, brand, model, manufacturer, fingerprint, android, sdk}
      editingKey: existing _DEVICE key when editing, else null. */
   function upsertDevice(form, editingKey) {
+    ensureMutable();
     const name  = form.name.trim();
     const model = (form.model || '').trim() || 'Unknown';
     const brand = (form.brand || '').trim() || 'Unknown';
@@ -414,12 +426,13 @@
     const data = { ...prev };
     data.BRAND = brand;
     data.NAME = name;
-    data.DEVICE = editingKey && prev.DEVICE ? prev.DEVICE : name;
+    data.DEVICE = form.device===undefined ? (prev.DEVICE||name) : (form.device.trim()||name);
     data.MANUFACTURER = (form.manufacturer || '').trim() || 'Unknown';
     data.MODEL = model;
     data.FINGERPRINT = (form.fingerprint || '').trim()
       || `${brand}/${model}/${model}:14/UP1A.231005.007/20230101:user/release-keys`;
-    data.PRODUCT = model;
+    data.PRODUCT = form.product===undefined ? (prev.PRODUCT||model) : (form.product.trim()||model);
+    if(form.props!==undefined){const props=normalizeProps(form.props);if(Object.keys(props).length)data.PROPS=props;else delete data.PROPS;}
     // Optional fields: set when present, delete when blank (so clearing a field
     // in the form actually removes it from the profile rather than going stale).
     const setOpt = (key, val) => { const v = (val || '').trim(); if (v) data[key] = v; else delete data[key]; };
@@ -452,6 +465,7 @@
   }
 
   function deleteDevice(deviceKey) {
+    ensureMutable();
     const packageKey = pkgKeyOf(deviceKey);
     const removed = Array.isArray(config[packageKey]) ? [...config[packageKey]] : [];
     // drop the device's games from list.json
@@ -468,6 +482,9 @@
             dnd, dab, kso, nolog }
      editing: { clean, type, deviceKey } | null  */
   function upsertPackage(form, editing) {
+    ensureMutable();
+    const exactId=String(form.androidId||'').trim().toLowerCase();
+    if(form.aid&&exactId&&!validExactAndroidId(exactId))throw Error('Android ID must contain 16 hexadecimal characters');
     const destination=clean(form.pkg.trim());
     if(editing && editing.clean!==destination && config.app_environment?.[destination])throw Error('El destino ya tiene un perfil de entorno.');
     ensureCpuSpoof();
@@ -493,7 +510,7 @@
       original = (Array.isArray(group) && group.find(p => clean(p) === editing.clean)) || original;
     }
     const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'dnd', 'dab', 'kso', 'nolog']);
-    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !t.startsWith('cpu=')));
+    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !t.startsWith('cpu=') && !t.startsWith('aid=')));
     if (type === 'device') {
       // CPU spoof writes a single cpu=<key> tag (no redundant 'with_cpu'); the key
       // both enables the mount and picks the profile. Default pick = sd8elite
@@ -502,7 +519,7 @@
       if (form.with_cpu)       finalPkg = setCpuModel(finalPkg, form.cpuModel || 'sd8elite');
       else if (form.blocked)   finalPkg = addTag(finalPkg, 'blocked');
       if (form.cow)            finalPkg = addTag(finalPkg, 'cow');
-      if (form.aid)            finalPkg = addTag(finalPkg, 'aid');
+      if (form.aid)            finalPkg = addTag(finalPkg, exactId?'aid='+exactId:'aid');
     }
     // cpu_only entries always mount (they're the global cpu-only list), so they
     // carry a cpu=<key> too — the picker chooses which profile, default sd8elite.
@@ -575,6 +592,7 @@
   }
 
   function deletePackage(cleanName, type, deviceKey) {
+    ensureMutable();
     removeEnvironment(cleanName);
     ensureCpuSpoof();
     const cpu = config.cpu_spoof;
@@ -599,18 +617,49 @@
     return JSON.stringify(ordered, null, 2);
   }
 
+  let writeQueue=Promise.resolve();
+  function persistFiles(files){const run=writeQueue.then(async()=>{
+    const dir=MODULE_DIR+'/.txn-'+Date.now()+'-'+Math.floor(Math.random()*1e9),quote=s=>"'"+shq(s)+"'";
+    const artifacts=files.flatMap((_,i)=>[dir+'/'+i+'.new',dir+'/'+i+'.old',dir+'/'+i+'.had']);
+    const cleanup=`rm -f ${artifacts.map(quote).join(' ')}; rmdir ${quote(dir)} 2>/dev/null`;
+    let committing=false;
+    try{
+      await execCommand(`umask 077; mkdir ${quote(dir)}`);
+      for(let i=0;i<files.length;i++){
+        const [path,body]=files[i],encoded=b64(body),temp=dir+'/'+i+'.new';
+        if(encoded.length>1048576)throw Error('Configuration too large');
+        await execCommand(`: > ${quote(temp)}`);
+        for(let at=0;at<encoded.length;at+=16384)await execCommand(`printf %s '${encoded.slice(at,at+16384)}' | base64 -d >> ${quote(temp)}`);
+        await execCommand(`chmod 644 ${quote(temp)}; chcon u:object_r:system_file:s0 ${quote(temp)} 2>/dev/null || true`);
+        await execCommand(`if [ -e ${quote(path)} ]; then cp -p ${quote(path)} ${quote(dir+'/'+i+'.old')} && printf yes > ${quote(dir+'/'+i+'.had')}; else printf no > ${quote(dir+'/'+i+'.had')}; fi`);
+      }
+      const restore=files.map(([path],i)=>`if [ -e ${quote(dir+'/'+i+'.old')} ]; then mv -f ${quote(dir+'/'+i+'.old')} ${quote(path)} || recovery_ok=0; else rm -f ${quote(path)} || recovery_ok=0; fi`).join('\n');
+      const unchanged=files.map(([path],i)=>`if [ -e ${quote(dir+'/'+i+'.old')} ]; then cmp -s ${quote(path)} ${quote(dir+'/'+i+'.old')}; else test ! -e ${quote(path)}; fi`).join('\n');
+      const move=files.map(([path],i)=>`mv -f ${quote(dir+'/'+i+'.new')} ${quote(path)}`).join('\n');
+      const commit=['# COPG_ATOMIC_COMMIT','set -e','began=0','ok=0',
+        'finish(){','rc=$?; set +e; trap - EXIT HUP INT TERM; recovery_ok=1',
+        'if [ "$began" = 1 ] && [ "$ok" != 1 ]; then',restore,'fi',
+        'if [ "$recovery_ok" = 1 ]; then',cleanup,'else',
+        `printf '%s\\n' ${quote('COPG_RECOVERY: '+dir)} >&2`,'fi','exit "$rc";','}',
+        'trap finish EXIT HUP INT TERM',unchanged,'began=1',move,'ok=1'].join('\n');
+      committing=true;await execCommand(commit);
+    }catch(e){if(!committing)try{await execCommand(cleanup);}catch(_){}throw e;}
+  });writeQueue=run.catch(()=>{});return run;}
   async function save() {
+    ensureMutable();
     const cfgStr  = serializeConfig();
     const listStr = JSON.stringify(names, null, 2);
     if (!hasBridge()) { previewUnsaved = true; return { saved: false, preview: true }; }
-    await execCommand(`echo '${shq(cfgStr)}' > ${CONFIG_PATH}`);
-    await execCommand(`echo '${shq(listStr)}' > ${LIST_PATH}`);
+    syncInFlight=true;syncRevision++;
+    try{
+    await persistFiles([[CONFIG_PATH,cfgStr],[LIST_PATH,listStr]]);
     try {
       await execCommand(`chmod 644 ${CONFIG_PATH} ${LIST_PATH}`);
       await execCommand(`chcon u:object_r:system_file:s0 ${CONFIG_PATH}`);
       await execCommand(`chcon u:object_r:system_file:s0 ${LIST_PATH}`);
     } catch (e) { console.warn('post-write chmod/chcon:', e); }
     return { saved: true };
+    }finally{syncInFlight=false;}
   }
 
   function exportText() { return { config: serializeConfig(), list: JSON.stringify(names, null, 2) }; }
@@ -718,26 +767,40 @@
     });
   }
 
-  async function readApplyFile(name, forcedKind) {
-    const text = await execCommand(`cat ${BACKUP_DIR}/${name}`);
+  async function readBackupFile(name, forcedKind) {
+    ensureMutable();
+    if(typeof name!=='string'||!name.endsWith('.json')||/[\\/\u0000-\u001f]/.test(name))throw Error('Invalid backup filename');
+    const text = await execCommand(`cat '${shq(BACKUP_DIR+'/'+name)}'`);
     const obj  = JSON.parse(text);                       // throws on malformed → caller catches
+    if(!isPlainObject(obj))throw Error('Not a JSON object');
     const kind = forcedKind || detectKind(obj).kind;
-    if (kind === 'config') applyConfigObject(obj); else applyNamesObject(obj);
-    return kind;
+    return {kind,obj};
+  }
+
+  async function commitRestore(records,revision){
+    ensureMutable();if(revision!==syncRevision)throw Error('Settings changed while reading; retry.');
+    let nextConfig=config,nextNames=names;
+    for(const {kind,obj} of records){if(kind==='config')nextConfig=obj;else nextNames=obj;}
+    syncInFlight=true;syncRevision++;
+    try{
+      await persistFiles([[CONFIG_PATH,JSON.stringify(nextConfig,null,2)],[LIST_PATH,JSON.stringify(nextNames,null,2)]]);
+      applyConfigObject(nextConfig);applyNamesObject(nextNames);
+      return {saved:true,preview:false,restored:records.map(r=>r.kind)};
+    }finally{syncInFlight=false;}
   }
 
   // Restore an entry from listBackups(); re-saves through save().
   async function restoreBackup(entry) {
+    ensureMutable();
     if (!hasBridge()) return { saved: false, preview: true, restored: [] };
-    const restored = [];
+    const revision=syncRevision,records = [];
     if (entry.configFile || entry.listFile) {
-      if (entry.configFile) restored.push(await readApplyFile(entry.configFile, 'config'));
-      if (entry.listFile)   restored.push(await readApplyFile(entry.listFile, 'list'));
+      if (entry.configFile) records.push(await readBackupFile(entry.configFile, 'config'));
+      if (entry.listFile)   records.push(await readBackupFile(entry.listFile, 'list'));
     } else if (entry.file) {
-      restored.push(await readApplyFile(entry.file, null));
+      records.push(await readBackupFile(entry.file, null));
     }
-    const res = await save();
-    return { ...res, restored };
+    return commitRestore(records,revision);
   }
 
   // Restore from raw text (file <input> / pasted JSON). Auto-detects the kind
@@ -745,12 +808,15 @@
   // user's chosen type so a wrong guess can never silently overwrite the other
   // file.
   async function restoreFromText(text, forcedKind) {
+    ensureMutable();
     const obj = JSON.parse(text);                        // throws on malformed
     if (!isPlainObject(obj)) throw new Error('Not a JSON object');
     const kind = forcedKind || detectKind(obj).kind;
-    if (kind === 'config') applyConfigObject(obj); else applyNamesObject(obj);
-    const res = await save();
-    return { ...res, restored: [kind] };
+    if(!hasBridge()){
+      if(kind==='config')applyConfigObject(obj);else applyNamesObject(obj);
+      previewUnsaved=true;return {saved:false,preview:true,restored:[kind]};
+    }
+    return commitRestore([{kind,obj}],syncRevision);
   }
 
   // Download one URL to stdout and parse it as JSON. Tries curl, then wget,
@@ -788,21 +854,25 @@
     return { preview: false, name, path };
   }
 
-  function mergeCatalogConfig(current,remote){const next=JSON.parse(JSON.stringify(current));for(const [key,value] of Object.entries(remote)){if(!key.startsWith('PACKAGES_')||!key.endsWith('_DEVICE')||!isPlainObject(value)||Object.hasOwn(next,key))continue;next[key]=value;const group=key.slice(0,-7);if(!Object.hasOwn(next,group))next[group]=[];}return next;}
+  function validCatalogDevice(value){if(!isPlainObject(value))return false;const strings=['NAME','BRAND','DEVICE','PRODUCT','MODEL','MANUFACTURER','FINGERPRINT','SERIAL','ANDROID_ID','BOARD','HARDWARE','ID','DISPLAY','BOOTLOADER','TAGS','TYPE','INCREMENTAL','SECURITY_PATCH','CODENAME','SOC_MANUFACTURER','SOC_MODEL','BASE_OS','RADIO','SKU','ODM_SKU'];if(strings.some(k=>Object.hasOwn(value,k)&&typeof value[k]!=='string'))return false;try{if(value.PROPS!==undefined)normalizeProps(value.PROPS);}catch(e){return false;}return true;}
+  function mergeCatalogConfig(current,remote){const next=JSON.parse(JSON.stringify(current));for(const [key,value] of Object.entries(remote)){if(!key.startsWith('PACKAGES_')||!key.endsWith('_DEVICE')||!validCatalogDevice(value)||Object.hasOwn(next,key))continue;next[key]=value;const group=key.slice(0,-7);if(!Object.hasOwn(next,group))next[group]=[];}return next;}
   // Refresh definitions and names, keeping all local scopes, tags and custom profiles.
   // Fetch the complete set before changing any in-memory or persisted settings.
   async function syncFromGitHub() {
+    ensureMutable();syncInFlight=true;syncRevision++;
+    try{
     if (!hasBridge()) return { saved: false, preview: true, synced: [] };
     const cfg = await fetchRemoteJson(SYNC_CONFIG_URL);   // throws → caller shows fail toast
     const lst = await fetchRemoteJson(SYNC_LIST_URL);
     const cat=await fetchRemoteJson('https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/webroot/data/package-presets.json');
     if(!Array.isArray(cat.packages))throw Error('Invalid package catalog');
     const merged=mergeCatalogConfig(config,cfg);
-    applyConfigObject(merged);
-    applyNamesObject({...lst,...names});
-    setPackageCatalog(cat);
-    const res = await save();
+    const mergedNames={...lst,...names};
+    await persistFiles([[CONFIG_PATH,JSON.stringify(merged,null,2)],[LIST_PATH,JSON.stringify(mergedNames,null,2)],[MODULE_DIR+'/webroot/data/package-presets.json',JSON.stringify(cat,null,2)+'\n']]);
+    applyConfigObject(merged);applyNamesObject(mergedNames);setPackageCatalog(cat);
+    const res={saved:true,preview:false};
     return { ...res, synced: ['config', 'list'] };
+    }finally{syncInFlight=false;}
   }
 
   /* ─── System info (real device data) ───────────────────────────────────
@@ -1282,6 +1352,7 @@
     // selectors
     listDevices, listPackages, nameFor, locate, deviceNameExists,
     setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,
+    parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage,
     getEnvironment, setEnvironment, removeEnvironment,

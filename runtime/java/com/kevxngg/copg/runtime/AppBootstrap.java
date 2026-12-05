@@ -38,7 +38,14 @@ final class AppBootstrap {
     void install(Reflect.Changes changes) throws Throwable {
         Object proxy=Proxy.newProxyInstance(AppBootstrap.class.getClassLoader(),new Class<?>[]{activityInterface},(self,m,args)->{
             if(m.getName().equals("attachApplication"))attach();
-            return Reflect.invoke(m,original,args==null?new Object[0]:args);
+            Object result=Reflect.invoke(m,original,args==null?new Object[0]:args);
+            IdentifierSpoof identifier=RuntimeInit.activeIdentifier();
+            if(identifier!=null&&m.getName().equals("getContentProvider")){
+                Reflect.Changes providerChanges=new Reflect.Changes();
+                try{identifier.wrapHolder(result,providerChanges);}
+                catch(Throwable e){providerChanges.rollback();RuntimeInit.error("identifier provider",e);}
+            }
+            return result;
         });
         changes.field(instance,singleton,proxy);
     }

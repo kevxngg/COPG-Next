@@ -170,10 +170,10 @@ I18N.register('id', {
   pkg_cpu_default: "Qualcomm Snapdragon 8 Elite",
   pkg_t_aid: "Palsukan Android ID",
   info_pkgaid_title: "Palsukan Android ID (per aplikasi)",
-  info_pkgaid_msg: "Memberi aplikasi ini ANDROID_ID palsu miliknya sendiri, berasal dari seed profil perangkat yang dipilih ditambah paket ini — jadi setiap aplikasi mendapat ID berbeda, sesuai cara kerja Android 8+ yang asli. Modul dibongkar sebelum aplikasi berjalan, jadi tidak ada bagian COPG yang tersisa di memorinya.",
+
   info_pkgaid_value: "Aplikasi ini akan membaca:",
   info_pkgaid_nopkg: "Masukkan nama paket untuk melihat ID-nya.",
-  info_pkgaid_noseed: "Profil perangkat yang dipilih tidak punya seed Android ID. Tambahkan satu di profil perangkat (kolom Android ID) untuk mengaktifkannya.",
+
 
   /* Backup & Sync */
   lib_backup:           'Cadangkan & Sinkron',
@@ -254,7 +254,7 @@ I18N.register('id', {
   opt_optional:       '(opsional)',
   serial_gen:         'Buat',
   info_androidid_title: 'Palsukan Android ID',
-  info_androidid_msg: 'Membuat aplikasi pada profil perangkat ini membaca ANDROID_ID palsu (identifier dari Settings.Secure). 16 karakter heksa. Modul dibongkar sebelum aplikasi berjalan, sehingga tidak ada jejak COPG di memori aplikasi. Kosongkan untuk memakai ID asli. Catatan: aplikasi yang gigih masih bisa membaca ID asli lewat cara lain — ini hanya mengubah pencarian Settings standar.',
+
   info_sdk_title:     'SDK Int',
   info_sdk_msg:       'Level SDK dan Versi Android adalah pasangan yang cocok — terisi otomatis dari Versi Android. Jika kamu menyetel SDK yang tidak cocok, sebagian aplikasi mendeteksi ketidakcocokan dan crash. Edit manual hanya untuk versi Android baru yang belum dikenal modul.',
 

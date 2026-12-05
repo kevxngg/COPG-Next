@@ -32,6 +32,10 @@
           <input class="field__input" id="dfBrand" type="text" placeholder="google" required /></label>
         <label class="field"><span class="field__label" data-i18n="dev_f_model">Model</span>
           <input class="field__input" id="dfModel" type="text" placeholder="Pixel 8 Pro" required /></label>
+        <div class="field-row">
+          <label class="field"><span class="field__label">DEVICE</span><input class="field__input" id="dfDevice" type="text" placeholder="husky" /></label>
+          <label class="field"><span class="field__label">PRODUCT</span><input class="field__input" id="dfProduct" type="text" placeholder="husky_global" /></label>
+        </div>
         <label class="field"><span class="field__label" data-i18n="dev_f_manufacturer">Manufacturer</span>
           <input class="field__input" id="dfManufacturer" type="text" placeholder="Google" required /></label>
         <label class="field"><span class="field__label" data-i18n="dev_f_fingerprint">Fingerprint</span>
@@ -90,6 +94,17 @@
               <label class="field"><span class="field__label" data-i18n="dev_f_socmodel">SOC Model</span>
                 <input class="field__input field__input--mono" id="dfSocModel" type="text" placeholder="SM8650" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
             </div>
+            <div class="field-row">
+              <label class="field"><span class="field__label">BASE_OS</span><input class="field__input" id="dfBaseOs" type="text" /></label>
+              <label class="field"><span class="field__label">RADIO</span><input class="field__input" id="dfRadio" type="text" /></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span class="field__label">SKU</span><input class="field__input" id="dfSku" type="text" /></label>
+              <label class="field"><span class="field__label">ODM_SKU</span><input class="field__input" id="dfOdmSku" type="text" /></label>
+            </div>
+            <label class="field"><span class="field__label" data-i18n="custom_props">Custom properties</span>
+              <textarea class="field__input field__input--mono" id="dfProps" rows="4" maxlength="10000" style="height:auto;min-height:110px" placeholder="ro.product.board=example" spellcheck="false"></textarea>
+              <span class="field__opt" data-i18n="custom_props_help">One existing key=value per line; applied only with COW enabled.</span></label>
           </div>
         </div>
         <div class="form-buttons">
@@ -158,6 +173,9 @@
             <span class="trow__label"><span data-i18n="pkg_t_aid">Spoof Android ID</span>
               <span class="trow__info" id="pfAidInfo" role="button" tabindex="0" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
             <span class="toggle"><input type="checkbox" id="pfAid"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <label class="field" id="pfAidExactField"><span class="field__head"><span class="field__label" data-i18n="aid_exact">Exact Android ID</span><span class="field__gen" id="pfAidExactGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
+            <input class="field__input field__input--mono" id="pfAidExact" maxlength="16" type="text" placeholder="0123456789abcdef" autocapitalize="off" spellcheck="false" />
+            <span class="field__opt" data-i18n="aid_exact_help">16 hex digits; leave blank to derive from the device seed. Takes effect only when the toggle is on.</span></label>
 
           <div class="toggles__head has-divider" id="pfTweakHead" data-i18n="pkg_sec_tweaks">Tweaks</div>
           <label class="trow" id="pfDndRow">
@@ -264,6 +282,7 @@
     ['dfBootloader','BOOTLOADER'], ['dfTags','TAGS'], ['dfType','TYPE'],
     ['dfIncremental','INCREMENTAL'], ['dfSecPatch','SECURITY_PATCH'], ['dfCodename','CODENAME'],
     ['dfSocMan','SOC_MANUFACTURER'], ['dfSocModel','SOC_MODEL'],
+    ['dfBaseOs','BASE_OS'], ['dfRadio','RADIO'], ['dfSku','SKU'], ['dfOdmSku','ODM_SKU'],
   ];
   function advValues() {
     const o = {};
@@ -328,13 +347,15 @@
       $m('#dfName').value = d.NAME || d.DEVICE || '';
       $m('#dfBrand').value = d.BRAND || '';
       $m('#dfModel').value = d.MODEL || '';
+      $m('#dfDevice').value=d.DEVICE||'';$m('#dfProduct').value=d.PRODUCT||'';
+      $m('#dfProps').value=Object.entries(d.PROPS||{}).map(([k,v])=>k+'='+v).join('\n');
       $m('#dfManufacturer').value = d.MANUFACTURER || '';
       $m('#dfFingerprint').value = d.FINGERPRINT || '';
       $m('#dfAndroid').value = d.ANDROID_VERSION || '';
       $m('#dfSdk').value = d.SDK_INT || '';
       $m('#dfSerial').value = d.SERIAL || '';
       $m('#dfAndroidId').value = d.ANDROID_ID || '';
-      let hasAdv = !!d.SERIAL;                   // Serial now lives in Advanced → expand if set
+      let hasAdv = !!d.SERIAL || Object.keys(d.PROPS||{}).length>0;
       ADV_FIELDS.forEach(([id, key]) => { const v = d[key] || ''; $m('#' + id).value = v; if (v) hasAdv = true; });
       setAdvOpen(hasAdv);                       // auto-expand if this profile uses any
     } else {
@@ -444,11 +465,13 @@
       return;
     }
 
+    let props;try{props=COPG.parseProps($m('#dfProps').value);}catch(e){markError($m('#dfProps'),I18N.t('custom_props_invalid'));return;}
     COPG.upsertDevice({
       name, brand: $m('#dfBrand').value, model,
       manufacturer: fields.manufacturer.value, fingerprint: fields.fingerprint.value,
       android: $m('#dfAndroid').value, sdk: $m('#dfSdk').value, serial: $m('#dfSerial').value,
       androidId: $m('#dfAndroidId').value,
+      device:$m('#dfDevice').value,product:$m('#dfProduct').value,props,
       adv: advValues(),
     }, editingDeviceKey);
 
@@ -495,7 +518,7 @@
   function syncAidAvail() {
     const row = $m('#pfAidRow'), cb = $m('#pfAid');
     if (!row || !cb) return;
-    const has = !!aidSeed();
+    const has = !!aidSeed() || COPG.validExactAndroidId($m('#pfAidExact').value.trim());
     cb.disabled = !has;
     row.classList.toggle('trow--disabled', !has);
     if (!has) cb.checked = false;
@@ -504,7 +527,7 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField'];
   const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
@@ -596,7 +619,9 @@
     const seed = aidSeed();
     const pkg  = COPG.clean(($m('#pfPackage').value || '').trim());
     let msg;
-    if (!seed)      msg = I18N.t('info_pkgaid_noseed');
+    const exact=$m('#pfAidExact').value.trim();
+    if(COPG.validExactAndroidId(exact))msg=I18N.t('info_pkgaid_value')+' '+exact.toLowerCase();
+    else if (!seed)      msg = I18N.t('info_pkgaid_noseed');
     else if (!pkg)  msg = I18N.t('info_pkgaid_msg') + ' ' + I18N.t('info_pkgaid_nopkg');
     else            msg = I18N.t('info_pkgaid_msg') + ' ' + I18N.t('info_pkgaid_value') + ' ' + COPG.deriveAndroidId(seed, pkg);
     info({ title: I18N.t('info_pkgaid_title'), message: msg });
@@ -611,6 +636,7 @@
     const form = $m('#packageForm');
     clearErrors(form);
     $m('#pfError').hidden = true;
+    $m('#pfAidExact').value=pkg?.androidId||'';
     editingPkg = pkg&&!pkg.catalog ? { clean: pkg.clean, type: pkg.type, deviceKey: pkg.deviceKey } : null;
     $m('#packageModalTitle').textContent = I18N.t(pkg&&!pkg.catalog ? 'pkg_edit_title' : 'pkg_add_title');
 
@@ -673,12 +699,14 @@
       return;
     }
 
+    if($m('#pfAid').checked&&$m('#pfAidExact').value.trim()&&!COPG.validExactAndroidId($m('#pfAidExact').value.trim())){markError($m('#pfAidExact'),I18N.t('aid_exact_invalid'));return;}
     COPG.upsertPackage({
       pkg: raw, name: $m('#pfName').value, type, deviceKey,
       with_cpu: $m('#pfWithCpu').checked,
       blocked: $m('#pfBlock').checked,
       cow: $m('#pfCow').checked,
       aid: $m('#pfAid').checked,
+      androidId:$m('#pfAidExact').value,
       cpuModel: $m('#pfCpuModel').dataset.cpuKey || '',   // upsertPackage gates by type/with_cpu
       dnd: $m('#pfDnd').checked,
       dab: $m('#pfDab').checked,
@@ -782,6 +810,9 @@
   wireAdvInfo();
   wireGen('dfSecPatchGen',    'dfSecPatch',    genSecPatch);
   wireGen('dfIncrementalGen', 'dfIncremental', genIncremental);
+  $m('#pfAidExact').addEventListener('input',syncAidAvail);
+  $m('#pfAidExactGen').addEventListener('click',e=>{e.preventDefault();$m('#pfAidExact').value=genAndroidId();syncAidAvail();});
+  $m('#pfAidExactGen').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$m('#pfAidExactGen').click();}});
 
   w.Modals = { openDevice, openPackage, confirm, confirmDelete, info, closeAll };
 

@@ -1,0 +1,1 @@
+package android.content; import android.os.*; public interface IContentProvider { Bundle call(AttributionSource source,String authority,String method,String arg,Bundle extras); Bundle call(String pkg,String method,String arg,Bundle extras); IBinder asBinder(); String getType(); }

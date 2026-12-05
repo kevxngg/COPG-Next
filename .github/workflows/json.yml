@@ -57,7 +57,8 @@ jobs:
 
       - name: Set up Android SDK and NDK
         run: |
-          echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
+          export ANDROID_HOME="$HOME/android-sdk"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
           mkdir -p $ANDROID_HOME/cmdline-tools
           wget https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdline-tools.zip
           unzip cmdline-tools.zip -d $ANDROID_HOME/cmdline-tools
@@ -71,6 +72,7 @@ jobs:
             exit 1
           fi
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < <(printf 'y\n%.0s' {1..100})
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
           mkdir -p $ANDROID_HOME/ndk
           wget https://dl.google.com/android/repository/android-ndk-r29-linux.zip -O ndk.zip
@@ -174,11 +176,12 @@ jobs:
           # Other files (COPG.json, list.json, META-INF already live under module/)
           # No system/ — COPG is fully systemless (no /system mount, no metamodule).
           cp -r webroot/* module/webroot/ 2>/dev/null || true
+          cp LICENSE NOTICE.txt module/
 
           chmod 755 module/customize.sh module/service.sh module/uninstall.sh module/META-INF/com/google/android/update-binary
 
-          VERSION="${{ github.event.inputs.custom_version || '0.1.0' }}"
-          VERSION_CODE="${{ github.event.inputs.custom_version_code || '1' }}"
+          VERSION="${{ github.event.inputs.custom_version || '0.3.0-test1' }}"
+          VERSION_CODE="${{ github.event.inputs.custom_version_code || '6' }}"
           cat > module/module.prop << EOF
           id=COPG
           name=COPG Next

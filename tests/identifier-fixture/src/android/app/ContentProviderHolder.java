@@ -1,0 +1,1 @@
+package android.app; import android.content.*; import android.content.pm.*; public class ContentProviderHolder { public final ProviderInfo info=new ProviderInfo(); public IContentProvider provider; }

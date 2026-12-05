@@ -32,7 +32,7 @@ En Windows se compilaron correctamente, con las ampliaciones de COPG Next descri
 - `libspoof.so`: biblioteca compartida Android AArch64.
 - `controller_arm64`: ejecutable Android AArch64.
 
-Herramientas instaladas usadas: NDK `29.0.14206865`, CMake `3.31.6`, Ninja y Clang 21; objetivo `arm64-v8a`, Android API 29. Los artefactos de comprobación están en `../work/native-build/arm64-v8a` respecto a la raíz del repositorio. No se han ejecutado en Android ni empaquetado como módulo instalable.
+Herramientas instaladas usadas: NDK `29.0.14206865`, CMake `3.31.6`, Ninja y Clang 21; objetivo `arm64-v8a`, Android API 29. Los artefactos locales están en `../work/native-build/arm64-v8a` respecto a la raíz del repositorio. Next se empaqueta e instala en un teléfono ARM64/API 33 para las pruebas; esto no certifica otras ROM o arquitecturas.
 
 Desde la raíz del repositorio, PowerShell:
 
@@ -54,12 +54,14 @@ Este snapshot histórico no equivale al nativo de v7.8.2. No debe publicarse com
 Se han corregido en código las diferencias expuestas por la WebUI:
 
 - CPU: `cpu=<modelo>` y `with_cpu` usan `CPU/cpuinfo_<modelo>`, con selección predeterminada `sd8elite`, validación de claves y prioridad de bloqueo explícito. Se conserva la elección también para la lista CPU-only.
-- Android ID: requiere etiqueta `aid` y semilla; deriva un valor estable por paquete con la misma fórmula FNV-1a/splitmix64 que JavaScript.
-- Los 12 campos Build avanzados se asignan a su clase JNI correspondiente y se incorporan a las propiedades COW; el original puede omitir propiedades largas, y los campos ausentes en una versión de Android se ignoran.
+- Android ID: acepta `aid=<16 hex>` exacto y conserva la derivación heredada `aid` + semilla, con la misma fórmula FNV-1a/splitmix64 que JavaScript. En API 31+ usa un proxy residente del proveedor Settings; no congela el tracker de toda la tabla Secure.
+- Los 16 campos Build avanzados se asignan a su clase JNI correspondiente y se incorporan a las propiedades COW. Las propiedades originales largas se omiten antes de modificar su memoria; los campos JNI ausentes se ignoran.
+- La autorización usa el directorio de datos validado de la app y su UID, incluyendo procesos secundarios; el nombre del proceso no concede acceso a la configuración de otro paquete.
+- El montaje CPU se limita al namespace privado verificado de la aplicación. No se permite un montaje global como alternativa cuando el gestor no facilita el aislamiento necesario.
 - Los perfiles distribuidos ya no incluyen etiquetas GPU sin implementación. La UI conserva etiquetas desconocidas al editar configuraciones importadas, pero no las anuncia como funcionales.
 - Se mantiene la atribución y se identifica el código nuevo en `src/include/profile_compat.hpp`.
 
-No se ha recuperado ni reproducido toda la versión 7.8.2. La compilación y las pruebas estáticas no verifican JNI, namespaces, root, SELinux, hooks o rendimiento en el teléfono. Falta la integración en un dispositivo físico antes de publicar un ZIP instalable.
+No se ha recuperado ni reproducido toda la versión 7.8.2. La compilación y las pruebas estáticas no sustituyen la validación física de JNI, namespaces, root, SELinux, hooks o rendimiento. El [informe de compatibilidad](docs/UPSTREAM-COMPATIBILITY.md) distingue funciones implementadas y pendientes.
 
 ## Localhost
 
@@ -69,4 +71,4 @@ Los campos Android, ABI, root y kernel aparecen como `—` porque el navegador d
 
 ## Búsqueda ampliada de SIM, ubicación y región
 
-Se revisaron el original y los forks públicos accesibles el 2 de diciembre de 2026. Se encontraron motores alternativos y snapshots históricos adicionales, pero ninguna implementación integrable de las tres funciones solicitadas. Los commits, límites y pruebas necesarias se documentan en [el informe de investigación](docs/research/2026-12-02-sim-location-region.md). No se sustituyó el motor ni se añadieron controles para funciones pendientes.
+La búsqueda inicial del 2 de diciembre se conserva como [informe histórico](docs/research/2026-12-02-sim-location-region.md). Después se implementó un runtime propio de SIM, ubicación e idioma/zona horaria, documentado en [APP-ENVIRONMENT.md](docs/APP-ENVIRONMENT.md). La [investigación ampliada del 4 de diciembre](docs/research/2026-12-04-open-modules.md) revisa módulos adicionales, sus licencias y límites; no se incorporan sus binarios ni desbloqueos PRO.

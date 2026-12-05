@@ -1,0 +1,1 @@
+package android.os; import java.util.HashMap; public class Bundle extends HashMap<String,Object> { public Bundle(){} public Bundle(Bundle b){super(b);} public void putString(String k,String v){put(k,v);} public String getString(String k){return (String)get(k);} }

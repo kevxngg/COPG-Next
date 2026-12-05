@@ -15,7 +15,12 @@
 #include <system_error>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <cstddef>
+#include <cerrno>
 #include <cstring>
+#include <unistd.h>
 #include "json.hpp"
 
 #ifdef __linux__
@@ -1006,9 +1011,38 @@ void signal_handler(int signal) {
     }
 }
 
+// A soft reboot reruns service.sh while the previous controller keeps running.
+// An abstract socket is released by the kernel when its owner dies, so it acts
+// as a stale-proof single-instance lock: the instance that already runs wins.
+static int acquire_single_instance_lock() {
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    static const char kName[] = "copg_next_controller";
+    std::memcpy(addr.sun_path + 1, kName, sizeof(kName) - 1);
+    socklen_t len = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + 1 + sizeof(kName) - 1);
+    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), len) != 0) {
+        int err = errno;
+        close(fd);
+        errno = err;
+        return -1;
+    }
+    return fd;
+}
+
 int main() {
     std::cout << "🎮 Starting Advanced App Controller..." << std::endl;
-    
+
+    int instance_lock = acquire_single_instance_lock();
+    if (instance_lock < 0) {
+        if (errno == EADDRINUSE) {
+            std::cerr << "Controller already running; exiting" << std::endl;
+            return 0;
+        }
+        std::cerr << "Single-instance lock unavailable: " << std::strerror(errno) << std::endl;
+    }
+
     std::signal(SIGINT, signal_handler);
     std::signal(SIGTERM, signal_handler);
     

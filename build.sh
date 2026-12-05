@@ -18,8 +18,8 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")" && pwd)"
 cd "$REPO"
 
-VERSION="${1:-0.1.0}"
-VERSION_CODE="${2:-1}"
+VERSION="${1:-0.3.0-test1}"
+VERSION_CODE="${2:-6}"
 OUT_DIR="/storage/emulated/0/Download/COPG"
 BUILD_DIR="$REPO/.build"
 STAGE="$BUILD_DIR/module"
@@ -62,6 +62,7 @@ cp -r module/.   "$STAGE/"            # everything that ships at module root: cu
                                       # config.json, banner.png, CPU/ (cpuinfo profiles + manifest),
                                       # common/, COPG.json, list.json, META-INF/
 cp -r webroot/.  "$STAGE/webroot/"
+cp LICENSE NOTICE.txt "$STAGE/"
 
 # The Java helper is loaded in memory only by selected app processes.
 RUNTIME_DEX="${COPG_RUNTIME_DEX:-$BUILD_DIR/runtime/classes.dex}"

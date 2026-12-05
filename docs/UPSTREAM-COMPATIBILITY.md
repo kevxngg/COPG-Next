@@ -1,0 +1,46 @@
+# Compatibilidad de COPG Next con COPG 7.8.2
+
+Comparación del 4 de diciembre de 2026 con la [release oficial v7.8.2](https://github.com/AlirezaParsi/COPG/releases/tag/v7.8.2), publicada el 21 de noviembre. Se instaló temporalmente el original con listas vacías y opciones globales apagadas, se inspeccionó su editor en el teléfono y se restauró Next desde una copia verificada. No se modificó su licencia ni se reutilizaron sus binarios PRO.
+
+## Incorporaciones de Next
+
+| Función | Implementación y alcance |
+| --- | --- |
+| Catálogo oficial | 75 paquetes sugeridos, separados de las apps activadas. Configuración nueva sin objetivos. Sincronizar conserva perfiles propios y no activa los ejemplos. |
+| Perfiles Build | PRODUCT y DEVICE independientes, 16 campos avanzados, incluidos BASE_OS/RADIO/SKU/ODM_SKU. Perfiles parciales conservan los campos omitidos. Campos no disponibles en la API se ignoran. |
+| Propiedades COW | Editor PROPS validado; solo propiedades existentes, valores de hasta 91 bytes. Las propiedades originalmente largas se omiten para conservar el formato bionic. Cambios privados del proceso. |
+| Android ID | Literal `aid=<16 hex>` y derivación heredada por paquete/semilla. API 31+ usa un proxy residente de Settings que conserva permisos, errores y otros valores Secure. No cubre consultas SQL o transacciones Binder manuales. |
+| CPU | Perfiles por app, incluido Snapdragon 8 Elite Gen 5. Montaje únicamente en el namespace privado comprobado de cada proceso. Sin alternativa global. |
+| Procesos secundarios | Build, CPU e ID autorizados por directorio de datos y UID; un nombre de proceso ajeno no concede acceso al perfil. |
+| SIM, ubicación y región | Motor propio, no el binario PRO original. Selectores de operador/país/ciudad, idioma asociado a región y mapa. [Alcance preciso](APP-ENVIRONMENT.md). |
+| Persistencia | Escritura transaccional de configuración/lista/catálogo, rechazo de edición concurrente durante sincronización y conservación de copias de recuperación si falla un rollback. Importaciones CPU conservan sus metadatos al actualizar. |
+
+Los cambios de entorno e identificador necesitan reiniciar el proceso seleccionado. No se anuncia invisibilidad del runtime residente. Las pruebas Android se hacen con los paquetes de diagnóstico propios y un control sin selección; no certifican automáticamente cada API, ROM o app externa.
+
+### Evidencia física (Android 13, ARM64, KernelSU + ZygiskNext)
+
+Con el `.so` de esta revisión y solo los paquetes de diagnóstico seleccionados: Build avanzado, lectura directa `ContentResolver.call` de Android ID y otra clave Secure en proceso principal, remoto y con nombre alternativo; control sin selección e impostor sin acceso; perfiles parciales; Android ID exacto inválido falla cerrado; semilla heredada; CPU en namespace privado (principal y remoto) con control y namespace root sin cambios, sin workers huérfanos ni zombis; reversión completa; SIM, región y ubicación. El caso de una propiedad del sistema realmente larga no se pudo cubrir porque el teléfono de prueba no tiene ninguna.
+
+El controlador se ejecuta como instancia única: un reinicio suave que vuelve a lanzar `service.sh` ya no deja procesos duplicados.
+
+## Funciones que siguen pendientes
+
+El árbol público actual del original contiene la UI y los datos, pero no las fuentes del motor moderno entregado en su ZIP. El historial y los forks comprobados aportan implementaciones históricas o alternativas, sin equivalencia completa con ese motor. La [investigación de módulos](research/2026-12-04-open-modules.md) incluye commits, licencias y pruebas necesarias.
+
+Next todavía no implementa GPU/Vulkan, IMEI/IMSI/ICCID por slot, identificadores publicitarios/GSF/OAID/AppSet, DRM, MAC/BT/boot ID, aislamiento por usuario Android, solicitud de frecuencia/DPI, proxy por app, WebView canvas/UA, FLAG_SECURE, ocultación de VPN/depuración/mock, parches de instalación/almacenamiento/audio, ni el conjunto de integraciones especiales anunciado por el original. Las etiquetas importadas desconocidas se conservan, pero conservar una etiqueta no ejecuta su función.
+
+La ubicación de Next cubre LocationManager con permisos y callbacks compatibles. Google Fused Location/Tasks queda sin certificar: interceptar getters o cambiar un mapa de datos no demuestra esa cobertura. Las funciones históricas del controlador (DND, brillo automático, pantalla activa y logd) son ajustes temporales del sistema y requieren pruebas independientes antes de atribuirles compatibilidad general.
+
+## Reproducir las comprobaciones
+
+Desde la raíz del repositorio:
+
+```powershell
+node --test tests/*.test.cjs
+python tools/test-identifier-runtime.py --jdk "$env:USERPROFILE/.jdks/jdk-17.0.21.1+2"
+python tools/build-diagnostics.py --sdk "$env:LOCALAPPDATA/Android/Sdk" --jdk "$env:USERPROFILE/.jdks/jdk-17.0.21.1+2"
+```
+
+El último comando genera dos APK de prueba y una clave local desechable bajo `.build/`; no se distribuyen claves privadas ni lecturas de teléfonos. Los contratos C++ están en `tests/native-profile-tests.cpp` y `tests/cpu-namespace-tests.cpp`. El standalone CPU valida transporte y rechazo sin montar nada; la comprobación del montaje efectivo exige el teléfono con root y Zygisk.
+
+`tools/package-module.py` empaqueta una compilación ARM64 y el DEX, verifica que los valores distribuidos no seleccionen apps y registra revisiones/hashes en `BUILD-MANIFEST.json`. El instalador conserva la configuración del usuario, los CPU personalizados y la caché de fotos. Next y el original comparten `id=COPG`; se sustituyen, no son instalaciones paralelas.

@@ -16,5 +16,11 @@ jobs:
           find webroot/js -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Native profile contracts
         run: g++ -std=c++17 -I src/include -fsyntax-only tests/native-profile-tests.cpp
+      - name: CPU transport and namespace rejection contracts (no mounts)
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -I src/include tests/cpu-namespace-tests.cpp -o /tmp/copg-cpu-tests
+          /tmp/copg-cpu-tests
       - name: Python source syntax
         run: python3 -m py_compile runtime/build.py tools/*.py
+      - name: Android ID provider contract fixture
+        run: python3 tools/test-identifier-runtime.py
