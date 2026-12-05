@@ -24,14 +24,15 @@ Integración prevista si se adopta: cargar LSPlant + ShadowHook + xDL después d
 | Ocultar depuración/ADB | **Implementado** (Settings por app + COW) | stealth-devopts (MIT), aunque cambia ajustes globales |
 | GSF ID | **Implementado** (proxy del proveedor `gservices`) | — |
 | IMEI/IMSI/ICCID por slot | Sí, ampliando proxies de telefonía | DeviceSpoofLab-Hooks (MIT) |
-| LAC/CI de torre | Sí, `ITelephony` + `ITelephonyRegistry` | Solo GPL (referencia) |
+| LAC/CI de torre | **Implementado** (creadores `CellInfo`/`CellIdentity` del proceso) | — |
 | Marca mock en `Location` | **Implementado** (sustitución de `Location.CREATOR` en el proceso) | HideMockLocation (Apache-2.0) usa hooks ART |
 | `/proc/uptime` | Sí, montaje en namespace | — |
 | `SystemClock.elapsedRealtime` | No: vDSO; ART o inline | Sin candidato sólido |
 | GAID | **Implementado** (relevo de `IServiceConnection` en `bindService`) | — |
 | App Set ID | Sí, mismo relevo con callback `IAppSetIdCallback` | DeviceSpoofLab-Hooks (referencia) |
 | OAID | Parcial; Xiaomi necesita ART | Solo GPL (referencia) |
-| Install source, cuentas, wallpaper | Sí, proxies de `package`, `account`, `wallpaper` | Solo GPL (referencia) |
+| Install source | **Implementado** (proxy `IPackageManager` de la app) | — |
+| Cuentas, wallpaper | Sí, proxies de `account`, `wallpaper` | Solo GPL (referencia) |
 | Ocultar VPN (normal) | Sí, `IConnectivityManager` + `/proc/net` | vpnhide (MIT, sin el kmod) |
 | Ocultar VPN (agresivo) | PLT de API v4 o inline | vpnhide (MIT) |
 | Widevine, sensores, WebView canvas | Necesitan ART | DeviceSpoofLab-Hooks (MIT) |
@@ -45,7 +46,7 @@ Proyectos GPL/AGPL (Doppel, AndroidFaker, box_for_magisk, BetterKnownInstalled, 
 
 ## Orden propuesto
 
-1. Con los mecanismos actuales (hechos: Boot ID, depuración, mock, GSF, GAID): App Set ID, IMEI/IMSI/ICCID, install source y LAC/CI. `/proc/uptime` se descarta como montaje fijo: el valor quedaría congelado y no coincidiría con `SystemClock`; el original suma un desfase con hooks de reloj.
+1. Con los mecanismos actuales (hechos: Boot ID, depuración, mock, GSF, GAID, torre, install source): App Set ID (protocolo broker de Play Services con SafeParcel en el callback). IMEI/IMSI/ICCID solo importa en apps privilegiadas desde Android 10. `/proc/uptime` se descarta como montaje fijo: el valor quedaría congelado y no coincidiría con `SystemClock`; el original suma un desfase con hooks de reloj.
 2. VPN en modo normal; el agresivo empieza por PLT antes de usar inline.
 3. LSPlant + ShadowHook + xDL activado por función y por app para Widevine, sensores, canvas, Fused y reloj Java.
 

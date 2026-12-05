@@ -111,6 +111,10 @@ struct PackageFlags {
     bool hide_mock = false;          // mock → delivered Location objects are not flagged as mock
     bool gsf = false, gaid = false;  // gsf[=<decimal>] / gaid[=<uuid>]; empty literal = derive per app
     std::string gsf_literal, gaid_literal;
+    bool cell = false;               // cell=<lac>,<ci>[,<mcc>[,<mnc>]] serving cell (original format)
+    long long cell_lac = 0, cell_ci = 0;
+    std::string cell_mcc, cell_mnc;
+    bool play_source = false;        // playsrc → own installer reads as com.android.vending
 };
 
 static DeviceInfo current_info;
@@ -502,7 +506,7 @@ public:
             do_android_id=flags.needs_android_id&&(!flags.android_id_exact.empty()||current_info.should_spoof_android_id);
             if(do_android_id)current_info.android_id=flags.android_id_exact.empty()?copg::deriveAndroidId(current_info.android_id,package_name):flags.android_id_exact;
             if(flags.hide_dev)hideDeveloperProperties();
-            const bool google_ids=flags.hide_mock||flags.gsf||flags.gaid;
+            const bool google_ids=flags.hide_mock||flags.gsf||flags.gaid||flags.cell||flags.play_source;
             if(do_android_id||flags.hide_dev||google_ids){
                 char sdk[PROP_VALUE_MAX]{};__system_property_get("ro.build.version.sdk",sdk);
                 if(std::atoi(sdk)>=31){
@@ -516,12 +520,14 @@ public:
                         if(flags.hide_mock)identifier["hide_mock"]=true;
                         if(flags.gsf)identifier["gsf"]=flags.gsf_literal;
                         if(flags.gaid)identifier["gaid"]=flags.gaid_literal;
+                        if(flags.cell)identifier["cell"]={{"lac",flags.cell_lac},{"ci",flags.cell_ci},{"mcc",flags.cell_mcc},{"mnc",flags.cell_mnc}};
+                        if(flags.play_source)identifier["play_source"]=true;
                         environment_profile["identifier"]=identifier;
                         environment_package=actual_package;environment_mask|=8;do_environment=true;do_android_id=false;
                     }else LOGW("[AID] compatible provider runtime unavailable");
                 }else{
                     if(flags.hide_dev)LOGW("[DEV] settings hiding requires Android 12+; properties only");
-                    if(google_ids)LOGW("[GID] mock/GSF/GAID require Android 12+");
+                    if(google_ids)LOGW("[GID] mock/GSF/GAID/cell/playsrc require Android 12+");
                 }
             }
 
@@ -748,6 +754,23 @@ private:
             if (ok && v.size() == 19 && v > "9223372036854775807") ok = false;
             flags.gsf = ok; flags.gsf_literal = ok ? v : std::string();
             if (!ok) LOGW("[GSF] invalid literal ignored");
+            break;
+        }
+        flags.play_source = tags.count("playsrc") != 0;
+        for (const auto& tag : tags) if (tag.rfind("cell=", 0) == 0) {
+            std::vector<std::string> parts; std::string part;
+            for (char ch : tag.substr(5)) { if (ch == ',') { parts.push_back(part); part.clear(); } else part += ch; }
+            parts.push_back(part);
+            auto digits = [](const std::string& v, size_t lo, size_t hi) {
+                return v.size() >= lo && v.size() <= hi && std::all_of(v.begin(), v.end(), [](char c){ return c >= '0' && c <= '9'; });
+            };
+            bool ok = parts.size() >= 2 && parts.size() <= 4 && digits(parts[0], 1, 8) && digits(parts[1], 1, 11);
+            if (ok) { flags.cell_lac = std::stoll(parts[0]); flags.cell_ci = std::stoll(parts[1]); ok = flags.cell_lac <= 0xFFFFFF && flags.cell_ci <= 0xFFFFFFFFFLL; }
+            if (ok && parts.size() >= 3) ok = digits(parts[2], 3, 3);
+            if (ok && parts.size() == 4) ok = digits(parts[3], 2, 3);
+            flags.cell = ok;
+            if (ok) { flags.cell_mcc = parts.size() >= 3 ? parts[2] : ""; flags.cell_mnc = parts.size() == 4 ? parts[3] : ""; }
+            else LOGW("[CELL] invalid cell= value ignored");
             break;
         }
         flags.gaid = tags.count("gaid") != 0;

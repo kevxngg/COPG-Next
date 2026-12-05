@@ -91,6 +91,26 @@
     if(lit&&!valid(lit))throw Error(message);
     return lit?name+'='+lit:name;
   }
+  // Serving cell in the original format: cell=<lac>,<ci>[,<mcc>[,<mnc>]] (plain decimals).
+  function cellOf(raw){
+    const t=tagsOf(raw).find(x=>x.startsWith('cell='));
+    if(!t)return {on:false,lac:'',ci:'',mcc:'',mnc:''};
+    const [lac='',ci='',mcc='',mnc='']=t.slice(5).split(',');
+    return {on:true,lac,ci,mcc,mnc};
+  }
+  function validCell(c){
+    const lac=String(c.lac||'').trim(),ci=String(c.ci||'').trim(),mcc=String(c.mcc||'').trim(),mnc=String(c.mnc||'').trim();
+    if(!/^\d{1,8}$/.test(lac)||Number(lac)>16777215)return false;
+    if(!/^\d{1,11}$/.test(ci)||Number(ci)>68719476735)return false;
+    if(mcc&&!/^\d{3}$/.test(mcc))return false;
+    if(mnc&&(!mcc||!/^\d{2,3}$/.test(mnc)))return false;
+    return true;
+  }
+  function cellTag(c){
+    if(!c||!c.on)return '';
+    if(!validCell(c))throw Error('Cell tower needs a LAC/TAC (0-16777215) and a cell ID (0-68719476735); MCC 3 digits, MNC 2-3 digits after MCC');
+    return 'cell='+[c.lac,c.ci,c.mcc,c.mnc].map(v=>String(v||'').trim()).filter(Boolean).join(',');
+  }
   function bootidTag(b){
     if(!b||!b.on)return '';
     const lit=String(b.literal||'').trim().toLowerCase();
@@ -346,6 +366,8 @@
         mock: hasTag(raw, 'mock'),
         gsf: valueTagOf(raw, 'gsf'),
         gaid: valueTagOf(raw, 'gaid'),
+        playsrc: hasTag(raw, 'playsrc'),
+        cell: cellOf(raw),
         aid: hasTag(raw, 'aid') || validExactAndroidId(exactAndroidIdOf(raw)),
         androidId:exactAndroidIdOf(raw),
         cpuModel: cpuModelOf(raw),
@@ -523,6 +545,7 @@
     const bootTag=form.type==='device'?bootidTag(form.bootid):'';
     const gsfTag=form.type==='device'?valueTag('gsf',form.gsf,validGsfId,'GSF ID must be a positive decimal number'):'';
     const gaidTag=form.type==='device'?valueTag('gaid',form.gaid,validGaid,'Advertising ID must be a UUID'):'';
+    const cellTagValue=form.type==='device'?cellTag(form.cell):'';
     const destination=clean(form.pkg.trim());
     if(editing && editing.clean!==destination && config.app_environment?.[destination])throw Error('El destino ya tiene un perfil de entorno.');
     ensureCpuSpoof();
@@ -547,8 +570,8 @@
         : editing.type === 'blocked' ? cpu.blacklist : config[editing.deviceKey];
       original = (Array.isArray(group) && group.find(p => clean(p) === editing.clean)) || original;
     }
-    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'bootid', 'hidedev', 'mock', 'gsf', 'gaid', 'dnd', 'dab', 'kso', 'nolog']);
-    const managedValue = ['cpu=', 'aid=', 'bootid=', 'gsf=', 'gaid='];
+    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'bootid', 'hidedev', 'mock', 'gsf', 'gaid', 'playsrc', 'dnd', 'dab', 'kso', 'nolog']);
+    const managedValue = ['cpu=', 'aid=', 'bootid=', 'gsf=', 'gaid=', 'cell='];
     let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !managedValue.some(p => t.startsWith(p))));
     if (type === 'device') {
       // CPU spoof writes a single cpu=<key> tag (no redundant 'with_cpu'); the key
@@ -564,6 +587,8 @@
       if (form.mock)           finalPkg = addTag(finalPkg, 'mock');
       if (gsfTag)              finalPkg = addTag(finalPkg, gsfTag);
       if (gaidTag)             finalPkg = addTag(finalPkg, gaidTag);
+      if (cellTagValue)        finalPkg = addTag(finalPkg, cellTagValue);
+      if (form.playsrc)        finalPkg = addTag(finalPkg, 'playsrc');
     }
     // cpu_only entries always mount (they're the global cpu-only list), so they
     // carry a cpu=<key> too — the picker chooses which profile, default sd8elite.
@@ -1399,7 +1424,7 @@
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage,
-    getEnvironment, setEnvironment, removeEnvironment, validBootId, validGsfId, validGaid,
+    getEnvironment, setEnvironment, removeEnvironment, validBootId, validGsfId, validGaid, validCell,
     // persistence
     save, exportText,
     // backup / restore

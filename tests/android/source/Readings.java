@@ -46,6 +46,11 @@ final class Readings {
   put(j,"airplane_mode",()->Settings.Global.getString(c.getContentResolver(),Settings.Global.AIRPLANE_MODE_ON));
   put(j,"usb_state",()->NativeReadings.property("sys.usb.state"));put(j,"usb_config",()->NativeReadings.property("sys.usb.config"));
   put(j,"persist_usb_config",()->NativeReadings.property("persist.sys.usb.config"));put(j,"adbd_state",()->NativeReadings.property("init.svc.adbd"));
+  put(j,"cells",()->Readings.cells(t.getAllCellInfo()));
+  put(j,"cell_location",()->{CellLocation l=t.getCellLocation();if(!(l instanceof android.telephony.gsm.GsmCellLocation))return l==null?null:l.getClass().getSimpleName();android.telephony.gsm.GsmCellLocation g=(android.telephony.gsm.GsmCellLocation)l;JSONObject x=new JSONObject();x.put("lac",g.getLac());x.put("cid",g.getCid());return x;});
+  put(j,"installer",()->c.getPackageManager().getInstallerPackageName(c.getPackageName()));
+  put(j,"install_source",()->{android.content.pm.InstallSourceInfo i=c.getPackageManager().getInstallSourceInfo(c.getPackageName());JSONObject x=new JSONObject();x.put("installing",i.getInstallingPackageName());x.put("initiating",i.getInitiatingPackageName());x.put("originating",i.getOriginatingPackageName());x.put("source",i.getPackageSource());x.put("signed",i.getInitiatingPackageSigningInfo()!=null);return x;});
+  put(j,"other_installer",()->c.getPackageManager().getInstallerPackageName("com.google.android.gms"));
   put(j,"gsf_id",()->Readings.gsf(c));put(j,"mock_location_setting",()->Settings.Secure.getString(c.getContentResolver(),"mock_location"));
   put(j,"cpuinfo",()->{StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new FileReader("/proc/cpuinfo"))){String line;while((line=r.readLine())!=null)b.append(line).append('\n');}return b.toString();});
   return j;
@@ -69,6 +74,23 @@ final class Readings {
    lm.setTestProviderLocation(p,l);Location got=lm.getLastKnownLocation(p);j.put("received",got!=null);if(got!=null){j.put("is_mock",got.isMock());j.put("latitude",got.getLatitude());}
   }finally{lm.removeTestProvider(p);}
   return j;
+ }
+ static JSONArray cells(List<CellInfo> list)throws Exception {
+  JSONArray out=new JSONArray();if(list==null)return out;
+  for(CellInfo c:list){JSONObject x=new JSONObject();x.put("type",c.getClass().getSimpleName());x.put("registered",c.isRegistered());CellIdentity id=c.getCellIdentity();
+   if(id instanceof CellIdentityLte){CellIdentityLte l=(CellIdentityLte)id;x.put("area",l.getTac());x.put("cid",l.getCi());x.put("mcc",l.getMccString());x.put("mnc",l.getMncString());x.put("pci",l.getPci());}
+   else if(id instanceof CellIdentityNr){CellIdentityNr n=(CellIdentityNr)id;x.put("area",n.getTac());x.put("cid",n.getNci());x.put("mcc",n.getMccString());x.put("mnc",n.getMncString());x.put("pci",n.getPci());}
+   else if(id instanceof CellIdentityWcdma){CellIdentityWcdma w=(CellIdentityWcdma)id;x.put("area",w.getLac());x.put("cid",w.getCid());x.put("mcc",w.getMccString());x.put("mnc",w.getMncString());}
+   else if(id instanceof CellIdentityGsm){CellIdentityGsm g=(CellIdentityGsm)id;x.put("area",g.getLac());x.put("cid",g.getCid());x.put("mcc",g.getMccString());x.put("mnc",g.getMncString());}
+   out.put(x);}
+  return out;
+ }
+ static JSONArray cellUpdate(Context c)throws Exception {
+  TelephonyManager t=c.getSystemService(TelephonyManager.class);java.util.concurrent.ExecutorService ex=java.util.concurrent.Executors.newSingleThreadExecutor();
+  java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);JSONArray[] out={null};
+  t.requestCellInfoUpdate(ex,new TelephonyManager.CellInfoCallback(){public void onCellInfo(List<CellInfo> list){try{out[0]=cells(list);}catch(Exception ignored){}done.countDown();}});
+  try{done.await(8,java.util.concurrent.TimeUnit.SECONDS);}finally{ex.shutdown();}
+  return out[0];
  }
  static void write(Context c,String file,JSONObject j){try(FileOutputStream f=c.openFileOutput(file,Context.MODE_PRIVATE)){f.write(j.toString(2).getBytes("UTF-8"));}catch(Exception e){android.util.Log.e("COPGProbe","write",e);}}
 }

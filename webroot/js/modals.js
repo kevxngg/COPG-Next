@@ -224,6 +224,29 @@
               <input class="field__input field__input--mono" id="pfGaidValue" maxlength="36" type="text" placeholder="38400000-8cf0-41bd-b23e-10b96e40000d" autocapitalize="off" spellcheck="false" />
               <span class="field__opt" data-i18n="ids_blank_derive"></span></label>
           </div>
+          <label class="trow" id="pfCellRow">
+            <span class="trow__label"><span data-i18n="pkg_t_cell">Cell Tower Spoof</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="cell" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfCell"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <div class="trow-sub trow-sub--stack" id="pfCellSub" style="display:none">
+            <div class="field-pair">
+              <label class="field"><span class="field__head"><span class="field__label" data-i18n="cell_lac"></span></span>
+                <input class="field__input field__input--mono" id="pfCellLac" maxlength="8" type="text" inputmode="numeric" placeholder="12345" autocapitalize="off" spellcheck="false" /></label>
+              <label class="field"><span class="field__head"><span class="field__label" data-i18n="cell_ci"></span></span>
+                <input class="field__input field__input--mono" id="pfCellCi" maxlength="11" type="text" inputmode="numeric" placeholder="123456789" autocapitalize="off" spellcheck="false" /></label>
+            </div>
+            <div class="field-pair">
+              <label class="field"><span class="field__head"><span class="field__label" data-i18n="cell_mcc"></span></span>
+                <input class="field__input field__input--mono" id="pfCellMcc" maxlength="3" type="text" inputmode="numeric" placeholder="" autocapitalize="off" spellcheck="false" /></label>
+              <label class="field"><span class="field__head"><span class="field__label" data-i18n="cell_mnc"></span></span>
+                <input class="field__input field__input--mono" id="pfCellMnc" maxlength="3" type="text" inputmode="numeric" placeholder="" autocapitalize="off" spellcheck="false" /></label>
+            </div>
+            <span class="field__opt" data-i18n="cell_help"></span>
+          </div>
+          <label class="trow" id="pfPlaysrcRow">
+            <span class="trow__label"><span data-i18n="pkg_t_playsrc">Fake Play Install Source</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="playsrc" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfPlaysrc"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
 
           <div class="toggles__head has-divider" id="pfTweakHead" data-i18n="pkg_sec_tweaks">Tweaks</div>
           <label class="trow" id="pfDndRow">
@@ -582,8 +605,8 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow'];
-  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow'];
+  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
   function setType(type) {
@@ -602,7 +625,7 @@
     if (showSpoof) syncAidAvail();              // re-evaluate the AID toggle's seed gate
     syncCpuPick();                              // CPU model row visibility (device + with_cpu)
     syncBootid();
-    syncValueId('Gsf'); syncValueId('Gaid');
+    syncValueId('Gsf'); syncValueId('Gaid'); syncCell();
   }
   function currentType() {
     return ($m('#pfType .seg__opt.active') || {}).dataset?.type || 'device';
@@ -661,6 +684,8 @@
     mock:     ['info_mock_title',     'info_mock_msg'],
     gsf:      ['info_gsf_title',      'info_gsf_msg'],
     gaid:     ['info_gaid_pkg_title', 'info_gaid_pkg_msg'],
+    cell:     ['info_cell_title',     'info_cell_msg'],
+    playsrc:  ['info_playsrc_title',  'info_playsrc_msg'],
   };
   function openInfo(el, e) {
     e.preventDefault(); e.stopPropagation();    // don't let the row's label toggle the checkbox
@@ -719,6 +744,8 @@
       $m('#pfMock').checked     = !!pkg.mock;
       setValueId('Gsf', pkg.gsf);
       setValueId('Gaid', pkg.gaid);
+      setCell(pkg.cell);
+      $m('#pfPlaysrc').checked  = !!pkg.playsrc;
       setBootid(pkg.bootid);
       setCpuSelection(pkg.cpuModel || '');
     } else {
@@ -726,6 +753,7 @@
       setBootid(null);
       setValueId('Gsf', null);
       setValueId('Gaid', null);
+      setCell(null);
       setType('device');
       populateDeviceSelect(null);
       setCpuSelection('');
@@ -787,6 +815,21 @@
   ['Gsf', 'Gaid'].forEach(key => $m('#pf' + key).addEventListener('change', () => syncValueId(key)));
   wireGen('pfGsfGen', 'pfGsfValue', genGsfId);
   wireGen('pfGaidGen', 'pfGaidValue', genBootId);
+
+  /* -- Serving cell tower: LAC/TAC + cell ID, optional MCC/MNC -- */
+  const CELL_IDS = { lac: 'pfCellLac', ci: 'pfCellCi', mcc: 'pfCellMcc', mnc: 'pfCellMnc' };
+  function syncCell() { $m('#pfCellSub').style.display = currentType() === 'device' && $m('#pfCell').checked ? '' : 'none'; }
+  function setCell(c) {
+    $m('#pfCell').checked = !!(c && c.on);
+    for (const [k, id] of Object.entries(CELL_IDS)) $m('#' + id).value = (c && c[k]) || '';
+    syncCell();
+  }
+  function cellForm() {
+    const out = { on: $m('#pfCell').checked };
+    for (const [k, id] of Object.entries(CELL_IDS)) out[k] = $m('#' + id).value.trim();
+    return out;
+  }
+  $m('#pfCell').addEventListener('change', syncCell);
   wireGen('pfBootidGen', 'pfBootidValue', genBootId);
 
   /* ── SIM / location / region cards ── */
@@ -848,6 +891,7 @@
     if($m('#pfBootid').checked&&bootidMode()==='fixed'&&!COPG.validBootId($m('#pfBootidValue').value)){markError($m('#pfBootidValue'),I18N.t('bootid_invalid'));return;}
     if($m('#pfGsf').checked&&$m('#pfGsfValue').value.trim()&&!COPG.validGsfId($m('#pfGsfValue').value)){markError($m('#pfGsfValue'),I18N.t('gsf_invalid'));return;}
     if($m('#pfGaid').checked&&$m('#pfGaidValue').value.trim()&&!COPG.validGaid($m('#pfGaidValue').value)){markError($m('#pfGaidValue'),I18N.t('gaid_invalid'));return;}
+    if($m('#pfCell').checked&&!COPG.validCell(cellForm())){markError($m('#pfCellLac'),I18N.t('cell_invalid'));return;}
     COPG.upsertPackage({
       pkg: raw, name: $m('#pfName').value, type, deviceKey,
       with_cpu: $m('#pfWithCpu').checked,
@@ -865,6 +909,8 @@
       mock: $m('#pfMock').checked,
       gsf: valueIdForm('Gsf'),
       gaid: valueIdForm('Gaid'),
+      cell: cellForm(),
+      playsrc: $m('#pfPlaysrc').checked,
     }, editingPkg);
 
     closeAll();

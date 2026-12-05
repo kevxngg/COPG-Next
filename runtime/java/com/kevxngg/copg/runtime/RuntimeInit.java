@@ -10,6 +10,7 @@ public final class RuntimeInit {
     private static RegionSpoof region;
     private static IdentifierSpoof identifier;
     private static GoogleIds google;
+    private static DeviceSignals signals;
     private static AppBootstrap bootstrap;
     private static int requested;
     private static volatile int installed;
@@ -32,6 +33,8 @@ public final class RuntimeInit {
                     try{identifier=new IdentifierSpoof(ids);mask|=8;}catch(Throwable e){error("identifier preflight",e);}
                 if(ids!=null&&(ids.has("gsf")||ids.has("gaid")||ids.optBoolean("hide_mock")))
                     try{google=new GoogleIds(pkg,ids);mask|=8;}catch(Throwable e){error("google preflight",e);}
+                if(ids!=null&&(ids.has("cell")||ids.optBoolean("play_source")))
+                    try{signals=new DeviceSignals(pkg,ids);mask|=8;}catch(Throwable e){error("signals preflight",e);}
             }
         }catch(Throwable e){error("runtime profile",e);return 0;}
         return mask;
@@ -56,7 +59,8 @@ public final class RuntimeInit {
         if((requested&8)!=0){
             if(identifier!=null&&!group("identifier",identifier::install))identifier=null;
             if(google!=null&&!group("google",google::install))google=null;
-            if(identifier!=null||google!=null)mask|=8;
+            if(signals!=null&&!group("signals",signals::install))signals=null;
+            if(identifier!=null||google!=null||signals!=null)mask|=8;
         }
         installed=mask;setPropertyMask(mask);
     }
