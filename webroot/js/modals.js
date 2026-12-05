@@ -15,6 +15,16 @@
   const WARN_SVG =
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
 
+  /* One card per environment group (SIM / location / region): state chip,
+     one-line summary and a chevron. Tapping opens only that group. */
+  const ENV_CARD = (key, title, icon) =>
+    `<button type="button" class="env-card" id="pfEnvCard_${key}" data-env="${key}">
+      <span class="env-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>
+      <span class="env-card__body"><span class="env-card__title" data-i18n="${title}"></span><span class="env-card__sum" id="pfEnvSum_${key}"></span></span>
+      <span class="env-card__state" id="pfEnvState_${key}"></span>
+      <svg class="env-card__chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+    </button>`;
+
   mount.insertAdjacentHTML('beforeend', `
     <!-- DEVICE MODAL -->
     <div class="bottom-sheet sheet--form" id="deviceModal" role="dialog" aria-modal="true">
@@ -133,7 +143,6 @@
           </div></label>
         <label class="field"><span class="field__label" data-i18n="pkg_f_name">Display Name</span>
           <input class="field__input" id="pfName" type="text" placeholder="My Game" /></label>
-        <button type="button" class="btn btn--secondary" id="pfEnvironment" data-i18n="env_open">SIM, location and region</button>
 
         <div class="field"><span class="field__label" data-i18n="pkg_f_type">Type</span>
           <div class="seg" id="pfType">
@@ -176,6 +185,23 @@
           <label class="field" id="pfAidExactField"><span class="field__head"><span class="field__label" data-i18n="aid_exact">Exact Android ID</span><span class="field__gen" id="pfAidExactGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
             <input class="field__input field__input--mono" id="pfAidExact" maxlength="16" type="text" placeholder="0123456789abcdef" autocapitalize="off" spellcheck="false" />
             <span class="field__opt" data-i18n="aid_exact_help">16 hex digits; leave blank to derive from the device seed. Takes effect only when the toggle is on.</span></label>
+          <label class="trow" id="pfBootidRow">
+            <span class="trow__label"><span data-i18n="pkg_t_bootid">Spoof Boot ID</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="bootid" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfBootid"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <div class="trow-sub trow-sub--stack" id="pfBootidSub" style="display:none">
+            <div class="seg seg--small" id="pfBootidMode">
+              <button type="button" class="seg__opt active" data-mode="stable" data-i18n="bootid_stable">Stable</button>
+              <button type="button" class="seg__opt" data-mode="churn" data-i18n="bootid_churn">New each start</button>
+              <button type="button" class="seg__opt" data-mode="fixed" data-i18n="bootid_fixed">Fixed</button>
+            </div>
+            <label class="field" id="pfBootidField" style="display:none"><span class="field__head"><span class="field__label">Boot ID</span><span class="field__gen" id="pfBootidGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
+              <input class="field__input field__input--mono" id="pfBootidValue" maxlength="36" type="text" placeholder="0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0f9" autocapitalize="off" spellcheck="false" /></label>
+          </div>
+          <label class="trow" id="pfHidedevRow">
+            <span class="trow__label"><span data-i18n="pkg_t_hidedev">Hide Developer Options</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="hidedev" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfHidedev"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
 
           <div class="toggles__head has-divider" id="pfTweakHead" data-i18n="pkg_sec_tweaks">Tweaks</div>
           <label class="trow" id="pfDndRow">
@@ -194,6 +220,13 @@
             <span class="trow__label"><span data-i18n="pkg_t_nolog">Disable Logging</span>
               <span class="trow__info" role="button" tabindex="0" data-info="nolog" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
             <span class="toggle"><input type="checkbox" id="pfNolog"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+        </div>
+
+        <div class="env-cards" id="pfEnvCards">
+          <div class="env-cards__head"><span data-i18n="env_cards_head">SIM, location and region</span><span class="env-cards__note" data-i18n="env_cards_note">Android 12+ · saved separately</span></div>
+          ${ENV_CARD('sim', 'env_sim', '<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 11h6v6H9z"/>')}
+          ${ENV_CARD('location', 'env_location', '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')}
+          ${ENV_CARD('region', 'env_region', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}
         </div>
 
         <div class="form-error" id="pfError" hidden></div>
@@ -527,8 +560,8 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField'];
-  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow'];
+  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
   function setType(type) {
@@ -546,6 +579,7 @@
     if (!showTweak) TWEAK_CB.forEach(id => { $m('#' + id).checked = false; });
     if (showSpoof) syncAidAvail();              // re-evaluate the AID toggle's seed gate
     syncCpuPick();                              // CPU model row visibility (device + with_cpu)
+    syncBootid();
   }
   function currentType() {
     return ($m('#pfType .seg__opt.active') || {}).dataset?.type || 'device';
@@ -599,6 +633,8 @@
     dab:      ['info_dab_title',      'info_dab_msg'],
     kso:      ['info_kso_title',      'info_kso_msg'],
     nolog:    ['info_nolog_title',    'info_nolog_msg'],
+    bootid:   ['info_bootid_title',   'info_bootid_msg'],
+    hidedev:  ['info_hidedev_title',  'info_hidedev_msg'],
   };
   function openInfo(el, e) {
     e.preventDefault(); e.stopPropagation();    // don't let the row's label toggle the checkbox
@@ -653,9 +689,12 @@
       $m('#pfDab').checked      = !!pkg.dab;
       $m('#pfKso').checked      = !!pkg.kso;
       $m('#pfNolog').checked    = !!pkg.nolog;
+      $m('#pfHidedev').checked  = !!pkg.hidedev;
+      setBootid(pkg.bootid);
       setCpuSelection(pkg.cpuModel || '');
     } else {
       form.reset();
+      setBootid(null);
       setType('device');
       populateDeviceSelect(null);
       setCpuSelection('');
@@ -663,14 +702,70 @@
     if (COPG.getCpuModels) COPG.getCpuModels();  // warm the model-name cache for display
     syncAidAvail();                             // final gate after checkboxes are set
     syncCpuPick();
+    refreshEnvCards();
     openModal('packageModal');
   }
 
-  $m('#pfEnvironment').addEventListener('click', () => {
-    const pkg=$m('#pfPackage').value.trim();
+  /* -- Boot ID: stable (derived) / new each cold start / fixed UUID -- */
+  function bootidMode() { return ($m('#pfBootidMode .seg__opt.active') || {}).dataset?.mode || 'stable'; }
+  function setBootidMode(mode) {
+    document.querySelectorAll('#pfBootidMode .seg__opt').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    $m('#pfBootidField').style.display = mode === 'fixed' ? '' : 'none';
+  }
+  function syncBootid() {
+    const show = currentType() === 'device' && $m('#pfBootid').checked;
+    $m('#pfBootidSub').style.display = show ? '' : 'none';
+  }
+  function setBootid(b) {
+    $m('#pfBootid').checked = !!(b && b.on);
+    $m('#pfBootidValue').value = (b && b.literal) || '';
+    setBootidMode(!b || !b.on ? 'stable' : b.churn ? 'churn' : b.literal ? 'fixed' : 'stable');
+    syncBootid();
+  }
+  function bootidForm() {
+    const mode = bootidMode();
+    return { on: $m('#pfBootid').checked, churn: mode === 'churn', literal: mode === 'fixed' ? $m('#pfBootidValue').value.trim() : '' };
+  }
+  function genBootId() {
+    const b = new Uint8Array(16); crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  document.querySelectorAll('#pfBootidMode .seg__opt').forEach(b => b.addEventListener('click', () => {
+    setBootidMode(b.dataset.mode);
+    if (b.dataset.mode === 'fixed' && !$m('#pfBootidValue').value) $m('#pfBootidValue').value = genBootId();
+  }));
+  $m('#pfBootid').addEventListener('change', syncBootid);
+  wireGen('pfBootidGen', 'pfBootidValue', genBootId);
+
+  /* ── SIM / location / region cards ── */
+  const ENV_KEYS = ['sim', 'location', 'region'];
+  function envSummary(key, g) {
+    if (key === 'sim') return [g.carrier, g.operator, (g.country || '').toUpperCase()].filter(Boolean).join(' · ');
+    if (key === 'location') return Number.isFinite(g.latitude) && Number.isFinite(g.longitude) ? g.latitude.toFixed(5) + ', ' + g.longitude.toFixed(5) : '';
+    return [g.locale, g.timezone].filter(Boolean).join(' · ');
+  }
+  function refreshEnvCards() {
+    const pkg = ($m('#pfPackage').value || '').trim();
+    const valid = w.EnvironmentConfig && EnvironmentConfig.validPackage(pkg);
+    const profile = valid ? COPG.getEnvironment(pkg) : null;
+    for (const key of ENV_KEYS) {
+      const g = profile ? profile[key] : null, on = !!(g && g.enabled);
+      const card = $m('#pfEnvCard_' + key);
+      card.classList.toggle('is-on', on);
+      card.classList.toggle('is-locked', !valid);
+      $m('#pfEnvState_' + key).textContent = I18N.t(on ? 'env_state_on' : 'env_state_off');
+      $m('#pfEnvSum_' + key).textContent = !valid ? I18N.t('env_choose_package') : (on && envSummary(key, g)) || I18N.t('env_state_real');
+    }
+  }
+  ENV_KEYS.forEach(key => $m('#pfEnvCard_' + key).addEventListener('click', () => {
+    const pkg = $m('#pfPackage').value.trim();
     if (!EnvironmentConfig.validPackage(pkg)) { showToast(I18N.t('env_choose_package')); $m('#pfPackage').focus(); return; }
-    if(w.AppEnvironment)w.AppEnvironment.open(pkg,$m('#pfName').value,'packageModal');
-  });
+    if (w.AppEnvironment) w.AppEnvironment.open(pkg, $m('#pfName').value, 'packageModal', key);
+  }));
+  $m('#pfPackage').addEventListener('input', refreshEnvCards);
+  w.addEventListener('copg:environment-changed', refreshEnvCards);
 
   $m('#packageForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -700,6 +795,7 @@
     }
 
     if($m('#pfAid').checked&&$m('#pfAidExact').value.trim()&&!COPG.validExactAndroidId($m('#pfAidExact').value.trim())){markError($m('#pfAidExact'),I18N.t('aid_exact_invalid'));return;}
+    if($m('#pfBootid').checked&&bootidMode()==='fixed'&&!COPG.validBootId($m('#pfBootidValue').value)){markError($m('#pfBootidValue'),I18N.t('bootid_invalid'));return;}
     COPG.upsertPackage({
       pkg: raw, name: $m('#pfName').value, type, deviceKey,
       with_cpu: $m('#pfWithCpu').checked,
@@ -712,6 +808,8 @@
       dab: $m('#pfDab').checked,
       kso: $m('#pfKso').checked,
       nolog: $m('#pfNolog').checked,
+      hidedev: $m('#pfHidedev').checked,
+      bootid: bootidForm(),
     }, editingPkg);
 
     closeAll();
@@ -767,6 +865,7 @@
       $m('#pfPackage').value = app.pkg;
       if (app.label) $m('#pfName').value = app.label;
       $m('#pfPackage').closest('.field')?.classList.remove('field--error');
+      refreshEnvCards();
     });
   });
 

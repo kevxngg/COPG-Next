@@ -3,20 +3,29 @@ package com.kevxngg.copg.runtime;
 import android.content.pm.ProviderInfo;
 import android.os.Bundle;
 import java.lang.reflect.*;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import org.json.JSONObject;
 
 /** App-local Settings provider proxy. Never changes the provider or its generation table. */
 final class IdentifierSpoof {
     private static final String AUTHORITY="settings",KEY="android_id";
+    // Developer-option reads reported as off when hide_developer is enabled.
+    static final Set<String> DEV_GLOBAL=new HashSet<>(Arrays.asList("adb_enabled","adb_wifi_enabled","development_settings_enabled"));
+    static final Set<String> DEV_SECURE=new HashSet<>(Arrays.asList("mock_location"));
     private final String androidId;
+    private final boolean hideDeveloper;
     private final Class<?> providerInterface;
     private final Method call,legacyCall;
-    private final Field holderInfo,holderProvider,secureCache,cacheProvider,cacheValues,providerLock,providerValue;
+    private final Field holderInfo,holderProvider,secureCache,globalCache,cacheProvider,cacheValues,providerLock,providerValue;
 
     IdentifierSpoof(JSONObject config) throws Throwable {
-        androidId=config.getString("android_id");
-        if(!androidId.matches("[0-9a-fA-F]{16}"))throw new IllegalArgumentException("Invalid Android ID format");
+        androidId=config.has("android_id")?config.getString("android_id"):null;
+        hideDeveloper=config.optBoolean("hide_developer",false);
+        if(androidId==null&&!hideDeveloper)throw new IllegalArgumentException("Empty identifier profile");
+        if(androidId!=null&&!androidId.matches("[0-9a-fA-F]{16}"))throw new IllegalArgumentException("Invalid Android ID format");
         providerInterface=Reflect.type("android.content.IContentProvider");
         call=providerInterface.getMethod("call",Reflect.type("android.content.AttributionSource"),String.class,String.class,String.class,Bundle.class);
         if(call.getReturnType()!=Bundle.class)throw new IllegalStateException("Unsupported provider call contract");
@@ -26,6 +35,7 @@ final class IdentifierSpoof {
         Class<?> holder=Reflect.type("android.app.ContentProviderHolder");
         holderInfo=Reflect.field(holder,"info");holderProvider=Reflect.field(holder,"provider");
         secureCache=Reflect.field(Reflect.type("android.provider.Settings$Secure"),"sNameValueCache");
+        globalCache=hideDeveloper?Reflect.field(Reflect.type("android.provider.Settings$Global"),"sNameValueCache"):null;
         Class<?> cache=Reflect.type("android.provider.Settings$NameValueCache");
         cacheProvider=Reflect.field(cache,"mProviderHolder");cacheValues=Reflect.field(cache,"mValues");
         Class<?> providerHolder=Reflect.type("android.provider.Settings$ContentProviderHolder");
@@ -44,16 +54,27 @@ final class IdentifierSpoof {
             }
             // Preserve platform permission checks, exceptions, Binder identity and null responses.
             Object real=Reflect.invoke(method,original,a);
-            boolean exact=method.equals(call)&&AUTHORITY.equals(a[1])&&"GET_secure".equals(a[2])&&KEY.equals(a[3]);
-            if(!exact&&legacyCall!=null&&method.equals(legacyCall))exact="GET_secure".equals(a[1])&&KEY.equals(a[2]);
-            if(!exact||!(real instanceof Bundle))return real;
+            String verb=null,name=null;
+            if(method.equals(call)&&AUTHORITY.equals(a[1])){verb=(String)a[2];name=(String)a[3];}
+            else if(legacyCall!=null&&method.equals(legacyCall)){verb=(String)a[1];name=(String)a[2];}
+            String value=replacement(verb,name);
+            if(value==null||!(real instanceof Bundle))return real;
             Bundle response=(Bundle)real;
             if(response.getString("value")==null)return real;
             Bundle result=new Bundle(response);
-            result.putString("value",androidId);
+            result.putString("value",value);
             return result;
         }
         IdentifierSpoof owner(){return IdentifierSpoof.this;}
+    }
+
+    /** Exact key match only; every other read passes through untouched. */
+    String replacement(String verb,String name) {
+        if(verb==null||name==null)return null;
+        if(androidId!=null&&"GET_secure".equals(verb)&&KEY.equals(name))return androidId;
+        if(hideDeveloper&&"GET_global".equals(verb)&&DEV_GLOBAL.contains(name))return "0";
+        if(hideDeveloper&&"GET_secure".equals(verb)&&DEV_SECURE.contains(name))return "0";
+        return null;
     }
 
     private Object wrap(Object original) {
@@ -77,22 +98,32 @@ final class IdentifierSpoof {
 
     @SuppressWarnings("unchecked")
     void install(Reflect.Changes changes) throws Throwable {
-        Object cache=secureCache.get(null);
-        if(cache==null)throw new IllegalStateException("Missing secure settings cache");
+        Set<String> secureKeys=new HashSet<>();
+        if(androidId!=null)secureKeys.add(KEY);
+        if(hideDeveloper)secureKeys.addAll(DEV_SECURE);
+        installCache(secureCache.get(null),secureKeys,changes);
+        if(hideDeveloper)installCache(globalCache.get(null),DEV_GLOBAL,changes);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void installCache(Object cache,Set<String> keys,Reflect.Changes changes) throws Throwable {
+        if(cache==null)throw new IllegalStateException("Missing settings cache");
         Object holder=cacheProvider.get(cache),lock=providerLock.get(holder);
         if(lock==null)throw new IllegalStateException("Missing settings provider lock");
         synchronized(lock){
             Object original=providerValue.get(holder),wrapped=wrap(original);
             if(wrapped!=original)changes.field(providerValue,holder,wrapped);
         }
-        // Android 13 uses a table-wide mGenerationTracker. Keep it live and evict only this key.
+        // Android 13 uses a table-wide mGenerationTracker. Keep it live and evict only these keys.
         synchronized(cache){
             Object values=cacheValues.get(cache);
-            if(!(values instanceof Map))throw new IllegalStateException("Unsupported secure settings cache");
+            if(!(values instanceof Map))throw new IllegalStateException("Unsupported settings cache");
             Map<String,String> map=(Map<String,String>)values;
-            boolean existed=map.containsKey(KEY);String previous=map.get(KEY);
-            changes.add(()->{synchronized(cache){if(existed)map.put(KEY,previous);else map.remove(KEY);}});
-            map.remove(KEY);
+            for(String key:keys){
+                boolean existed=map.containsKey(key);String previous=map.get(key);
+                changes.add(()->{synchronized(cache){if(existed)map.put(key,previous);else map.remove(key);}});
+                map.remove(key);
+            }
         }
     }
 }

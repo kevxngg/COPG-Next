@@ -104,6 +104,9 @@ struct PackageFlags {
     bool needs_cpu_mount = false;    // with_cpu
     bool needs_cpu_unmount = false;  // blocked
     bool needs_cow = false;          // cow → stealth COW prop spoof
+    int boot_mode = 0;               // bootid / bootid=rnd / bootid=<uuid> (original tag format)
+    std::string boot_id;
+    bool hide_dev = false;           // hidedev → developer options/USB debugging read as off
 };
 
 static DeviceInfo current_info;
@@ -393,6 +396,7 @@ public:
         do_android_id = false;
         do_prop_cow   = false;
         do_environment = false;
+        boot_requested = false;
         environment_props.clear();
         environment_mask = 0;
         keep_environment_native = false;
@@ -493,29 +497,36 @@ public:
             // Exact per-app ID is independent of a Build profile or a legacy seed.
             do_android_id=flags.needs_android_id&&(!flags.android_id_exact.empty()||current_info.should_spoof_android_id);
             if(do_android_id)current_info.android_id=flags.android_id_exact.empty()?copg::deriveAndroidId(current_info.android_id,package_name):flags.android_id_exact;
-            if(do_android_id){
+            if(flags.hide_dev)hideDeveloperProperties();
+            if(do_android_id||flags.hide_dev){
                 char sdk[PROP_VALUE_MAX]{};__system_property_get("ro.build.version.sdk",sdk);
                 if(std::atoi(sdk)>=31){
                     bool loaded=do_environment;
                     if(!loaded){int module=api->getModuleDir();if(module>=0){loaded=environment_dex.read(module);close(module);}}
                     if(loaded){
                         if(!environment_profile.is_object())environment_profile=json::object();
-                        environment_profile["identifier"]={{"android_id",current_info.android_id}};
+                        json identifier=json::object();
+                        if(do_android_id)identifier["android_id"]=current_info.android_id;
+                        if(flags.hide_dev)identifier["hide_developer"]=true;
+                        environment_profile["identifier"]=identifier;
                         environment_package=actual_package;environment_mask|=8;do_environment=true;do_android_id=false;
                     }else LOGW("[AID] compatible provider runtime unavailable");
-                }
+                }else if(flags.hide_dev)LOGW("[DEV] settings hiding requires Android 12+; properties only");
             }
 
             // A fresh, unselected process inherits the real CPU; never unmount globally.
-            if(flags.needs_cpu_mount){
-                LOGI("[CPU] private mount requested");
+            // The same private-namespace worker also binds a per-app boot ID when requested.
+            const uint32_t namespace_options=(flags.needs_cpu_mount?copg::nsCpu:0u)|(flags.boot_mode?copg::nsBoot:0u);
+            boot_requested=flags.boot_mode!=0;
+            if(namespace_options){
+                LOGI("[CPU] private mount requested options=%u",namespace_options);
                 struct stat inherited{};
                 if(stat("/proc/self/ns/mnt",&inherited)==0){
                     int socket=api->connectCompanion();
                     if(socket>=0){
                         timeval timeout{3,0};setsockopt(socket,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
                         setsockopt(socket,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
-                        int result=-1;cpu_state=copg::prepareCpuNamespace(socket,flags.cpu_model,inherited.st_ino,args->uid,result);
+                        int result=-1;cpu_state=copg::prepareCpuNamespace(socket,namespace_options,flags.cpu_model,flags.boot_mode,flags.boot_id,actual_package,inherited.st_ino,args->uid,result);
                         close(socket);LOGI("[CPU] private namespace queued=%d result=%d",cpu_state!=nullptr,result);
                     }else LOGW("[CPU] companion connection unavailable");
                 }else LOGW("[CPU] inherited namespace inaccessible errno=%d",errno);
@@ -542,6 +553,9 @@ public:
 
     void postAppSpecialize(const zygisk::AppSpecializeArgs* args) override {
         if(cpu_state){
+            // libcutils caches "/dev/ashmem" + boot_id on first use. Resolve it with the real
+            // boot ID before the per-app value is bound, or ashmem (and bindApplication) fails.
+            if(boot_requested)primeAshmemPath();
             int phase=copg::cpuPrepare;
             int result=copg::finishCpuNamespace(cpu_state,&phase);cpu_state=nullptr;
             LOGI("[CPU] private namespace result=%d phase=%s(%d)",result,copg::cpuPhaseName(phase),phase);
@@ -569,6 +583,7 @@ private:
     JNIEnv* env;
     copg::CpuSharedState* cpu_state=nullptr;
     bool do_android_id = false;
+    bool boot_requested = false;   // boot ID bind pending: prime ashmem before it lands
     bool do_prop_cow = false;    // cow tag → stealth COW prop spoof
     bool do_environment = false;
     bool keep_environment_native = false;
@@ -705,8 +720,45 @@ private:
         if (tags.find("cow") != tags.end()) {
             flags.needs_cow = true;
         }
+        if (tags.count("bootid")) flags.boot_mode = copg::bootStable;
+        for (const auto& tag : tags) if (tag.rfind("bootid=", 0) == 0) {
+            const std::string value = tag.substr(7);
+            if (value == "rnd") { flags.boot_mode = copg::bootChurn; flags.boot_id.clear(); }
+            else if (copg::validBootUuid(value)) { flags.boot_mode = copg::bootFixed; flags.boot_id = value; }
+            break;
+        }
+        flags.hide_dev = tags.count("hidedev") != 0;
 
         return flags;
+    }
+
+    static std::string withoutAdb(const char* value) {
+        std::string out,item;std::string in(value);
+        for(size_t start=0;start<=in.size();){
+            size_t comma=in.find(',',start);if(comma==std::string::npos)comma=in.size();
+            item=in.substr(start,comma-start);
+            if(!item.empty()&&item!="adb"){if(!out.empty())out+=',';out+=item;}
+            start=comma+1;
+        }
+        return out.empty()?"none":out;
+    }
+    void hideDeveloperProperties() {
+        for(const char* name:{"sys.usb.config","sys.usb.state","persist.sys.usb.config"}){
+            char value[PROP_VALUE_MAX]{};if(__system_property_get(name,value)<=0)continue;
+            std::string next=withoutAdb(value);
+            if(next!=value&&next.size()<=strlen(value))forgeProp(name,next.c_str());
+        }
+        char adbd[PROP_VALUE_MAX]{};
+        if(__system_property_get("init.svc.adbd",adbd)>0&&strcmp(adbd,"running")==0)forgeProp("init.svc.adbd","stopped");
+        LOGI("[DEV] developer properties hidden");
+    }
+
+    static void primeAshmemPath() {
+        using Create=int(*)(const char*,size_t);
+        auto create=reinterpret_cast<Create>(dlsym(RTLD_DEFAULT,"ashmem_create_region"));
+        if(!create){LOGW("[BOOT] ashmem_create_region unavailable");return;}
+        int fd=create("copg-boot-prime",4096);
+        if(fd>=0)close(fd);else LOGW("[BOOT] ashmem prime failed errno=%d",errno);
     }
 
     bool executeCompanionCommand(const std::string& command) {

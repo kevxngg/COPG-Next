@@ -38,6 +38,14 @@ final class Readings {
   put(j,"modem_count",t::getActiveModemCount);put(j,"slot_states",()->{JSONArray states=new JSONArray();for(int slot=0;slot<t.getActiveModemCount();slot++)states.put(t.getSimState(slot));return states;});
   put(j,"default_sub",SubscriptionManager::getDefaultSubscriptionId);put(j,"default_data_sub",SubscriptionManager::getDefaultDataSubscriptionId);
   put(j,"subscriptions",()->{JSONArray a=new JSONArray();List<SubscriptionInfo> list=c.getSystemService(SubscriptionManager.class).getActiveSubscriptionInfoList();if(list!=null)for(SubscriptionInfo s:list){JSONObject x=new JSONObject();x.put("id",s.getSubscriptionId());x.put("slot",s.getSimSlotIndex());x.put("carrier",s.getCarrierName());x.put("country",s.getCountryIso());x.put("mcc",s.getMccString());x.put("mnc",s.getMncString());TelephonyManager st=t.createForSubscriptionId(s.getSubscriptionId());x.put("operator",st.getSimOperator());x.put("iso",st.getSimCountryIso());a.put(x);}return a;});
+  put(j,"boot_id",()->{try(BufferedReader r=new BufferedReader(new FileReader("/proc/sys/kernel/random/boot_id"))){return r.readLine();}});
+  put(j,"adb_enabled",()->Settings.Global.getString(c.getContentResolver(),Settings.Global.ADB_ENABLED));
+  put(j,"adb_wifi_enabled",()->Settings.Global.getString(c.getContentResolver(),"adb_wifi_enabled"));
+  put(j,"dev_settings",()->Settings.Global.getString(c.getContentResolver(),Settings.Global.DEVELOPMENT_SETTINGS_ENABLED));
+  put(j,"adb_secure_alias",()->Settings.Secure.getInt(c.getContentResolver(),Settings.Secure.ADB_ENABLED,-1));
+  put(j,"airplane_mode",()->Settings.Global.getString(c.getContentResolver(),Settings.Global.AIRPLANE_MODE_ON));
+  put(j,"usb_state",()->NativeReadings.property("sys.usb.state"));put(j,"usb_config",()->NativeReadings.property("sys.usb.config"));
+  put(j,"persist_usb_config",()->NativeReadings.property("persist.sys.usb.config"));put(j,"adbd_state",()->NativeReadings.property("init.svc.adbd"));
   put(j,"cpuinfo",()->{StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new FileReader("/proc/cpuinfo"))){String line;while((line=r.readLine())!=null)b.append(line).append('\n');}return b.toString();});
   return j;
  }

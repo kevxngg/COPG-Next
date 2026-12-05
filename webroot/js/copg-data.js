@@ -67,6 +67,21 @@
   }
   const hasTag = (pkg, tag) => tagsOf(pkg).includes(tag);
   const exactAndroidIdOf=raw=>(tagsOf(raw).find(t=>t.startsWith('aid='))||'').slice(4);
+  // Boot ID uses the original COPG tag format: bare 'bootid' = stable per-package UUID,
+  // 'bootid=rnd' = a new UUID per cold start, 'bootid=<uuid>' = pinned literal.
+  const BOOT_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const validBootId=v=>BOOT_ID.test(String(v||'').trim().toLowerCase());
+  function bootidOf(raw){
+    const t=tagsOf(raw),val=t.find(x=>x.startsWith('bootid='));
+    if(val){const v=val.slice(7);return v==='rnd'?{on:true,churn:true,literal:''}:{on:validBootId(v),churn:false,literal:v};}
+    return {on:t.includes('bootid'),churn:false,literal:''};
+  }
+  function bootidTag(b){
+    if(!b||!b.on)return '';
+    const lit=String(b.literal||'').trim().toLowerCase();
+    if(lit){if(!validBootId(lit))throw Error('Boot ID must be a UUID like 0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0f9');return 'bootid='+lit;}
+    return b.churn?'bootid=rnd':'bootid';
+  }
   const validExactAndroidId=id=>/^[0-9a-fA-F]{16}$/.test(id);
   function normalizeProps(input){if(!isPlainObject(input)||Object.keys(input).length>64)throw Error('Invalid property map');const out=Object.create(null);for(const [key,value] of Object.entries(input)){let bytes;try{bytes=encodeURIComponent(value).replace(/%[a-f0-9]{2}/gi,'x').length;}catch(e){throw Error('Invalid property text');}if(!/^[A-Za-z0-9_.-]{1,128}$/.test(key)||typeof value!=='string'||bytes>91||/[\u0000-\u001f\u007f]/.test(value))throw Error('Invalid property: '+key);out[key]=value;}return out;}
   function parseProps(text){const out=Object.create(null);for(const line of String(text||'').split(/\r?\n/)){if(!line.trim())continue;const i=line.indexOf('=');if(i<=0)throw Error('Expected key=value');const key=line.slice(0,i).trim();if(Object.hasOwn(out,key))throw Error('Duplicate property: '+key);out[key]=line.slice(i+1);}return normalizeProps(out);}
@@ -311,6 +326,8 @@
         with_cpu: hasTag(raw, 'with_cpu') || !!cpuModelOf(raw),   // cpu=<key> alone = CPU spoof on
         blocked: hasTag(raw, 'blocked'),
         cow: hasTag(raw, 'cow'),
+        bootid: bootidOf(raw),
+        hidedev: hasTag(raw, 'hidedev'),
         aid: hasTag(raw, 'aid') || validExactAndroidId(exactAndroidIdOf(raw)),
         androidId:exactAndroidIdOf(raw),
         cpuModel: cpuModelOf(raw),
@@ -485,6 +502,7 @@
     ensureMutable();
     const exactId=String(form.androidId||'').trim().toLowerCase();
     if(form.aid&&exactId&&!validExactAndroidId(exactId))throw Error('Android ID must contain 16 hexadecimal characters');
+    const bootTag=form.type==='device'?bootidTag(form.bootid):'';
     const destination=clean(form.pkg.trim());
     if(editing && editing.clean!==destination && config.app_environment?.[destination])throw Error('El destino ya tiene un perfil de entorno.');
     ensureCpuSpoof();
@@ -509,8 +527,8 @@
         : editing.type === 'blocked' ? cpu.blacklist : config[editing.deviceKey];
       original = (Array.isArray(group) && group.find(p => clean(p) === editing.clean)) || original;
     }
-    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'dnd', 'dab', 'kso', 'nolog']);
-    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !t.startsWith('cpu=') && !t.startsWith('aid=')));
+    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'bootid', 'hidedev', 'dnd', 'dab', 'kso', 'nolog']);
+    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !t.startsWith('cpu=') && !t.startsWith('aid=') && !t.startsWith('bootid=')));
     if (type === 'device') {
       // CPU spoof writes a single cpu=<key> tag (no redundant 'with_cpu'); the key
       // both enables the mount and picks the profile. Default pick = sd8elite
@@ -520,6 +538,8 @@
       else if (form.blocked)   finalPkg = addTag(finalPkg, 'blocked');
       if (form.cow)            finalPkg = addTag(finalPkg, 'cow');
       if (form.aid)            finalPkg = addTag(finalPkg, exactId?'aid='+exactId:'aid');
+      if (bootTag)             finalPkg = addTag(finalPkg, bootTag);
+      if (form.hidedev)        finalPkg = addTag(finalPkg, 'hidedev');
     }
     // cpu_only entries always mount (they're the global cpu-only list), so they
     // carry a cpu=<key> too — the picker chooses which profile, default sd8elite.
@@ -1355,7 +1375,7 @@
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage,
-    getEnvironment, setEnvironment, removeEnvironment,
+    getEnvironment, setEnvironment, removeEnvironment, validBootId,
     // persistence
     save, exportText,
     // backup / restore

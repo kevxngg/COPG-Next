@@ -32,6 +32,27 @@ public final class IdentifierFixture {
   Reflect.Changes failed=new Reflect.Changes();try{Reflect.invoke(install,spoof,failed);throw new AssertionError("forced install must fail");}catch(IllegalStateException expected){failed.rollback();}
   check(cache.mProviderHolder.mContentProvider==provider,"failed install must restore previously wrapped field");check("before-failed-install".equals(failingMap.get("android_id")),"failed install must restore cache entry");valuesField.set(cache,originalMap);
   cache.mProviderHolder.mContentProvider=null;cache.mValues.remove("android_id");Reflect.Changes empty=new Reflect.Changes();Reflect.invoke(install,spoof,empty);check(cache.mProviderHolder.mContentProvider==null,"missing provider must remain lazy");empty.rollback();check(!cache.mValues.containsKey("android_id"),"rollback must preserve absent cache entry");
-  System.out.println("PASS IdentifierFixture: exact calls, metadata, pass-through, null values, exceptions, cache and holder rollback, failed install and lazy provider");
+  // Developer options: Global adb/dev keys and Secure mock_location read as 0; Android ID untouched.
+  try{ctor.newInstance(new JSONObject(null,false));throw new AssertionError("empty identifier profile must fail preflight");}catch(InvocationTargetException expected){check(expected.getCause() instanceof IllegalArgumentException,"empty profile error");}
+  Object dev=ctor.newInstance(new JSONObject(null,true));
+  Provider secureProvider=new Provider(),globalProvider=new Provider();Settings.NameValueCache global=Settings.Global.sNameValueCache;
+  cache.mProviderHolder.mContentProvider=secureProvider;global.mProviderHolder.mContentProvider=globalProvider;
+  global.mValues.put("adb_enabled","1");global.mValues.put("airplane_mode_on","0");cache.mValues.put("mock_location","1");cache.mValues.put("android_id","cached-platform-id");
+  Reflect.Changes devChanges=new Reflect.Changes();Reflect.invoke(install,dev,devChanges);
+  IContentProvider gp=global.mProviderHolder.mContentProvider,sp=cache.mProviderHolder.mContentProvider;
+  check(gp!=globalProvider&&sp!=secureProvider,"both settings tables must wrap");
+  check(!global.mValues.containsKey("adb_enabled")&&"0".equals(global.mValues.get("airplane_mode_on")),"only developer keys evicted from global cache");
+  check(!cache.mValues.containsKey("mock_location")&&"cached-platform-id".equals(cache.mValues.get("android_id")),"secure cache keeps Android ID without an ID profile");
+  for(String key:new String[]{"adb_enabled","adb_wifi_enabled","development_settings_enabled"})check("0".equals(gp.call(new AttributionSource(),"settings","GET_global",key,null).getString("value")),key+" must read 0");
+  check("0".equals(gp.call("pkg","GET_global","adb_enabled",null).getString("value")),"legacy overload must hide adb");
+  check(gp.call(new AttributionSource(),"settings","GET_global","airplane_mode_on",null)==globalProvider.real,"other global keys pass through");
+  check("0".equals(sp.call(new AttributionSource(),"settings","GET_secure","mock_location",null).getString("value")),"mock_location must read 0");
+  check(sp.call(new AttributionSource(),"settings","GET_secure","android_id",null)==secureProvider.real,"Android ID passes through without an ID profile");
+  check(gp.call(new AttributionSource(),"settings","GET_secure","adb_enabled",null)==globalProvider.real,"key must match its table");
+  globalProvider.real.putString("value",null);check(gp.call(new AttributionSource(),"settings","GET_global","adb_enabled",null)==globalProvider.real,"unset developer key stays unset");globalProvider.real.putString("value","platform-id");
+  devChanges.rollback();
+  check(global.mProviderHolder.mContentProvider==globalProvider&&cache.mProviderHolder.mContentProvider==secureProvider,"rollback restores both providers");
+  check("1".equals(global.mValues.get("adb_enabled"))&&"1".equals(cache.mValues.get("mock_location")),"rollback restores developer cache entries");
+  System.out.println("PASS IdentifierFixture: exact calls, metadata, pass-through, null values, exceptions, cache and holder rollback, failed install, lazy provider and developer-option hiding");
  }
 }

@@ -1,0 +1,51 @@
+# Motores de hooking y funciones PRO: candidatos open source
+
+Revisión del 4 de diciembre de 2026, solo de lectura. Licencias comprobadas en el archivo LICENSE de cada commit fijado. Ningún proyecto de esta lista se ha probado en el teléfono; todo lo que no está en [UPSTREAM-COMPATIBILITY.md](../UPSTREAM-COMPATIBILITY.md) como implementado sigue pendiente.
+
+## Motores
+
+| Motor | Commit | Licencia | Uso posible en Next |
+| --- | --- | --- | --- |
+| [LSPlant](https://github.com/LSPosed/LSPlant/tree/afa900775f9d3a39970b0d6b7c7d4202ded61042) | `afa9007` | LGPL-3.0 | Hooks ART (Java) de Android 5 a 17. Solo como `.so` separado y sustituible, con fuente fijada y aviso. |
+| [ShadowHook](https://github.com/bytedance/android-inline-hook/tree/5a3721710b088435369fd79a2bb8f5b32df82dcd) | `5a37217` (v2.0.1) | MIT | Inline hook nativo; LSPlant lo necesita como backend. |
+| [xDL](https://github.com/hexhacking/xDL/tree/1e0b6254165a2ddcbd32f77a371700c69155acf8) | `1e0b625` | MIT | Resolver símbolos privados de `libart`. |
+| [Dobby](https://github.com/jmpews/Dobby/tree/5dfc8546954ce3b3198132ab13fddb89ee92cdd7) | `5dfc854` | Apache-2.0 | Alternativa a ShadowHook; sin cambios de código desde 2024. |
+| PLT de Zygisk API v4 | — | — | Ya disponible (`pltHookRegister`); suficiente para funciones libc importadas. |
+
+Descartados: Pine y SandHook (licencia Anti-996, no OSI), YAHFA (GPL-3.0), epic (sin soporte moderno), And64InlineHook y xHook (sin mantenimiento o redundantes).
+
+Integración prevista si se adopta: cargar LSPlant + ShadowHook + xDL después de `postAppSpecialize` solo en procesos seleccionados y solo cuando una función lo pida; esos procesos mantienen la biblioteca residente. Los callbacks viven en el DEX residente que Next ya inyecta. Riesgo: un hook ART expone la misma superficie que LSPosed (ArtMethod, trampolines) ante anti-tamper.
+
+## Funciones PRO
+
+| Función | Sin motor nuevo | Referencia reutilizable (licencia) |
+| --- | --- | --- |
+| Boot ID (+ por arranque) | **Implementado** (montaje en namespace privado) | — |
+| Ocultar depuración/ADB | **Implementado** (Settings por app + COW) | stealth-devopts (MIT), aunque cambia ajustes globales |
+| GSF ID | Sí, proxy del provider Gservices | DeviceSpoofLab-Hooks (MIT) |
+| IMEI/IMSI/ICCID por slot | Sí, ampliando proxies de telefonía | DeviceSpoofLab-Hooks (MIT) |
+| LAC/CI de torre | Sí, `ITelephony` + `ITelephonyRegistry` | Solo GPL (referencia) |
+| Marca mock en `Location` | Sí para LocationManager; Fused necesita ART | HideMockLocation (Apache-2.0) |
+| `/proc/uptime` | Sí, montaje en namespace | — |
+| `SystemClock.elapsedRealtime` | No: vDSO; ART o inline | Sin candidato sólido |
+| GAID / App Set ID | Sí, envolviendo `IServiceConnection` en `bindService` | DeviceSpoofLab-Hooks (MIT) |
+| OAID | Parcial; Xiaomi necesita ART | Solo GPL (referencia) |
+| Install source, cuentas, wallpaper | Sí, proxies de `package`, `account`, `wallpaper` | Solo GPL (referencia) |
+| Ocultar VPN (normal) | Sí, `IConnectivityManager` + `/proc/net` | vpnhide (MIT, sin el kmod) |
+| Ocultar VPN (agresivo) | PLT de API v4 o inline | vpnhide (MIT) |
+| Widevine, sensores, WebView canvas | Necesitan ART | DeviceSpoofLab-Hooks (MIT) |
+| GPU GL / Vulkan | Necesitan nativo | Análisis previo (Apache) |
+| MAC WiFi/BT | Beneficio pequeño: Android 11+ ya devuelve `02:00:00:00:00:00` | DeviceSpoofLab-Hooks (MIT) |
+| PairIP | Necesita ART y la VM detecta hooks | pairipfix sin licencia: no utilizable |
+
+Commits de referencia: [DeviceSpoofLab-Hooks `3d02bef`](https://github.com/yubunus/DeviceSpoofLab-Hooks/tree/3d02befd919f3c63a054d8437f248ad5d1174524) (LICENSE MIT; cabeceras por archivo sin revisar), [HideMockLocation `db9c71e`](https://github.com/ThePieMonster/HideMockLocation/tree/db9c71ee209d766b0a47c8ed7bd915ea0b56b14b), [stealth-devopts `62c3858`](https://github.com/cramqin/stealth-devopts/tree/62c3858474c9e3e0bcfb7f3195538808a3f219c5), [vpnhide `5b4a554`](https://github.com/okhsunrog/vpnhide/tree/5b4a554deb4f345fc463f33558b6003789e219ad).
+
+Proyectos GPL/AGPL (Doppel, AndroidFaker, box_for_magisk, BetterKnownInstalled, DisableFlagSecure, Duck-ToolBox `language-spoof`, HMA-OSS) solo sirven como referencia de arquitectura: copiar su código exigiría relicenciar Next a GPL-3.0, decisión que corresponde al propietario del repositorio.
+
+## Orden propuesto
+
+1. Con los mecanismos actuales: GSF ID, IMEI/IMSI/ICCID, marca mock en LocationManager, `/proc/uptime`, install source, LAC/CI y después GAID/App Set ID.
+2. VPN en modo normal; el agresivo empieza por PLT antes de usar inline.
+3. LSPlant + ShadowHook + xDL activado por función y por app para Widevine, sensores, canvas, Fused y reloj Java.
+
+Sin verificar: tamaño compilado de LSPlant/ShadowHook, si LSPlant puede hookear métodos `@CriticalNative` de `SystemClock`, ruta interna del OAID de Xiaomi y cachés de `hasSystemFeature` en Android 14+.

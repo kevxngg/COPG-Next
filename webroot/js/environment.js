@@ -3,7 +3,7 @@
   let openEditor=null,pendingSave=false;
   function mount(){
   const field=(id,key,type='text',extra='')=>`<label class="field"><span class="field__label" data-i18n="${key}"></span><input class="field__input" id="${id}" type="${type}" ${extra}/></label>`;
-  const group=(key,title,help,body)=>`<section class="env-group"><label class="trow"><span class="trow__label" data-i18n="${title}"></span><span class="toggle"><input type="checkbox" id="env_${key}_enabled"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label><p class="env-help" data-i18n="${help}"></p><fieldset class="env-fields" id="env_${key}_fields" disabled>${body}</fieldset></section>`;
+  const group=(key,title,help,body)=>`<section class="env-group" data-env="${key}"><label class="trow"><span class="trow__label" data-i18n="${title}"></span><span class="toggle"><input type="checkbox" id="env_${key}_enabled"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label><p class="env-help" data-i18n="${help}"></p><fieldset class="env-fields" id="env_${key}_fields" disabled>${body}</fieldset></section>`;
   document.body.insertAdjacentHTML('beforeend',`
     <div class="bottom-sheet sheet--form" id="environmentModal" role="dialog" aria-modal="true" aria-labelledby="environmentTitle">
       <div class="sheet-handle"></div><div class="sheet-header"><span class="sheet-header__title" id="environmentTitle" data-i18n="env_title"></span><button class="sheet-header__close" id="envClose" type="button" data-i18n-attr="aria-label:env_close">×</button></div>
@@ -30,8 +30,11 @@
       for(const [name,id] of Object.entries(fields))el(id).type==='checkbox'?el(id).checked=!!profile[key][name]:el(id).value=profile[key][name];
     }sync();EnvironmentPlaces.load(profile);el('envError').hidden=true;
   }
-  function open(pkg='',name='',back=null){
-    returnSheet=back;closeAllSheets();el('envPackage').value=pkg;el('envPackage').readOnly=!!pkg;el('envPick').disabled=!!pkg;
+  function open(pkg='',name='',back=null,focus=null){
+    returnSheet=back;closeAllSheets();
+    const only=Object.prototype.hasOwnProperty.call(binding,focus)?focus:null;
+    for(const section of el('environmentModal').querySelectorAll('.env-group'))section.hidden=!!only&&section.dataset.env!==only;
+    el('environmentTitle').dataset.i18n=only?'env_'+only:'env_title';el('envPackage').value=pkg;el('envPackage').readOnly=!!pkg;el('envPick').disabled=!!pkg;
     el('envName').value=COPG.names[pkg]||name||'';load(pkg);I18N.apply(el('environmentModal'));openSheet('environmentModal');
   }
   function close(){closeSheet('environmentModal');if(returnSheet){const id=returnSheet;returnSheet=null;openSheet(id);}}
@@ -54,6 +57,7 @@
     try{
       COPG.setEnvironment(pkg,input,el('envName').value);changed=true;
       const result=await COPG.save();
+      w.dispatchEvent(new CustomEvent('copg:environment-changed',{detail:{pkg}}));
       renderDevices();renderPackages();updateStats();updatePreviewBanner();
       if(editor.isConnected&&openEditor===open){document.activeElement?.blur();close();}showToast(I18N.t(result?.preview?'toast_preview_only':'env_saved'));
     }catch(e){

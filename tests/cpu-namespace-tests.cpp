@@ -4,16 +4,35 @@
 
 // No privileges, global mounts, Android runtime or installed CPU profiles are needed.
 static void requestValidation(){
-    copg::CpuNamespaceRequest r{};r.protocol=copg::cpuProtocol;r.target_pid=123;r.target_uid=10123;r.inherited_namespace=44;memcpy(r.key,"sd8elite",9);
+    copg::CpuNamespaceRequest r{};r.protocol=copg::cpuProtocol;r.options=copg::nsCpu;r.target_pid=123;r.target_uid=10123;r.inherited_namespace=44;memcpy(r.key,"sd8elite",9);
     ucred sender{123,0,0};assert(copg::validCpuRequest(r,sender));
     sender.pid=124;assert(!copg::validCpuRequest(r,sender));sender.pid=123;
     sender.uid=10123;assert(!copg::validCpuRequest(r,sender));sender.uid=0;
     r.protocol++;assert(!copg::validCpuRequest(r,sender));r.protocol--;
-    r.reserved=1;assert(!copg::validCpuRequest(r,sender));r.reserved=0;
+    r.options=0;assert(!copg::validCpuRequest(r,sender));r.options=8;assert(!copg::validCpuRequest(r,sender));r.options=copg::nsCpu;
+    r.boot_mode=copg::bootStable;assert(!copg::validCpuRequest(r,sender));r.boot_mode=0;
     r.target_uid=0;assert(!copg::validCpuRequest(r,sender));r.target_uid=10123;
     r.inherited_namespace=0;assert(!copg::validCpuRequest(r,sender));r.inherited_namespace=44;
     memcpy(r.key,"../bad",7);assert(!copg::validCpuRequest(r,sender));
     memset(r.key,'a',sizeof(r.key));assert(!copg::validCpuRequest(r,sender));
+    // Boot ID alone: no CPU key; each mode carries exactly the data it needs.
+    memset(r.key,0,sizeof(r.key));r.options=copg::nsBoot;r.boot_mode=copg::bootChurn;assert(copg::validCpuRequest(r,sender));
+    r.boot_mode=copg::bootStable;assert(!copg::validCpuRequest(r,sender));
+    memcpy(r.package,"com.example.app",16);assert(copg::validCpuRequest(r,sender));
+    memcpy(r.package,"../x",5);assert(!copg::validCpuRequest(r,sender));memset(r.package,0,sizeof(r.package));
+    r.boot_mode=copg::bootFixed;assert(!copg::validCpuRequest(r,sender));
+    memcpy(r.boot_id,"0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0f9",37);assert(copg::validCpuRequest(r,sender));
+    r.boot_mode=copg::bootChurn;assert(!copg::validCpuRequest(r,sender));r.boot_mode=copg::bootFixed;
+    memcpy(r.boot_id,"0F1E2D3C-4b5a-4978-8695-a4b3c2d1e0f9",37);assert(!copg::validCpuRequest(r,sender));
+    memset(r.boot_id,'a',sizeof(r.boot_id));assert(!copg::validCpuRequest(r,sender));memset(r.boot_id,0,sizeof(r.boot_id));
+    r.boot_mode=4;assert(!copg::validCpuRequest(r,sender));
+    r.options=copg::nsCpu|copg::nsBoot;r.boot_mode=copg::bootChurn;memcpy(r.key,"sd8elite",9);assert(copg::validCpuRequest(r,sender));
+    r.options=copg::nsCpu;r.boot_mode=0;
+    assert(copg::validBootUuid("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0f9"));assert(!copg::validBootUuid("0f1e2d3c4b5a-4978-8695-a4b3c2d1e0f9a"));
+    uint8_t bytes[16];for(int i=0;i<16;i++)bytes[i]=static_cast<uint8_t>(0xff-i);char uuid[37];copg::formatBootUuid(bytes,uuid);
+    assert(copg::validBootUuid(uuid)&&uuid[14]=='4'&&(uuid[19]=='8'||uuid[19]=='9'||uuid[19]=='a'||uuid[19]=='b'));
+    char a[37],b[37],c[37];copg::deriveBootUuid("salt","com.example.app",a);copg::deriveBootUuid("salt","com.example.app",b);copg::deriveBootUuid("salt","com.example.other",c);
+    assert(strcmp(a,b)==0&&strcmp(a,c)!=0&&copg::validBootUuid(a));copg::deriveBootUuid("other","com.example.app",c);assert(strcmp(a,c)!=0);
     assert(copg::cpuPrivateNamespace(5,1,2,3));
     assert(!copg::cpuPrivateNamespace(1,1,2,3));assert(!copg::cpuPrivateNamespace(2,1,2,3));
     assert(!copg::cpuPrivateNamespace(3,1,2,3));assert(!copg::cpuPrivateNamespace(5,0,2,3));
@@ -64,7 +83,7 @@ static void authenticatedTransportRejectsOrdinaryFd(){
         close(sockets[1]);_exit(0);
     }
     close(sockets[1]);int fd=open("/dev/null",O_RDONLY|O_CLOEXEC);assert(fd>=0);
-    assert(copg::sendCpuNamespace(sockets[0],fd,"sd8elite",1,10123));close(fd);
+    assert(copg::sendCpuNamespace(sockets[0],fd,copg::nsCpu,"sd8elite",0,"","",1,10123));close(fd);
     int result=0;assert(recv(sockets[0],&result,sizeof(result),MSG_WAITALL)==sizeof(result));
     // Root reaches descriptor validation; other UIDs are rejected at authentication.
     assert(result==(getuid()==0?-EINVAL:-EPERM));close(sockets[0]);
@@ -76,7 +95,7 @@ static void malformedTransport(){
         pid_t child=fork();assert(child>=0);
         if(child==0){close(sockets[0]);timeval t{2,0};setsockopt(sockets[1],SOL_SOCKET,SO_RCVTIMEO,&t,sizeof(t));int result=copg::receiveCpuNamespace(sockets[1]);close(sockets[1]);_exit(result<0?0:1);}
         close(sockets[1]);char ready=0;assert(recv(sockets[0],&ready,1,MSG_WAITALL)==1&&ready=='C');
-        copg::CpuNamespaceRequest r{};r.protocol=copg::cpuProtocol;r.target_pid=getpid()+1;r.target_uid=10123;r.inherited_namespace=1;memcpy(r.key,"sd8elite",9);
+        copg::CpuNamespaceRequest r{};r.protocol=copg::cpuProtocol;r.options=copg::nsCpu;r.target_pid=getpid()+1;r.target_uid=10123;r.inherited_namespace=1;memcpy(r.key,"sd8elite",9);
         int fd=open("/dev/null",O_RDONLY|O_CLOEXEC);assert(fd>=0);
         alignas(cmsghdr) char control[CMSG_SPACE(2*sizeof(int))]{};
         iovec io{&r,test==2?sizeof(r)-1:sizeof(r)};msghdr msg{};msg.msg_iov=&io;msg.msg_iovlen=1;
