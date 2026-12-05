@@ -76,6 +76,21 @@
     if(val){const v=val.slice(7);return v==='rnd'?{on:true,churn:true,literal:''}:{on:validBootId(v),churn:false,literal:v};}
     return {on:t.includes('bootid'),churn:false,literal:''};
   }
+  // Google identifiers use the original tag shapes: bare 'gsf'/'gaid' derive a per-app value,
+  // 'gsf=<decimal>' and 'gaid=<uuid>' pin one. Next derives from the real value + package.
+  const GSF_ID=/^[1-9][0-9]{0,18}$/;
+  const validGsfId=v=>{v=String(v||'').trim();return GSF_ID.test(v)&&(v.length<19||v<='9223372036854775807');};
+  const validGaid=v=>BOOT_ID.test(String(v||'').trim().toLowerCase());
+  function valueTagOf(raw,name){
+    const t=tagsOf(raw),val=t.find(x=>x.startsWith(name+'='));
+    return val?{on:true,literal:val.slice(name.length+1)}:{on:t.includes(name),literal:''};
+  }
+  function valueTag(name,v,valid,message){
+    if(!v||!v.on)return '';
+    const lit=String(v.literal||'').trim().toLowerCase();
+    if(lit&&!valid(lit))throw Error(message);
+    return lit?name+'='+lit:name;
+  }
   function bootidTag(b){
     if(!b||!b.on)return '';
     const lit=String(b.literal||'').trim().toLowerCase();
@@ -328,6 +343,9 @@
         cow: hasTag(raw, 'cow'),
         bootid: bootidOf(raw),
         hidedev: hasTag(raw, 'hidedev'),
+        mock: hasTag(raw, 'mock'),
+        gsf: valueTagOf(raw, 'gsf'),
+        gaid: valueTagOf(raw, 'gaid'),
         aid: hasTag(raw, 'aid') || validExactAndroidId(exactAndroidIdOf(raw)),
         androidId:exactAndroidIdOf(raw),
         cpuModel: cpuModelOf(raw),
@@ -503,6 +521,8 @@
     const exactId=String(form.androidId||'').trim().toLowerCase();
     if(form.aid&&exactId&&!validExactAndroidId(exactId))throw Error('Android ID must contain 16 hexadecimal characters');
     const bootTag=form.type==='device'?bootidTag(form.bootid):'';
+    const gsfTag=form.type==='device'?valueTag('gsf',form.gsf,validGsfId,'GSF ID must be a positive decimal number'):'';
+    const gaidTag=form.type==='device'?valueTag('gaid',form.gaid,validGaid,'Advertising ID must be a UUID'):'';
     const destination=clean(form.pkg.trim());
     if(editing && editing.clean!==destination && config.app_environment?.[destination])throw Error('El destino ya tiene un perfil de entorno.');
     ensureCpuSpoof();
@@ -527,8 +547,9 @@
         : editing.type === 'blocked' ? cpu.blacklist : config[editing.deviceKey];
       original = (Array.isArray(group) && group.find(p => clean(p) === editing.clean)) || original;
     }
-    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'bootid', 'hidedev', 'dnd', 'dab', 'kso', 'nolog']);
-    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !t.startsWith('cpu=') && !t.startsWith('aid=') && !t.startsWith('bootid=')));
+    const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'bootid', 'hidedev', 'mock', 'gsf', 'gaid', 'dnd', 'dab', 'kso', 'nolog']);
+    const managedValue = ['cpu=', 'aid=', 'bootid=', 'gsf=', 'gaid='];
+    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !managedValue.some(p => t.startsWith(p))));
     if (type === 'device') {
       // CPU spoof writes a single cpu=<key> tag (no redundant 'with_cpu'); the key
       // both enables the mount and picks the profile. Default pick = sd8elite
@@ -540,6 +561,9 @@
       if (form.aid)            finalPkg = addTag(finalPkg, exactId?'aid='+exactId:'aid');
       if (bootTag)             finalPkg = addTag(finalPkg, bootTag);
       if (form.hidedev)        finalPkg = addTag(finalPkg, 'hidedev');
+      if (form.mock)           finalPkg = addTag(finalPkg, 'mock');
+      if (gsfTag)              finalPkg = addTag(finalPkg, gsfTag);
+      if (gaidTag)             finalPkg = addTag(finalPkg, gaidTag);
     }
     // cpu_only entries always mount (they're the global cpu-only list), so they
     // carry a cpu=<key> too — the picker chooses which profile, default sd8elite.
@@ -1375,7 +1399,7 @@
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage,
-    getEnvironment, setEnvironment, removeEnvironment, validBootId,
+    getEnvironment, setEnvironment, removeEnvironment, validBootId, validGsfId, validGaid,
     // persistence
     save, exportText,
     // backup / restore

@@ -22,13 +22,14 @@ Integración prevista si se adopta: cargar LSPlant + ShadowHook + xDL después d
 | --- | --- | --- |
 | Boot ID (+ por arranque) | **Implementado** (montaje en namespace privado) | — |
 | Ocultar depuración/ADB | **Implementado** (Settings por app + COW) | stealth-devopts (MIT), aunque cambia ajustes globales |
-| GSF ID | Sí, proxy del provider Gservices | DeviceSpoofLab-Hooks (MIT) |
+| GSF ID | **Implementado** (proxy del proveedor `gservices`) | — |
 | IMEI/IMSI/ICCID por slot | Sí, ampliando proxies de telefonía | DeviceSpoofLab-Hooks (MIT) |
 | LAC/CI de torre | Sí, `ITelephony` + `ITelephonyRegistry` | Solo GPL (referencia) |
-| Marca mock en `Location` | Sí para LocationManager; Fused necesita ART | HideMockLocation (Apache-2.0) |
+| Marca mock en `Location` | **Implementado** (sustitución de `Location.CREATOR` en el proceso) | HideMockLocation (Apache-2.0) usa hooks ART |
 | `/proc/uptime` | Sí, montaje en namespace | — |
 | `SystemClock.elapsedRealtime` | No: vDSO; ART o inline | Sin candidato sólido |
-| GAID / App Set ID | Sí, envolviendo `IServiceConnection` en `bindService` | DeviceSpoofLab-Hooks (MIT) |
+| GAID | **Implementado** (relevo de `IServiceConnection` en `bindService`) | — |
+| App Set ID | Sí, mismo relevo con callback `IAppSetIdCallback` | DeviceSpoofLab-Hooks (referencia) |
 | OAID | Parcial; Xiaomi necesita ART | Solo GPL (referencia) |
 | Install source, cuentas, wallpaper | Sí, proxies de `package`, `account`, `wallpaper` | Solo GPL (referencia) |
 | Ocultar VPN (normal) | Sí, `IConnectivityManager` + `/proc/net` | vpnhide (MIT, sin el kmod) |
@@ -38,13 +39,13 @@ Integración prevista si se adopta: cargar LSPlant + ShadowHook + xDL después d
 | MAC WiFi/BT | Beneficio pequeño: Android 11+ ya devuelve `02:00:00:00:00:00` | DeviceSpoofLab-Hooks (MIT) |
 | PairIP | Necesita ART y la VM detecta hooks | pairipfix sin licencia: no utilizable |
 
-Commits de referencia: [DeviceSpoofLab-Hooks `3d02bef`](https://github.com/yubunus/DeviceSpoofLab-Hooks/tree/3d02befd919f3c63a054d8437f248ad5d1174524) (LICENSE MIT; cabeceras por archivo sin revisar), [HideMockLocation `db9c71e`](https://github.com/ThePieMonster/HideMockLocation/tree/db9c71ee209d766b0a47c8ed7bd915ea0b56b14b), [stealth-devopts `62c3858`](https://github.com/cramqin/stealth-devopts/tree/62c3858474c9e3e0bcfb7f3195538808a3f219c5), [vpnhide `5b4a554`](https://github.com/okhsunrog/vpnhide/tree/5b4a554deb4f345fc463f33558b6003789e219ad).
+Commits de referencia: [DeviceSpoofLab-Hooks `3d02bef`](https://github.com/yubunus/DeviceSpoofLab-Hooks/tree/3d02befd919f3c63a054d8437f248ad5d1174524) (LICENSE MIT con condiciones de uso añadidas al final, por eso GitHub lo marca NOASSERTION; no se ha copiado código, solo se usó como referencia del protocolo), [HideMockLocation `db9c71e`](https://github.com/ThePieMonster/HideMockLocation/tree/db9c71ee209d766b0a47c8ed7bd915ea0b56b14b), [stealth-devopts `62c3858`](https://github.com/cramqin/stealth-devopts/tree/62c3858474c9e3e0bcfb7f3195538808a3f219c5), [vpnhide `5b4a554`](https://github.com/okhsunrog/vpnhide/tree/5b4a554deb4f345fc463f33558b6003789e219ad).
 
 Proyectos GPL/AGPL (Doppel, AndroidFaker, box_for_magisk, BetterKnownInstalled, DisableFlagSecure, Duck-ToolBox `language-spoof`, HMA-OSS) solo sirven como referencia de arquitectura: copiar su código exigiría relicenciar Next a GPL-3.0, decisión que corresponde al propietario del repositorio.
 
 ## Orden propuesto
 
-1. Con los mecanismos actuales: GSF ID, IMEI/IMSI/ICCID, marca mock en LocationManager, `/proc/uptime`, install source, LAC/CI y después GAID/App Set ID.
+1. Con los mecanismos actuales (hechos: Boot ID, depuración, mock, GSF, GAID): App Set ID, IMEI/IMSI/ICCID, install source y LAC/CI. `/proc/uptime` se descarta como montaje fijo: el valor quedaría congelado y no coincidiría con `SystemClock`; el original suma un desfase con hooks de reloj.
 2. VPN en modo normal; el agresivo empieza por PLT antes de usar inline.
 3. LSPlant + ShadowHook + xDL activado por función y por app para Widevine, sensores, canvas, Fused y reloj Java.
 

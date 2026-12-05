@@ -16,7 +16,7 @@ final class IdentifierSpoof {
     static final Set<String> DEV_GLOBAL=new HashSet<>(Arrays.asList("adb_enabled","adb_wifi_enabled","development_settings_enabled"));
     static final Set<String> DEV_SECURE=new HashSet<>(Arrays.asList("mock_location"));
     private final String androidId;
-    private final boolean hideDeveloper;
+    private final boolean hideDeveloper,hideMock;
     private final Class<?> providerInterface;
     private final Method call,legacyCall;
     private final Field holderInfo,holderProvider,secureCache,globalCache,cacheProvider,cacheValues,providerLock,providerValue;
@@ -24,7 +24,8 @@ final class IdentifierSpoof {
     IdentifierSpoof(JSONObject config) throws Throwable {
         androidId=config.has("android_id")?config.getString("android_id"):null;
         hideDeveloper=config.optBoolean("hide_developer",false);
-        if(androidId==null&&!hideDeveloper)throw new IllegalArgumentException("Empty identifier profile");
+        hideMock=config.optBoolean("hide_mock",false);
+        if(androidId==null&&!hideDeveloper&&!hideMock)throw new IllegalArgumentException("Empty identifier profile");
         if(androidId!=null&&!androidId.matches("[0-9a-fA-F]{16}"))throw new IllegalArgumentException("Invalid Android ID format");
         providerInterface=Reflect.type("android.content.IContentProvider");
         call=providerInterface.getMethod("call",Reflect.type("android.content.AttributionSource"),String.class,String.class,String.class,Bundle.class);
@@ -73,7 +74,7 @@ final class IdentifierSpoof {
         if(verb==null||name==null)return null;
         if(androidId!=null&&"GET_secure".equals(verb)&&KEY.equals(name))return androidId;
         if(hideDeveloper&&"GET_global".equals(verb)&&DEV_GLOBAL.contains(name))return "0";
-        if(hideDeveloper&&"GET_secure".equals(verb)&&DEV_SECURE.contains(name))return "0";
+        if((hideDeveloper||hideMock)&&"GET_secure".equals(verb)&&DEV_SECURE.contains(name))return "0";
         return null;
     }
 
@@ -100,7 +101,7 @@ final class IdentifierSpoof {
     void install(Reflect.Changes changes) throws Throwable {
         Set<String> secureKeys=new HashSet<>();
         if(androidId!=null)secureKeys.add(KEY);
-        if(hideDeveloper)secureKeys.addAll(DEV_SECURE);
+        if(hideDeveloper||hideMock)secureKeys.addAll(DEV_SECURE);
         installCache(secureCache.get(null),secureKeys,changes);
         if(hideDeveloper)installCache(globalCache.get(null),DEV_GLOBAL,changes);
     }

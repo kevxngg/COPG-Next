@@ -202,6 +202,28 @@
             <span class="trow__label"><span data-i18n="pkg_t_hidedev">Hide Developer Options</span>
               <span class="trow__info" role="button" tabindex="0" data-info="hidedev" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
             <span class="toggle"><input type="checkbox" id="pfHidedev"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <label class="trow" id="pfMockRow">
+            <span class="trow__label"><span data-i18n="pkg_t_mock">Mock Location Hide</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="mock" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfMock"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <label class="trow" id="pfGsfRow">
+            <span class="trow__label"><span data-i18n="pkg_t_gsf">GSF ID Spoof</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="gsf" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfGsf"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <div class="trow-sub trow-sub--stack" id="pfGsfSub" style="display:none">
+            <label class="field"><span class="field__head"><span class="field__label" data-i18n="gsf_value_label"></span><span class="field__gen" id="pfGsfGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
+              <input class="field__input field__input--mono" id="pfGsfValue" maxlength="19" type="text" placeholder="3812345678901234567" autocapitalize="off" spellcheck="false" />
+              <span class="field__opt" data-i18n="ids_blank_derive"></span></label>
+          </div>
+          <label class="trow" id="pfGaidRow">
+            <span class="trow__label"><span data-i18n="pkg_t_gaid">Spoof Advertising ID</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="gaid" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfGaid"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <div class="trow-sub trow-sub--stack" id="pfGaidSub" style="display:none">
+            <label class="field"><span class="field__head"><span class="field__label" data-i18n="gaid_value_label"></span><span class="field__gen" id="pfGaidGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
+              <input class="field__input field__input--mono" id="pfGaidValue" maxlength="36" type="text" placeholder="38400000-8cf0-41bd-b23e-10b96e40000d" autocapitalize="off" spellcheck="false" />
+              <span class="field__opt" data-i18n="ids_blank_derive"></span></label>
+          </div>
 
           <div class="toggles__head has-divider" id="pfTweakHead" data-i18n="pkg_sec_tweaks">Tweaks</div>
           <label class="trow" id="pfDndRow">
@@ -560,8 +582,8 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow'];
-  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow'];
+  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
   function setType(type) {
@@ -580,6 +602,7 @@
     if (showSpoof) syncAidAvail();              // re-evaluate the AID toggle's seed gate
     syncCpuPick();                              // CPU model row visibility (device + with_cpu)
     syncBootid();
+    syncValueId('Gsf'); syncValueId('Gaid');
   }
   function currentType() {
     return ($m('#pfType .seg__opt.active') || {}).dataset?.type || 'device';
@@ -635,6 +658,9 @@
     nolog:    ['info_nolog_title',    'info_nolog_msg'],
     bootid:   ['info_bootid_title',   'info_bootid_msg'],
     hidedev:  ['info_hidedev_title',  'info_hidedev_msg'],
+    mock:     ['info_mock_title',     'info_mock_msg'],
+    gsf:      ['info_gsf_title',      'info_gsf_msg'],
+    gaid:     ['info_gaid_pkg_title', 'info_gaid_pkg_msg'],
   };
   function openInfo(el, e) {
     e.preventDefault(); e.stopPropagation();    // don't let the row's label toggle the checkbox
@@ -690,11 +716,16 @@
       $m('#pfKso').checked      = !!pkg.kso;
       $m('#pfNolog').checked    = !!pkg.nolog;
       $m('#pfHidedev').checked  = !!pkg.hidedev;
+      $m('#pfMock').checked     = !!pkg.mock;
+      setValueId('Gsf', pkg.gsf);
+      setValueId('Gaid', pkg.gaid);
       setBootid(pkg.bootid);
       setCpuSelection(pkg.cpuModel || '');
     } else {
       form.reset();
       setBootid(null);
+      setValueId('Gsf', null);
+      setValueId('Gaid', null);
       setType('device');
       populateDeviceSelect(null);
       setCpuSelection('');
@@ -737,6 +768,25 @@
     if (b.dataset.mode === 'fixed' && !$m('#pfBootidValue').value) $m('#pfBootidValue').value = genBootId();
   }));
   $m('#pfBootid').addEventListener('change', syncBootid);
+
+  /* -- GSF ID / Advertising ID: blank = derived per app, or a pinned literal -- */
+  function syncValueId(key) {
+    $m('#pf' + key + 'Sub').style.display = currentType() === 'device' && $m('#pf' + key).checked ? '' : 'none';
+  }
+  function setValueId(key, v) {
+    $m('#pf' + key).checked = !!(v && v.on);
+    $m('#pf' + key + 'Value').value = (v && v.literal) || '';
+    syncValueId(key);
+  }
+  const valueIdForm = key => ({ on: $m('#pf' + key).checked, literal: $m('#pf' + key + 'Value').value.trim() });
+  function genGsfId() {
+    const b = new Uint8Array(8); crypto.getRandomValues(b); b[0] &= 0x7f;
+    let v = 0n; for (const x of b) v = (v << 8n) | BigInt(x);
+    return (v === 0n ? 1n : v).toString();
+  }
+  ['Gsf', 'Gaid'].forEach(key => $m('#pf' + key).addEventListener('change', () => syncValueId(key)));
+  wireGen('pfGsfGen', 'pfGsfValue', genGsfId);
+  wireGen('pfGaidGen', 'pfGaidValue', genBootId);
   wireGen('pfBootidGen', 'pfBootidValue', genBootId);
 
   /* ── SIM / location / region cards ── */
@@ -796,6 +846,8 @@
 
     if($m('#pfAid').checked&&$m('#pfAidExact').value.trim()&&!COPG.validExactAndroidId($m('#pfAidExact').value.trim())){markError($m('#pfAidExact'),I18N.t('aid_exact_invalid'));return;}
     if($m('#pfBootid').checked&&bootidMode()==='fixed'&&!COPG.validBootId($m('#pfBootidValue').value)){markError($m('#pfBootidValue'),I18N.t('bootid_invalid'));return;}
+    if($m('#pfGsf').checked&&$m('#pfGsfValue').value.trim()&&!COPG.validGsfId($m('#pfGsfValue').value)){markError($m('#pfGsfValue'),I18N.t('gsf_invalid'));return;}
+    if($m('#pfGaid').checked&&$m('#pfGaidValue').value.trim()&&!COPG.validGaid($m('#pfGaidValue').value)){markError($m('#pfGaidValue'),I18N.t('gaid_invalid'));return;}
     COPG.upsertPackage({
       pkg: raw, name: $m('#pfName').value, type, deviceKey,
       with_cpu: $m('#pfWithCpu').checked,
@@ -810,6 +862,9 @@
       nolog: $m('#pfNolog').checked,
       hidedev: $m('#pfHidedev').checked,
       bootid: bootidForm(),
+      mock: $m('#pfMock').checked,
+      gsf: valueIdForm('Gsf'),
+      gaid: valueIdForm('Gaid'),
     }, editingPkg);
 
     closeAll();

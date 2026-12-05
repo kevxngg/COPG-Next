@@ -38,7 +38,21 @@ final class AppBootstrap {
     void install(Reflect.Changes changes) throws Throwable {
         Object proxy=Proxy.newProxyInstance(AppBootstrap.class.getClassLoader(),new Class<?>[]{activityInterface},(self,m,args)->{
             if(m.getName().equals("attachApplication"))attach();
-            Object result=Reflect.invoke(m,original,args==null?new Object[0]:args);
+            Object[] a=args==null?new Object[0]:args;
+            GoogleIds google=RuntimeInit.activeGoogle();
+            if(google!=null){
+                String name=m.getName();
+                try{
+                    if(name.equals("bindService")||name.equals("bindIsolatedService")||name.equals("bindServiceInstance"))google.relayBind(a);
+                    else if(name.equals("unbindService"))google.relayUnbind(a);
+                }catch(Throwable e){RuntimeInit.error("adid bind",e);}
+            }
+            Object result=Reflect.invoke(m,original,a);
+            if(google!=null&&m.getName().equals("getContentProvider")){
+                Reflect.Changes providerChanges=new Reflect.Changes();
+                try{google.wrapHolder(result,providerChanges);}
+                catch(Throwable e){providerChanges.rollback();RuntimeInit.error("gservices provider",e);}
+            }
             IdentifierSpoof identifier=RuntimeInit.activeIdentifier();
             if(identifier!=null&&m.getName().equals("getContentProvider")){
                 Reflect.Changes providerChanges=new Reflect.Changes();

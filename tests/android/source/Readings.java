@@ -46,7 +46,28 @@ final class Readings {
   put(j,"airplane_mode",()->Settings.Global.getString(c.getContentResolver(),Settings.Global.AIRPLANE_MODE_ON));
   put(j,"usb_state",()->NativeReadings.property("sys.usb.state"));put(j,"usb_config",()->NativeReadings.property("sys.usb.config"));
   put(j,"persist_usb_config",()->NativeReadings.property("persist.sys.usb.config"));put(j,"adbd_state",()->NativeReadings.property("init.svc.adbd"));
+  put(j,"gsf_id",()->Readings.gsf(c));put(j,"mock_location_setting",()->Settings.Secure.getString(c.getContentResolver(),"mock_location"));
   put(j,"cpuinfo",()->{StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new FileReader("/proc/cpuinfo"))){String line;while((line=r.readLine())!=null)b.append(line).append('\n');}return b.toString();});
+  return j;
+ }
+ static String gsf(Context c){android.database.Cursor q=c.getContentResolver().query(android.net.Uri.parse("content://com.google.android.gsf.gservices"),null,null,new String[]{"android_id"},null);if(q==null)return null;try{return q.moveToFirst()&&q.getColumnCount()>1?q.getString(1):null;}finally{q.close();}}
+ /** Same wire protocol as the Play services client: bind the adid service and call getId (code 1). */
+ static JSONObject gaid(Context c)throws Exception {
+  JSONObject j=new JSONObject();Intent i=new Intent("com.google.android.gms.ads.identifier.service.START").setPackage("com.google.android.gms");
+  java.util.concurrent.ExecutorService ex=java.util.concurrent.Executors.newSingleThreadExecutor();java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+  ServiceConnection conn=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){Parcel d=Parcel.obtain(),r=Parcel.obtain();try{j.put("binder",b.getClass().getName());d.writeInterfaceToken("com.google.android.gms.ads.identifier.internal.IAdvertisingIdService");b.transact(1,d,r,0);r.readException();j.put("id",r.readString());}catch(Exception e){try{j.put("error",e.toString());}catch(Exception ignored){}}finally{d.recycle();r.recycle();done.countDown();}}public void onServiceDisconnected(ComponentName n){}};
+  if(!c.bindService(i,Context.BIND_AUTO_CREATE,ex,conn)){j.put("error","bind failed");return j;}
+  try{j.put("connected",done.await(6,java.util.concurrent.TimeUnit.SECONDS));}finally{c.unbindService(conn);ex.shutdown();}
+  return j;
+ }
+ /** Own test provider only: one fix, read back, provider removed. Needs the mock-location app-op. */
+ static JSONObject mock(Context c)throws Exception {
+  JSONObject j=new JSONObject();LocationManager lm=c.getSystemService(LocationManager.class);String p="copg_test";
+  try{lm.removeTestProvider(p);}catch(Exception ignored){}
+  lm.addTestProvider(p,false,false,false,false,true,true,true,1,1);
+  try{lm.setTestProviderEnabled(p,true);Location l=new Location(p);l.setLatitude(1.5);l.setLongitude(2.5);l.setAccuracy(5f);l.setTime(System.currentTimeMillis());l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+   lm.setTestProviderLocation(p,l);Location got=lm.getLastKnownLocation(p);j.put("received",got!=null);if(got!=null){j.put("is_mock",got.isMock());j.put("latitude",got.getLatitude());}
+  }finally{lm.removeTestProvider(p);}
   return j;
  }
  static void write(Context c,String file,JSONObject j){try(FileOutputStream f=c.openFileOutput(file,Context.MODE_PRIVATE)){f.write(j.toString(2).getBytes("UTF-8"));}catch(Exception e){android.util.Log.e("COPGProbe","write",e);}}

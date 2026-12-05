@@ -15,6 +15,7 @@
  *  attribution is not OK. Be decent — credit the author.
  * ========================================================================== */
 #include <jni.h>
+#include <algorithm>
 #include <string>
 #include <zygisk.hpp>
 #include "json.hpp"
@@ -107,6 +108,9 @@ struct PackageFlags {
     int boot_mode = 0;               // bootid / bootid=rnd / bootid=<uuid> (original tag format)
     std::string boot_id;
     bool hide_dev = false;           // hidedev → developer options/USB debugging read as off
+    bool hide_mock = false;          // mock → delivered Location objects are not flagged as mock
+    bool gsf = false, gaid = false;  // gsf[=<decimal>] / gaid[=<uuid>]; empty literal = derive per app
+    std::string gsf_literal, gaid_literal;
 };
 
 static DeviceInfo current_info;
@@ -498,7 +502,8 @@ public:
             do_android_id=flags.needs_android_id&&(!flags.android_id_exact.empty()||current_info.should_spoof_android_id);
             if(do_android_id)current_info.android_id=flags.android_id_exact.empty()?copg::deriveAndroidId(current_info.android_id,package_name):flags.android_id_exact;
             if(flags.hide_dev)hideDeveloperProperties();
-            if(do_android_id||flags.hide_dev){
+            const bool google_ids=flags.hide_mock||flags.gsf||flags.gaid;
+            if(do_android_id||flags.hide_dev||google_ids){
                 char sdk[PROP_VALUE_MAX]{};__system_property_get("ro.build.version.sdk",sdk);
                 if(std::atoi(sdk)>=31){
                     bool loaded=do_environment;
@@ -508,10 +513,16 @@ public:
                         json identifier=json::object();
                         if(do_android_id)identifier["android_id"]=current_info.android_id;
                         if(flags.hide_dev)identifier["hide_developer"]=true;
+                        if(flags.hide_mock)identifier["hide_mock"]=true;
+                        if(flags.gsf)identifier["gsf"]=flags.gsf_literal;
+                        if(flags.gaid)identifier["gaid"]=flags.gaid_literal;
                         environment_profile["identifier"]=identifier;
                         environment_package=actual_package;environment_mask|=8;do_environment=true;do_android_id=false;
                     }else LOGW("[AID] compatible provider runtime unavailable");
-                }else if(flags.hide_dev)LOGW("[DEV] settings hiding requires Android 12+; properties only");
+                }else{
+                    if(flags.hide_dev)LOGW("[DEV] settings hiding requires Android 12+; properties only");
+                    if(google_ids)LOGW("[GID] mock/GSF/GAID require Android 12+");
+                }
             }
 
             // A fresh, unselected process inherits the real CPU; never unmount globally.
@@ -728,6 +739,26 @@ private:
             break;
         }
         flags.hide_dev = tags.count("hidedev") != 0;
+        flags.hide_mock = tags.count("mock") != 0;
+        // Literal values fail closed: an invalid literal disables that identifier instead of deriving.
+        flags.gsf = tags.count("gsf") != 0;
+        for (const auto& tag : tags) if (tag.rfind("gsf=", 0) == 0) {
+            const std::string v = tag.substr(4);
+            bool ok = !v.empty() && v.size() <= 19 && v[0] != '0' && std::all_of(v.begin(), v.end(), [](char c){ return c >= '0' && c <= '9'; });
+            if (ok && v.size() == 19 && v > "9223372036854775807") ok = false;
+            flags.gsf = ok; flags.gsf_literal = ok ? v : std::string();
+            if (!ok) LOGW("[GSF] invalid literal ignored");
+            break;
+        }
+        flags.gaid = tags.count("gaid") != 0;
+        for (const auto& tag : tags) if (tag.rfind("gaid=", 0) == 0) {
+            std::string v = tag.substr(5);
+            for (char& c : v) if (c >= 'A' && c <= 'F') c += 32;
+            const bool ok = copg::validBootUuid(v);
+            flags.gaid = ok; flags.gaid_literal = ok ? v : std::string();
+            if (!ok) LOGW("[GAID] invalid literal ignored");
+            break;
+        }
 
         return flags;
     }
