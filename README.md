@@ -31,15 +31,14 @@ When you open an app from your list, COPG Next makes it believe it runs on a dif
 ## How it works
 
 ```mermaid
-flowchart LR
-    A([You open an app]) --> B[Zygote forks the app process]
-    B --> C{Is the app in<br/>your COPG.json?}
-    C -- No --> D([App starts untouched])
-    C -- Yes --> E[COPG Next applies the profile<br/>inside that process only]
-    E --> F[Build props · /proc/cpuinfo<br/>GPU strings · SIM · region]
-    E --> G[Java hook engine<br/>only if the app uses IDs, DRM,<br/>display, network or screenshots]
-    F --> H([App runs with the spoofed device])
-    G --> H
+flowchart TD
+    A([You open an app]) --> B{Listed in COPG.json?}
+    B -- No --> C([Starts untouched])
+    B -- Yes --> D[Profile applied inside<br/>this app's process only]
+    D --> E[Native layer<br/>props · cpuinfo · GPU · SIM · region]
+    D --> F[Java hook engine<br/>IDs · DRM · display · network]
+    E --> G([App sees the spoofed device])
+    F --> G
 ```
 
 1. **Zygote** is the Android process every app is forked from. **Zygisk** (Zygisk Next or ReZygisk) lets a module run code at the moment zygote creates a new app.
