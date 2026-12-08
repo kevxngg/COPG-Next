@@ -101,7 +101,7 @@ El identificador del módulo es `COPG`, así que **reemplaza al COPG original** 
 - ✅ **CPU** (`cpu=<modelo>`): `/proc/cpuinfo` falso solo para la app, con modelos como Snapdragon 8 Elite y 8 Elite Gen 5. También el modo **Bloquear CPU**.
 - ✅ **GPU** (`gpu=<modelo>`): la app lee el nombre, el fabricante y los IDs de la GPU elegida en OpenGL ES y en Vulkan. Incluye Adreno 650 a 840 e Immortalis G720/G925. Si el modelo trae versiones de driver, también cambian `GL_VERSION`, la versión de GLSL, la de EGL y la versión de API de Vulkan. La GPU real, las extensiones y el rendimiento no cambian; con `novk` solo se cambia OpenGL.
 - ✅ **Propiedades COW**: editor de propiedades del sistema, privado para cada proceso.
-- 🧪 **Pantalla** (`refresh=<hz>`, `dpi=<n>`): frecuencia de refresco y densidad que lee la app.
+- ✅ **Pantalla** (`refresh=<hz>`, `dpi=<n>`): frecuencia de refresco y densidad que lee la app.
 - ⏳ Sensores.
 
 </details>
@@ -113,7 +113,7 @@ El identificador del módulo es `COPG`, así que **reemplaza al COPG original** 
 - ✅ **Boot ID**: estable por app, nuevo en cada arranque o fijo.
 - ✅ **GSF ID** e **ID de publicidad**: derivados o fijos.
 - ✅ **Widevine / DRM**: nivel L1/L2/L3, deviceUniqueId y systemId. El servidor de licencias sigue viendo el nivel real.
-- 🧪 **IMEI, IMSI e ICCID** (`imei=`, `imsi=`, `iccid=`) y **MAC Wi‑Fi/Bluetooth** (`wifimac=`, `btmac=`).
+- ✅ **IMEI, IMSI e ICCID** (`imei=`, `imsi=`, `iccid=`) y **MAC Wi‑Fi/Bluetooth** (`wifimac=`, `btmac=`).
 - ⏳ OAID.
 - ❌ Uptime falso: no se hará. Mover el reloj de arranque rompe los temporizadores internos de la app.
 
@@ -126,8 +126,8 @@ El identificador del módulo es `COPG`, así que **reemplaza al COPG original** 
 - ✅ **Ubicación**: país, ciudad (sin conexión) o un punto en el mapa.
 - ✅ **Región**: idioma y zona horaria por app, enlazados al país.
 - ✅ **Torre de telefonía** (`cell=<lac>,<ci>`): solo la celda registrada.
-- 🧪 **Proxy por app** (`proxy=<host>-<puerto>`): lo respetan HttpURLConnection y OkHttp; las apps con red propia lo ignoran.
-- 🧪 **Ocultar VPN** (`hidevpn`): la app no ve el transporte VPN ni las interfaces tun/ppp. El tráfico sigue por la VPN.
+- ✅ **Proxy por app** (`proxy=<host>-<puerto>`): lo respetan HttpURLConnection y OkHttp; las apps con red propia lo ignoran.
+- 🧪 **Ocultar VPN** (`hidevpn`): la app no ve el transporte VPN ni las interfaces tun/ppp. El tráfico sigue por la VPN. Falta probarlo con una VPN activa.
 
 </details>
 
