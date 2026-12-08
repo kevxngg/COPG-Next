@@ -43,6 +43,7 @@ jobs:
       - name: Engine exports only the bridge and the LSPlant API
         run: |
           R="$RUNNER_TEMP/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          test "$($R --dyn-syms build/engine/libcopghook.so | awk '$5=="GLOBAL" && $7!="UND"{print $8}')" = copg_hook_attach
+          # Bridge (copg_hook_attach) plus the GPU identity entry points spoof_module looks up with dlsym.
+          test "$($R --dyn-syms build/engine/libcopghook.so | awk '$5=="GLOBAL" && $7!="UND"{print $8}' | sort | xargs)" = "copg_gpu_install copg_gpu_versions copg_hook_attach"
           ! $R --dyn-syms build/engine/liblsplant.so | awk '$5=="GLOBAL" && $7!="UND"{print $8}' | grep -vE '^_Z(GIW|.*lsplant)'
           $R -d build/engine/libcopghook.so | grep -q 'NEEDED.*liblsplant.so'
