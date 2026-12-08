@@ -55,11 +55,15 @@ html, body { transition:none; }
 .lib-filters { gap:5px; }
 .lib-stickyhead { padding-top:4px; }
 .preview-banner { border-radius:10px; background:var(--bg-surface-2); color:var(--text-secondary); }
-.bottom-nav { height:auto; padding:0; background:var(--nav-bg); border-top:1px solid var(--glass-border); }
-.bottom-nav__dock { width:min(100%,480px); justify-content:space-around; padding:6px 8px calc(6px + var(--inset-bottom)); background:var(--nav-bg); border:0; border-radius:0; box-shadow:none; gap:0; }
+/* Floating pill dock (Telegram-style): inset from the edges, lifted off the gesture bar,
+   translucent so content scrolls visibly behind it; the active tab gets its own accent pill. */
+.bottom-nav { height:auto; padding:0 16px calc(var(--inset-bottom,0px) + 12px); background:none; border:0; }
+.bottom-nav__dock { width:min(100%,440px); justify-content:space-between; padding:5px; gap:2px; border-radius:999px;
+  background:var(--nav-bg);
+  border:1px solid var(--glass-border); box-shadow:0 10px 30px rgba(0,0,0,.35); }
 .bottom-nav__dock::before, .nav-item__pill { display:none; }
-.nav-item { flex:1; width:auto; height:58px; max-width:140px; gap:4px; padding:5px 0; border-radius:10px; color:var(--text-secondary); transition:none; }
-.nav-item.active { background:var(--bg-surface-2); }
+.nav-item { flex:1; width:auto; height:52px; max-width:none; gap:3px; padding:4px 0; border-radius:999px; color:var(--text-primary); transition:background-color 200ms var(--ease-out), color 200ms var(--ease-out); }
+.nav-item.active { background:color-mix(in srgb, var(--accent-primary) 16%, transparent); color:var(--accent-primary); }
 .nav-item.active .nav-item__icon { transform:none; }
 .nav-item__icon svg { width:22px; height:22px; }
 .nav-item__label { font-size:.7rem; font-weight:600; }

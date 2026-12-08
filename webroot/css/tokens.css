@@ -44,7 +44,7 @@
   --dur-fast: 120ms;
   --dur-med: 180ms;
   --dur-slow: 240ms;
-  --bot-nav-h: calc(80px + var(--inset-bottom));
+  --bot-nav-h: calc(96px + var(--inset-bottom));
   --page-px: 20px;
 }
 [data-theme="dark"], [data-theme="amoled"] {
