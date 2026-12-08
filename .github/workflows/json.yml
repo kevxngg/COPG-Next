@@ -41,7 +41,6 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    environment: Telegram
 
     steps:
       - name: Checkout code
@@ -216,6 +215,7 @@ jobs:
           cd ..
           echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
           echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "VERSION_CODE=$(grep "^versionCode=" module/module.prop | cut -d= -f2)" >> $GITHUB_ENV
 
       - name: Extract changelog for current version
         if: github.event.inputs.upload_to_telegram == 'true'
@@ -266,7 +266,7 @@ jobs:
 
           echo "📝 Preparing release notes for v${{ env.VERSION }}..."
 
-          RELEASE_NOTES="## COPG v${{ env.VERSION }}\n\n"
+          RELEASE_NOTES="## COPG Next v${{ env.VERSION }}\n\n"
 
           if [ -f "changelog.md" ]; then
             CHANGELOG_SECTION=$(awk -v version="${{ env.VERSION }}" '
@@ -303,13 +303,13 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists — updating notes + re-uploading asset..."
             gh release edit "$TAG" \
-              --title "COPG v${{ env.VERSION }}" \
+              --title "COPG Next v${{ env.VERSION }}" \
               --notes-file release_notes.txt
             gh release upload "$TAG" ${{ env.ZIP_NAME }} --clobber
           else
             echo "Creating release $TAG..."
             gh release create "$TAG" \
-              --title "COPG v${{ env.VERSION }}" \
+              --title "COPG Next v${{ env.VERSION }}" \
               --notes-file release_notes.txt \
               ${{ env.ZIP_NAME }}
           fi
@@ -467,7 +467,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ZIP_NAME: ${{ env.ZIP_NAME }}
           THUMBNAIL_PATH: icon_thumb.jpg
-          TITLE: ${{ github.event.inputs.title || 'New COPG Spoof Module Build' }}
+          TITLE: ${{ github.event.inputs.title || 'New COPG Next build' }}
           WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           UPLOAD_TO_RELEASE: ${{ github.event.inputs.upload_to_release }}
           VERSION: ${{ env.VERSION }}
