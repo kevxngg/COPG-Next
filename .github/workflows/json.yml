@@ -201,6 +201,7 @@ jobs:
           author=AlirezaParsi, kevxngg (COPG Next)
           description=Spoof your device for games/apps to unlock new features.
           support=https://t.me/theaosp
+          updateJson=https://raw.githubusercontent.com/${{ github.repository }}/JSON/update.json
 
           minMagisk=20.4
           banner=banner.png
@@ -332,7 +333,7 @@ jobs:
           {
             "version": "v${VERSION}",
             "zipUrl": "${ZIP_URL}",
-            "versionCode": "${VERSION_CODE//./}",
+            "versionCode": $((10#${VERSION_CODE//./})),
             "changelog": "${CHANGELOG_URL}"
           }
           EOF

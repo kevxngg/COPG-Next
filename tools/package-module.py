@@ -44,6 +44,7 @@ versionCode={a.version_code}
 author=AlirezaParsi, kevxngg (COPG Next)
 description=Catalogo sin activar; Build, CPU, Android ID exacto, SIM, ubicacion y region por app. Android12+ para entorno.
 support=https://github.com/kevxngg/COPG-Next/issues
+updateJson=https://raw.githubusercontent.com/kevxngg/COPG-Next/JSON/update.json
 minMagisk=20.4
 banner=banner.png
 '''.encode()
