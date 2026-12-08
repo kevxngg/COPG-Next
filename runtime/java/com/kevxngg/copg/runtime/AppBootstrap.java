@@ -31,13 +31,15 @@ final class AppBootstrap {
             boolean consumed=prior!=null&&prior.handleMessage(message);
             if(!consumed)h.handleMessage(message);
             if(config)region.afterMessage();
+            if(message.what==110)RuntimeInit.afterBind();
             return true;
         };
         callback.set(h,wrapped);hooked=h;
     }
     void install(Reflect.Changes changes) throws Throwable {
         Object proxy=Proxy.newProxyInstance(AppBootstrap.class.getClassLoader(),new Class<?>[]{activityInterface},(self,m,args)->{
-            if(m.getName().equals("attachApplication"))attach();
+            // AOSP calls attachApplication; some vendor builds (HyperOS on Android 16) call attachApplicationExt.
+            if(m.getName().startsWith("attachApplication"))attach();
             Object[] a=args==null?new Object[0]:args;
             GoogleIds google=RuntimeInit.activeGoogle();
             if(google!=null){

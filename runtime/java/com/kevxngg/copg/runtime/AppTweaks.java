@@ -75,7 +75,7 @@ final class AppTweaks {
             HookEngine.install(NetworkInterface.class.getMethod("getHardwareAddress"),new HookEngine.Hook(){@Override Object replace(Object[] a) throws Throwable{
                 Object r=original(a);
                 String n=((NetworkInterface)a[0]).getName();
-                return r!=null&&n!=null&&n.startsWith("wlan")?macBytes(wifiMac):r;}},changes);
+                return n!=null&&n.startsWith("wlan")?macBytes(wifiMac):r;}},changes);
         }
         if(btMac!=null)HookEngine.install(BluetoothAdapter.class.getMethod("getAddress"),constant(btMac),changes);
         if(hideVpn){
@@ -97,11 +97,17 @@ final class AppTweaks {
                 a[1]=Boolean.FALSE;return original(a);}},changes);
         }
         if(proxyHost!=null){
-            // Plain Java system properties: HttpURLConnection and OkHttp's default ProxySelector read them.
-            String port=String.valueOf(proxyPort);
-            for(String scheme:new String[]{"http","https"}){System.setProperty(scheme+".proxyHost",proxyHost);System.setProperty(scheme+".proxyPort",port);}
+            applyProxy();
             changes.add(()->{for(String scheme:new String[]{"http","https"}){System.clearProperty(scheme+".proxyHost");System.clearProperty(scheme+".proxyPort");}});
         }
+    }
+
+    /** Plain Java system properties: HttpURLConnection and OkHttp's default ProxySelector read them.
+     *  handleBindApplication rewrites them from the system proxy, so RuntimeInit applies them again after it. */
+    void applyProxy(){
+        if(proxyHost==null)return;
+        String port=String.valueOf(proxyPort);
+        for(String scheme:new String[]{"http","https"}){System.setProperty(scheme+".proxyHost",proxyHost);System.setProperty(scheme+".proxyPort",port);}
     }
 
     private static HookEngine.Hook constant(Object value){return new HookEngine.Hook(){@Override Object replace(Object[] a){return value;}};}

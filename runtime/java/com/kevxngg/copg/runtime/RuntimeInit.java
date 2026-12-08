@@ -57,6 +57,8 @@ public final class RuntimeInit {
         if(ready==0||bootstrap==null)return 0;
         return group("bootstrap",bootstrap::install)?ready:0;
     }
+    /** After bindApplication ran: settings it rewrites (the HTTP proxy properties) go back on. */
+    static void afterBind(){AppTweaks t=tweaks;if(t!=null)try{t.applyProxy();}catch(Throwable e){error("tweaks proxy",e);}}
     static void finishInstall() {
         if(finished)return;finished=true;
         int mask=0;
