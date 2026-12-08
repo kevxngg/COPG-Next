@@ -1,6 +1,6 @@
 {
-  "version": "v0.4.0",
-  "zipUrl": "https://github.com/kevxngg/COPG-Next/releases/download/v0.4.0/COPG-Next-v0.4.0.zip",
-  "versionCode": 40,
+  "version": "v0.0.1",
+  "zipUrl": "https://github.com/kevxngg/COPG-Next/releases/download/v0.0.1/COPG-Next-v0.0.1.zip",
+  "versionCode": 1,
   "changelog": "https://raw.githubusercontent.com/kevxngg/COPG-Next/JSON/changelog.md"
 }
