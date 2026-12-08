@@ -112,7 +112,9 @@
     const M = '/data/adb/modules/COPG';
     const script = [
       `mkdir -p ${dir}`,
-      `cp ${M}/module.prop ${M}/COPG.json ${M}/list.json ${dir}/ 2>/dev/null`,
+      `cp ${M}/module.prop ${M}/list.json ${dir}/ 2>/dev/null`,
+      // The report lands in shared storage: blank fixed IDs (aid/gsf/gaid/cell tags, SERIAL, ANDROID_ID…) first.
+      `sed -E 's/:(aid|gsf|gaid|cell)=[^:"]*/:\\1=REDACTED/g; s/("(SERIAL|ANDROID_ID|IMEI|MEID|BOOT_ID|GSF_ID|GAID)"[[:space:]]*:[[:space:]]*")[^"]*/\\1REDACTED/g' ${M}/COPG.json > ${dir}/COPG.json 2>/dev/null`,
       `getprop ro.build.fingerprint > ${dir}/build.txt; getprop ro.build.version.sdk >> ${dir}/build.txt; uname -a >> ${dir}/build.txt`,
       `ls -la ${M} ${M}/zygisk > ${dir}/files.txt 2>&1`,
       `ls /data/adb/modules > ${dir}/modules.txt 2>&1`,
