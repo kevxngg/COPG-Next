@@ -182,9 +182,9 @@
             <span class="trow__label"><span data-i18n="pkg_t_aid">Spoof Android ID</span>
               <span class="trow__info" id="pfAidInfo" role="button" tabindex="0" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
             <span class="toggle"><input type="checkbox" id="pfAid"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
-          <label class="field" id="pfAidExactField"><span class="field__head"><span class="field__label" data-i18n="aid_exact">Exact Android ID</span><span class="field__gen" id="pfAidExactGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
+          <div class="trow-sub trow-sub--stack" id="pfAidExactField"><label class="field"><span class="field__head"><span class="field__label" data-i18n="aid_exact">Exact Android ID</span><span class="field__gen" id="pfAidExactGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
             <input class="field__input field__input--mono" id="pfAidExact" maxlength="16" type="text" placeholder="0123456789abcdef" autocapitalize="off" spellcheck="false" />
-            <span class="field__opt" data-i18n="aid_exact_help">16 hex digits; leave blank to derive from the device seed. Takes effect only when the toggle is on.</span></label>
+            <span class="field__opt" data-i18n="aid_exact_help">16 hex digits; leave blank to derive from the device seed. Takes effect only when the toggle is on.</span></label></div>
           <label class="trow" id="pfBootidRow">
             <span class="trow__label"><span data-i18n="pkg_t_bootid">Spoof Boot ID</span>
               <span class="trow__info" role="button" tabindex="0" data-info="bootid" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>

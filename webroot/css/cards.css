@@ -15,15 +15,16 @@
   display:grid;place-items:center;flex-shrink:0;color:var(--accent-primary);
 }
 .sys-row__label { flex:1;font-size:.825rem;color:var(--text-secondary);font-weight:400; }
-/* Same width/placement as before; the only change is that a value too long to
-   fit scrolls horizontally (swipe) instead of being clipped — layout unchanged. */
+/* Long values (ABI list, Zygisk build, kernel string) wrap onto two lines and
+   ellipsize instead of using a horizontal scroll layer: the WebView composited that
+   layer one row too low, so values overlapped the next row. */
+.sys-row__label { flex:0 0 auto; white-space:nowrap; }
 .sys-row__value {
-  font-size:.82rem;font-weight:600;color:var(--text-primary);
-  text-align:right;max-width:52%;white-space:nowrap;
-  overflow-x:auto;overflow-y:hidden;
-  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  font-size:.82rem;font-weight:600;color:var(--text-primary);line-height:1.3;
+  flex:1;text-align:right;min-width:0;
+  overflow:hidden;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
 }
-.sys-row__value::-webkit-scrollbar { display:none; }
 .sys-row__value--mono { font-family:var(--font-mono);font-size:.7rem;color:var(--accent-glow); }
 
 /* ── Console card ── */

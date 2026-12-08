@@ -44,14 +44,14 @@ function populateSysInfo() {
   const si = State.sysInfo;
   const map = {
     androidVer: si.androidVer,
-    abiVal:     si.abi,
+    abiVal:     String(si.abi || '').split(',').map(x => x.trim()).filter(Boolean).join(', ') || si.abi,
     zygiskVal:  si.zygisk,
     rootVerVal: si.rootVersionLabel || State.rootEnv || '—',
     kernelVal:  si.kernel,
   };
   Object.entries(map).forEach(([id, val]) => {
     const el = document.getElementById(id);
-    if (el) el.textContent = val;
+    if (el) { el.textContent = val; el.title = val || ''; }
   });
 }
 

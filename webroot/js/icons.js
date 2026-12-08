@@ -141,8 +141,26 @@
     } catch (_) {}
     if (!el.isConnected) return;
     if (installed) { paintImg(el, `ksu://icon/${pkg}`, pkg, label); return; }
-    // non-installed → local file (batch fills it); onerror → SVG + queue batch
-    tryLocal(el, pkg, label);
+    // non-installed → icon bundled with the module (presets), else the downloaded
+    // file (the batch fills it); onerror → SVG + queue batch
+    tryBundled(el, pkg, label);
+  }
+
+  /* Icons shipped in images/apps/ for preset packages: instant and offline.
+     Regional builds of one game reuse that game's icon (aliases.json). */
+  let aliasesPromise = null;
+  function aliases() {
+    if (!aliasesPromise) aliasesPromise = typeof fetch !== 'function' ? Promise.resolve({}) : fetch('images/apps/aliases.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    return aliasesPromise;
+  }
+  async function tryBundled(el, pkg, label) {
+    const name = (await aliases())[pkg] || pkg;
+    if (!el.isConnected) return;
+    const img = new Image();
+    img.alt = ''; img.decoding = 'async'; img.className = 'app-icon-img'; img.style.opacity = '0';
+    img.onload = () => { if (!el.isConnected) return; img.style.opacity = '1'; el.innerHTML = ''; el.appendChild(img); };
+    img.onerror = () => tryLocal(el, pkg, label);
+    img.src = 'images/apps/' + safeName(name) + '.webp';
   }
 
   /* Shared lazy observer */

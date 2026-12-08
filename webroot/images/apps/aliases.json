@@ -1,0 +1,16 @@
+{
+ "com.garena.game.kgms": "com.garena.game.kgth",
+ "com.garena.game.kgph": "com.garena.game.kgth",
+ "com.garena.game.kgvntest": "com.garena.game.kgth",
+ "com.levelinfinite.aov": "com.garena.game.kgth",
+ "com.moonton.mobilelegends.huawei": "com.mobile.legends",
+ "com.moonton.mobilelegends.samsung": "com.mobile.legends",
+ "com.moonton.mobilelegends.ymzg": "com.mobile.legends",
+ "com.tencent.aovindia": "com.garena.game.kgth",
+ "com.tencent.aovjp": "com.garena.game.kgth",
+ "com.tencent.lolm": "com.riotgames.league.wildrift",
+ "com.tencent.ngame.chty": "com.garena.game.kgth",
+ "com.tencent.tmgp.pubgmhd": "com.tencent.ig",
+ "com.tencent.tmgp.sgame": "com.levelinfinite.sgameGlobal",
+ "com.vng.mlbbvn": "com.mobile.legends"
+}

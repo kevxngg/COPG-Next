@@ -34,7 +34,7 @@
     returnSheet=back;closeAllSheets();
     const only=Object.prototype.hasOwnProperty.call(binding,focus)?focus:null;
     for(const section of el('environmentModal').querySelectorAll('.env-group'))section.hidden=!!only&&section.dataset.env!==only;
-    el('environmentTitle').dataset.i18n=only?'env_'+only:'env_title';el('envPackage').value=pkg;el('envPackage').readOnly=!!pkg;el('envPick').disabled=!!pkg;
+    el('environmentTitle').dataset.i18n=only?'env_'+only:'env_title';el('envPackage').value=pkg;el('envPackage').readOnly=!!pkg;el('envPick').disabled=!!pkg;el('envPick').hidden=!!pkg;
     el('envName').value=COPG.names[pkg]||name||'';load(pkg);I18N.apply(el('environmentModal'));openSheet('environmentModal');
   }
   function close(){closeSheet('environmentModal');if(returnSheet){const id=returnSheet;returnSheet=null;openSheet(id);}}
@@ -75,12 +75,12 @@
   let frame=0;
   const sessionObserver=new MutationObserver(()=>{
     cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{
-      if(['environmentModal','envChoiceModal','envMapModal','appPickerSheet'].some(id=>el(id)?.classList.contains('open')))return;
+      if(['environmentModal','envChoiceModal','envMapModal','envSelectModal','appPickerSheet'].some(id=>el(id)?.classList.contains('open')))return;
       sessionObserver.disconnect();EnvironmentPlaces.dispose();
-      for(const id of ['environmentModal','envChoiceModal','envMapModal'])el(id)?.remove();openEditor=null;
+      for(const id of ['environmentModal','envChoiceModal','envMapModal','envSelectModal'])el(id)?.remove();openEditor=null;
     });});
   });
-  for(const id of ['environmentModal','envChoiceModal','envMapModal','appPickerSheet'])sessionObserver.observe(el(id),{attributes:true,attributeFilter:['class']});
+  for(const id of ['environmentModal','envChoiceModal','envMapModal','envSelectModal','appPickerSheet'])sessionObserver.observe(el(id),{attributes:true,attributeFilter:['class']});
   Gestures.init();
   }
   w.AppEnvironment={open(...args){if(pendingSave){showToast(I18N.t('place_saving'));return;}if(!openEditor)mount();openEditor(...args);}};

@@ -80,6 +80,6 @@
   }
   let service=null;
   function lookup(info){service=service||create({backend,modelName,search});return service.get(info);}
-  async function current(){if(!w.COPG?.hasBridge())return null;const i=await w.COPG.getSystemInfo();if(!i)return null;const bundled=w.DeviceArt?.forModel(i.deviceModel);if(bundled)return bundled;return lookup({brand:i.deviceBrand,manufacturer:i.deviceManufacturer,model:i.deviceModel,device:i.deviceCode});}
+  async function current(){if(!w.COPG?.hasBridge())return null;const i=await w.COPG.getSystemInfo();if(!i)return null;const bundled=w.DeviceArt?.forModel(i.deviceModel)||await w.DeviceArt?.lookupBundled(i.deviceModel,await modelName({brand:i.deviceBrand,manufacturer:i.deviceManufacturer,model:i.deviceModel,device:i.deviceCode}).catch(()=>''));if(bundled)return bundled;return lookup({brand:i.deviceBrand,manufacturer:i.deviceManufacturer,model:i.deviceModel,device:i.deviceCode});}
   w.DevicePhotos={create,identity,matchesTitle,fileMatches,validImageUrl,current,lookup,modelName};
 })(window);

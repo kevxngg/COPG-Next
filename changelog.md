@@ -4,6 +4,21 @@
 #### **Telegram Channel**:
 - https://t.me/COPG_module
 ---
+## v0.4.0
+*COPG Next: hook engine with Widevine spoof, cell tower and Play install source per app, per-app actions in the Library, modern country/language/time-zone pickers, bundled phone photos and game icons.*
+
+### New
+*   **Widevine / DRM spoof** (`drm`, `drm=L1|L2|L3`, `drmid=`, `drmsys=`) through an open-source hook engine (LSPlant + ShadowHook) that loads only in apps that use it.
+*   **Cell tower** (`cell=<lac>,<ci>[,<mcc>[,<mnc>]]`) and **Play install source** (`playsrc`) per app.
+*   **App actions**: a ⋮ button on each package opens Edit profile, Relaunch with profile, Force stop, App info, Clear data, Uninstall and Remove from list. Clear data and Uninstall always ask first.
+
+### WebUI
+*   Country, language and time-zone fields use a searchable sheet with flags instead of the plain system list (SIM, location and region).
+*   Photos for 100+ phones (Samsung Galaxy, Xiaomi, Redmi, POCO, Huawei, Motorola, OnePlus, Pixel and gaming phones); "This phone" shows yours when it is in the list.
+*   Icons for the preset games ship with the module and show instantly offline; missing icons download four at a time.
+*   Tidier layout: System values on Home wrap instead of overlapping, the exact Android ID field has proper spacing and dividers, package cards no longer cut names.
+*   New README with the full feature list and what is still pending.
+
 ## v7.8.2
 *Two new spoofs (GSF ID and OAID), a new Paper look for the WebUI (now the default), bug reports in one tap, your proxy no longer leaks DNS or your real IP, GPS and mock location keep working when the system returns no fix, turning CPU spoof off reverts to the real CPU, installs work on more broken ROMs, and Russian joins the languages.*
 

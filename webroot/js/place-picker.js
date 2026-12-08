@@ -3,7 +3,27 @@
   const el=id=>document.getElementById(id),t=k=>I18N.t(k);
   let generation=0,choiceGeneration=0,mapGeneration=0,countryRows=[],choiceRows=[],choiceMode='',map=null,pin=null,point=null,leafletPromise=null,lastTrigger=null,observers=[],scope=null;
   const option=(value,label)=>new Option(label,value);
-  function select(id,values,current){const e=el(id);e.replaceChildren(...values.map(v=>option(v.value,v.label)));if(current&&!values.some(v=>v.value===current))e.add(option(current,current));if(current)e.value=current;}
+  function select(id,values,current){const e=el(id);e.replaceChildren(...values.map(v=>option(v.value,v.label)));if(current&&!values.some(v=>v.value===current))e.add(option(current,current));if(current)e.value=current;syncX(id);}
+  /* Searchable sheet over the native <select>s (kept hidden as the value model). */
+  const XSEL={envSimCountry:{title:'place_country',flag:'code'},envLocationCountry:{title:'place_country',flag:'code'},envRegionCountry:{title:'place_region',flag:'code'},envLocale:{title:'env_locale',flag:'locale'},envTimezone:{title:'env_timezone',flag:''}};
+  let selectId='',selectRows=[];
+  const fold=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  function flagOf(id,value){const kind=XSEL[id]?.flag;let code=kind==='code'?value:kind==='locale'?String(value).split(/[-_]/).find((x,i)=>i>0&&/^[A-Za-z]{2}$/.test(x)):'';code=String(code||'').toUpperCase();return /^[A-Z]{2}$/.test(code)?String.fromCodePoint(...[...code].map(c=>0x1F1E6+c.charCodeAt(0)-65)):'';}
+  function syncX(id){const s=el(id),b=el(id+'X');if(!s||!b)return;const o=s.selectedOptions[0],has=!!(o&&o.value),f=has?flagOf(id,o.value):'';
+    b.querySelector('.xselect__flag').textContent=f;b.querySelector('.xselect__flag').hidden=!f;b.querySelector('.xselect__text').textContent=o?o.textContent:(XSEL[id].flag==='code'?t('place_choose_country'):'—');b.classList.toggle('is-empty',!has);b.disabled=s.disabled;}
+  function syncAll(){for(const id in XSEL)syncX(id);}
+  function renderSelect(){const id=selectId,s=el(id),list=el('envSelectList'),q=fold(el('envSelectSearch').value).trim();list.replaceChildren();let current=null,n=0;
+    for(const r of selectRows){if(q&&!fold(r.label+' '+r.value).includes(q))continue;n++;const b=document.createElement('button');b.type='button';b.className='place-result xopt';b.setAttribute('role','option');
+      const f=document.createElement('span');f.className='xselect__flag';f.textContent=flagOf(id,r.value);f.hidden=!f.textContent;const text=document.createElement('span');text.className='xopt__text';const name=document.createElement('span');name.textContent=r.label;const code=document.createElement('small');code.textContent=r.value;text.append(name,code);b.append(f,text);
+      if(r.value===s.value){b.classList.add('is-current');b.setAttribute('aria-selected','true');b.insertAdjacentHTML('beforeend','<svg class="xopt__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');current=b;}
+      b.addEventListener('click',()=>{if(selectId!==id)return;s.value=r.value;s.dispatchEvent(new Event('change',{bubbles:true}));syncX(id);returnToEnvironment('envSelectModal');});list.append(b);}
+    el('envSelectStatus').textContent=n?t('xsel_count').replace('{n}',n):t('place_empty');return current;}
+  async function openSelect(id,trigger){const s=el(id);if(!s||s.disabled)return;lastTrigger=trigger;selectId=id;selectRows=[...s.options].filter(o=>o.value).map(o=>({value:o.value,label:o.textContent}));
+    el('envSelectTitle').textContent=t(XSEL[id].title);el('envSelectSearch').value='';el('envSelectSearch').placeholder=t('place_search');I18N.apply(el('envSelectModal'));closeSheet('environmentModal');openSheet('envSelectModal');
+    const current=renderSelect();await new Promise(requestAnimationFrame);current?.scrollIntoView({block:'center'});el('envSelectTitle').setAttribute('tabindex','-1');el('envSelectTitle').focus({preventScroll:true});}
+  function enhanceSelects(){for(const id in XSEL){const s=el(id);if(!s||el(id+'X'))continue;s.classList.add('xselect-native');s.tabIndex=-1;s.setAttribute('aria-hidden','true');
+    const b=document.createElement('button');b.type='button';b.className='xselect';b.id=id+'X';b.setAttribute('aria-haspopup','dialog');b.innerHTML='<span class="xselect__flag" aria-hidden="true"></span><span class="xselect__text"></span>';s.after(b);
+    const label=document.querySelector('label[for="'+id+'"]');if(label)label.htmlFor=id+'X';b.addEventListener('click',()=>openSelect(id,b));syncX(id);}}
   function regionName(code){try{return new Intl.DisplayNames([I18N.current],{type:'region'}).of(code);}catch(e){return countryRows.find(c=>c.code===code)?.name||code;}}
   function languageName(code){try{return new Intl.DisplayNames([I18N.current],{type:'language'}).of(code);}catch(e){return code;}}
   function regionValues(code,locale,timezone){const r=PlaceData.region(code);if(!r)return;
@@ -17,6 +37,7 @@
     select('envLocale',[],profile.region.locale);select('envTimezone',[],profile.region.timezone);coordinates();
     el('envCityPick').textContent=t('place_city');el('envOperatorPick').textContent=profile.sim.carrier||t('place_operator');
     for(const id of ['envRegionCountry','envLocationCountry','envSimCountry'])el(id).disabled=true;
+    syncAll();
     try{const rows=await PlaceData.countries();if(g!==generation)return;countryRows=rows;
       const display=new Intl.DisplayNames([I18N.current],{type:'region'});
       const values=rows.map(c=>({value:c.code,label:display.of(c.code)||c.name})).sort((a,b)=>a.label.localeCompare(b.label,I18N.current));
@@ -24,6 +45,7 @@
       for(const id of ['envRegionCountry','envLocationCountry','envSimCountry']){select(id,[{value:'',label:t('place_choose_country')},...values]);el(id).disabled=false;}
       el('envRegionCountry').value=code;el('envLocationCountry').value=code;el('envSimCountry').value=profile.sim.country.toUpperCase();
       if(code)regionValues(code,profile.region.locale,profile.region.timezone);
+      syncAll();
     }catch(e){if(g===generation){el('envError').textContent=t('place_catalog_error');el('envError').hidden=false;}}
   }
   function returnToEnvironment(sheet){closeSheet(sheet);openSheet('environmentModal');requestAnimationFrame(()=>lastTrigger?.focus({preventScroll:true}));}
@@ -65,7 +87,10 @@
     scope=new AbortController();
     for(const id of ['envCityPick','envOperatorPick'])el(id).removeAttribute('data-i18n');
     document.body.insertAdjacentHTML('beforeend',`<div class="bottom-sheet place-sheet" id="envChoiceModal" role="dialog" aria-modal="true" aria-labelledby="envChoiceTitle"><div class="sheet-handle"></div><div class="sheet-header"><span class="sheet-header__title" id="envChoiceTitle"></span><button class="sheet-header__close" id="envChoiceClose" type="button" data-i18n-attr="aria-label:env_close">×</button></div><div class="place-choice-body"><label class="field__label" for="envChoiceSearch" data-i18n="place_search"></label><input class="field__input" type="search" id="envChoiceSearch" autocomplete="off"><p class="env-help" id="envChoiceStatus" role="status"></p><div class="place-results" id="envChoiceList"></div><p class="place-credit">GeoNames · CC BY 4.0 / MCC-MNC table · MIT</p></div></div>
+    <div class="bottom-sheet place-sheet" id="envSelectModal" role="dialog" aria-modal="true" aria-labelledby="envSelectTitle"><div class="sheet-handle"></div><div class="sheet-header"><span class="sheet-header__title" id="envSelectTitle"></span><button class="sheet-header__close" id="envSelectClose" type="button" data-i18n-attr="aria-label:env_close">×</button></div><div class="place-choice-body"><label class="sr-only" for="envSelectSearch" data-i18n="place_search"></label><input class="field__input" type="search" id="envSelectSearch" autocomplete="off"><p class="env-help" id="envSelectStatus" role="status"></p><div class="place-results" id="envSelectList" role="listbox"></div></div></div>
     <div class="bottom-sheet place-sheet place-map-sheet" id="envMapModal" role="dialog" aria-modal="true" aria-labelledby="envMapTitle"><div class="sheet-handle"></div><div class="sheet-header"><span class="sheet-header__title" id="envMapTitle" data-i18n="place_map_title"></span><button class="sheet-header__close" id="envMapClose" type="button" data-i18n-attr="aria-label:env_close">×</button></div><p class="env-help place-map-help" id="envMapStatus" role="status"></p><div class="place-map-wrap"><div id="envMapCanvas" tabindex="0" data-i18n-attr="aria-label:place_map_hint"></div><div class="place-map-tools"><button type="button" id="envMapZoomIn" aria-label="Zoom in">+</button><button type="button" id="envMapZoomOut" aria-label="Zoom out">−</button><button type="button" id="envMapCenter" data-i18n-attr="aria-label:place_center,title:place_center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button></div></div><div class="place-map-footer"><output id="envMapPoint" class="place-coordinates"></output><button class="btn btn--primary" id="envMapUse" type="button" data-i18n="place_use"></button></div></div>`);
+    enhanceSelects();
+    el('envSelectSearch').addEventListener('input',renderSelect);el('envSelectClose').addEventListener('click',()=>returnToEnvironment('envSelectModal'));
     el('envRegionCountry').addEventListener('change',()=>regionValues(el('envRegionCountry').value));
     el('envLocationCountry').addEventListener('change',()=>{el('envCityPick').textContent=t('place_city');});
     el('envSimCountry').addEventListener('change',()=>{el('envOperatorPick').textContent=t('place_operator');el('envCountry').value=el('envSimCountry').value.toLowerCase();el('envOperator').value='';el('envCarrier').value='';});
@@ -74,12 +99,12 @@
     el('envMapClose').addEventListener('click',()=>returnToEnvironment('envMapModal'));el('envMapUse').addEventListener('click',()=>{if(!map||!point)return;updatePoint(point.latitude,point.longitude);returnToEnvironment('envMapModal');});
     el('envMapZoomIn').addEventListener('click',()=>map?.zoomIn());el('envMapZoomOut').addEventListener('click',()=>map?.zoomOut());el('envMapCenter').addEventListener('click',()=>{if(map){const p=map.getCenter();setPin(p.lat,p.lng);}});
     for(const id of ['envLatitude','envLongitude'])el(id).addEventListener('input',coordinates);
-    for(const id of ['envChoiceModal','envMapModal']){const observer=new MutationObserver(()=>{if(!el(id).classList.contains('open')){if(id==='envMapModal')destroyMap();else ++choiceGeneration;}});observer.observe(el(id),{attributes:true,attributeFilter:['class']});observers.push(observer);}
-    for(const id of ['envChoiceModal','envMapModal'])el(id).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();returnToEnvironment(id);}else if(e.key==='Tab'){const nodes=[...el(id).querySelectorAll('button:not(:disabled),input:not(:disabled),a[href],[tabindex="0"]')].filter(n=>n.getClientRects().length);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&(document.activeElement===first||!nodes.includes(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||!nodes.includes(document.activeElement))){e.preventDefault();first.focus();}}});
-    for(const id of ['envChoiceModal','envMapModal'])el(id).addEventListener('sheetdismiss',()=>returnToEnvironment(id));
-    el('sheetOverlay').addEventListener('click',e=>{const active=['envChoiceModal','envMapModal'].find(id=>el(id).classList.contains('open'));if(active){e.stopImmediatePropagation();returnToEnvironment(active);}},{capture:true,signal:scope.signal});
-    I18N.apply(el('envChoiceModal'));I18N.apply(el('envMapModal'));
+    for(const id of ['envChoiceModal','envMapModal','envSelectModal']){const observer=new MutationObserver(()=>{if(!el(id).classList.contains('open')){if(id==='envMapModal')destroyMap();else ++choiceGeneration;}});observer.observe(el(id),{attributes:true,attributeFilter:['class']});observers.push(observer);}
+    for(const id of ['envChoiceModal','envMapModal','envSelectModal'])el(id).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();returnToEnvironment(id);}else if(e.key==='Tab'){const nodes=[...el(id).querySelectorAll('button:not(:disabled),input:not(:disabled),a[href],[tabindex="0"]')].filter(n=>n.getClientRects().length);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&(document.activeElement===first||!nodes.includes(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||!nodes.includes(document.activeElement))){e.preventDefault();first.focus();}}});
+    for(const id of ['envChoiceModal','envMapModal','envSelectModal'])el(id).addEventListener('sheetdismiss',()=>returnToEnvironment(id));
+    el('sheetOverlay').addEventListener('click',e=>{const active=['envChoiceModal','envMapModal','envSelectModal'].find(id=>el(id).classList.contains('open'));if(active){e.stopImmediatePropagation();returnToEnvironment(active);}},{capture:true,signal:scope.signal});
+    I18N.apply(el('envChoiceModal'));I18N.apply(el('envMapModal'));I18N.apply(el('envSelectModal'));
   }
-  function dispose(){++generation;++choiceGeneration;destroyMap();for(const observer of observers)observer.disconnect();observers=[];scope?.abort();scope=null;choiceRows=[];lastTrigger=null;}
+  function dispose(){++generation;++choiceGeneration;destroyMap();for(const observer of observers)observer.disconnect();observers=[];scope?.abort();scope=null;choiceRows=[];selectRows=[];selectId='';lastTrigger=null;}
   w.EnvironmentPlaces={init,load,dispose};
 })(window);

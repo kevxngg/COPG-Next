@@ -218,3 +218,26 @@
 
 /* the panel itself slides a touch when swapping via swipe */
 .lib-panel.active {  }
+
+/* ── App actions sheet (installed apps) ── */
+.card-btn--more { color:var(--text-secondary); }
+.app-actions__head { display:flex; align-items:center; gap:14px; padding:4px 20px 14px; border-bottom:1px solid var(--glass-border); }
+.app-actions__icon { width:48px; height:48px; flex-shrink:0; border-radius:14px; overflow:hidden; }
+.app-actions__icon .app-icon-img { width:100%; height:100%; display:block; transition:opacity 150ms ease; }
+.app-actions__id { min-width:0; }
+.app-actions__name { font-size:1rem; font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.app-actions__pkg { font-family:var(--font-mono); font-size:.72rem; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px; }
+.app-actions__list { display:flex; flex-direction:column; padding:8px 12px calc(14px + var(--inset-bottom, 0px)); }
+.app-action { display:flex; align-items:center; gap:14px; width:100%; min-height:60px; padding:10px 8px; border:0; border-radius:12px; background:transparent; color:var(--text-primary); font:inherit; text-align:start; transition:transform 160ms var(--ease-out), background-color 150ms ease; }
+.app-action:active { transform:scale(.98); background:var(--bg-surface-2); }
+.app-action:focus-visible { outline:2px solid var(--accent-primary); outline-offset:2px; }
+.app-action__icon { width:40px; height:40px; flex-shrink:0; display:grid; place-items:center; border-radius:12px; background:var(--bg-surface-2); color:var(--accent-primary); }
+.app-action__text { min-width:0; display:flex; flex-direction:column; gap:2px; }
+.app-action__text > span { font-size:.9rem; font-weight:600; }
+.app-action__text > small { font-size:.74rem; color:var(--text-secondary); line-height:1.35; }
+.app-action--danger { color:var(--accent-danger); }
+.app-action--danger .app-action__icon { color:var(--accent-danger); background:color-mix(in srgb, var(--accent-danger) 12%, transparent); }
+.app-actions__group { display:flex; flex-direction:column; }
+.app-actions__group + .app-actions__group { margin-top:6px; padding-top:6px; border-top:1px solid var(--glass-border); }
+.app-actions { max-height:calc(100dvh - var(--inset-top, 24px)); overflow-y:auto; overscroll-behavior:contain; }
+@media (prefers-reduced-motion:reduce) { .app-action { transition:none; } }

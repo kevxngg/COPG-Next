@@ -52,6 +52,95 @@ const SVG_TRASH = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" s
 const SVG_PHONE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg>`;
 const SVG_SORT  = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12M3 12h9M3 18h6"/><path d="M17 8V5m0 0 2.5 2.5M17 5l-2.5 2.5"/><path d="M17 16v3m0 0 2.5-2.5M17 19l-2.5-2.5"/></svg>`;
 
+const SVG_MORE  = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>`;
+
+/* ─── Package actions sheet (the ⋮ button on each package card) ───
+   Edit, then — for installed apps — launch with the current profile, force stop,
+   app info, clear data and uninstall, then remove the entry from the list.
+   Every destructive action goes through a red confirm sheet first. */
+const AppActions = (() => {
+  const ICON = {
+    edit:     '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    relaunch: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/>',
+    stop:     '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    info:     '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/>',
+    clear:    '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11l4 4M14 11l-4 4"/>',
+    uninstall:'<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
+    remove:   '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  };
+  let current = null, handlers = {};
+  function build() {
+    let sheet = document.getElementById('appActionsModal');
+    if (sheet) return sheet;
+    sheet = document.createElement('div');
+    sheet.className = 'bottom-sheet sheet--confirm app-actions';
+    sheet.id = 'appActionsModal';
+    sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'appActionsName');
+    sheet.innerHTML = `<div class="sheet-handle"></div>
+      <div class="app-actions__head"><div class="app-actions__icon" data-icon></div><div class="app-actions__id"><div class="app-actions__name" id="appActionsName"></div><div class="app-actions__pkg"></div></div></div>
+      <div class="app-actions__list"></div>`;
+    document.body.appendChild(sheet);
+    return sheet;
+  }
+  function button(key, label, sub, danger) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'app-action' + (danger ? ' app-action--danger' : ''); b.dataset.action = key;
+    b.innerHTML = `<span class="app-action__icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[key]}</svg></span><span class="app-action__text"><span data-i18n="${label}"></span>${sub ? `<small data-i18n="${sub}"></small>` : ''}</span>`;
+    b.addEventListener('click', () => run(key));
+    return b;
+  }
+  /* opts: { installed, onEdit, onRemove } — onRemove is null for catalog presets. */
+  function open(pkg, opts = {}) {
+    const sheet = build();
+    current = pkg; handlers = opts;
+    sheet.querySelector('.app-actions__name').textContent = pkg.name;
+    sheet.querySelector('.app-actions__pkg').textContent = pkg.clean;
+    const icon = sheet.querySelector('[data-icon]'); icon.innerHTML = '';
+    if (window.Icons) Icons.load(icon, pkg.clean, pkg.name);
+    const list = sheet.querySelector('.app-actions__list'); list.replaceChildren();
+    const group = () => { const g = document.createElement('div'); g.className = 'app-actions__group'; list.appendChild(g); return g; };
+    group().appendChild(button('edit', 'act_edit_profile', 'act_edit_profile_sub'));
+    if (opts.installed) {
+      group().append(button('relaunch', 'act_relaunch', 'act_relaunch_sub'), button('stop', 'act_force_stop', 'act_force_stop_sub'), button('info', 'act_app_info', 'act_app_info_sub'));
+      group().append(button('clear', 'act_clear_data', 'act_clear_data_sub', true), button('uninstall', 'act_uninstall', 'act_uninstall_sub', true));
+    }
+    if (opts.onRemove) group().appendChild(button('remove', 'act_remove_entry', 'act_remove_entry_sub', true));
+    I18N.apply(sheet);
+    openSheet('appActionsModal');
+  }
+  async function exec(pkg, fn, okKey, refresh) {
+    try {
+      await COPG[fn](pkg.clean);
+      showToast(I18N.t(okKey).replace('{app}', pkg.name));
+      if (refresh) { LibraryPaint.packages = ''; renderLibrary(); }
+    } catch (e) {
+      if (window.logEvent) logEvent(fn + ' failed: ' + e, 'warn');
+      showToast(I18N.t('act_failed').replace('{app}', pkg.name));
+    }
+  }
+  function ask(pkg, kind, fn, refresh) {
+    Modals.confirm({
+      title: I18N.t(`act_${kind}_title`),
+      message: `${pkg.name}\n${pkg.clean}\n\n${I18N.t(`act_${kind}_warn`)}`,
+      okLabel: I18N.t(`act_${kind}`), danger: true,
+      onOk: () => exec(pkg, fn, `act_${kind}_done`, refresh),
+    });
+  }
+  function run(key) {
+    const pkg = current, h = handlers; if (!pkg) return;
+    closeSheet('appActionsModal');
+    if (key === 'edit') return h.onEdit && h.onEdit();
+    if (key === 'remove') return h.onRemove && h.onRemove();
+    if (!COPG.hasBridge()) { showToast(I18N.t('act_preview')); return; }
+    if (key === 'relaunch') return exec(pkg, 'relaunchApp', 'act_relaunch_done');
+    if (key === 'stop') return exec(pkg, 'forceStopApp', 'act_force_stop_done');
+    if (key === 'info') return exec(pkg, 'openAppInfo', 'act_app_info_done');
+    if (key === 'clear') return ask(pkg, 'clear_data', 'clearAppData');
+    if (key === 'uninstall') return ask(pkg, 'uninstall', 'uninstallApp', true);
+  }
+  return { open };
+})();
+
 const chip = (cls, text) => { const s = document.createElement('span'); s.className = 'chip ' + cls; s.textContent = text; return s; };
 
 /* ─── Sort / filter definitions ─── */
@@ -191,8 +280,7 @@ function renderPackages() {
         <div class="package-card__chips"></div>
       </div>
       <div class="card-actions">
-        <button class="card-btn card-btn--edit" aria-label="${I18N.t('act_edit')}">${SVG_EDIT}</button>
-        <button class="card-btn card-btn--delete" aria-label="${I18N.t('act_delete')}">${SVG_TRASH}</button>
+        <button class="card-btn card-btn--more" aria-label="${I18N.t('act_more')}">${SVG_MORE}</button>
       </div>`;
     card.querySelector('.package-card__name').textContent = pkg.name;
     card.querySelector('.package-card__pkg').textContent = pkg.clean;
@@ -229,18 +317,15 @@ function renderPackages() {
     // lazy icon
     if (window.Icons) Icons.load(card.querySelector('[data-icon]'), pkg.clean, pkg.name);
 
-    card.querySelector('.card-btn--edit').addEventListener('click', e => {
-      e.stopPropagation(); spawnRipple(e, card); openPackageEditor(pkg);
+    const removeEntry = () => Modals.confirmDelete(
+      I18N.t('confirm_del_package_title'),
+      `${pkg.name}\n${pkg.clean}`,
+      async () => { COPG.deletePackage(pkg.clean, pkg.type, pkg.deviceKey); await persistAndRefresh(I18N.t('toast_package_deleted')); }
+    );
+    card.querySelector('.card-btn--more').addEventListener('click', e => {
+      e.stopPropagation(); spawnRipple(e, card);
+      AppActions.open(pkg, { installed: set.has(pkg.clean), onEdit: () => openPackageEditor(pkg), onRemove: pkg.type === 'catalog' ? null : removeEntry });
     });
-    card.querySelector('.card-btn--delete').addEventListener('click', e => {
-      e.stopPropagation();
-      Modals.confirmDelete(
-        I18N.t('confirm_del_package_title'),
-        `${pkg.name}\n${pkg.clean}`,
-        async () => { COPG.deletePackage(pkg.clean, pkg.type, pkg.deviceKey); await persistAndRefresh(I18N.t('toast_package_deleted')); }
-      );
-    });
-    if(pkg.type==='catalog')card.querySelector('.card-btn--delete').remove();
     card.addEventListener('click', e => { spawnRipple(e, card); openPackageEditor(pkg); });
     fragment.appendChild(card);
     }

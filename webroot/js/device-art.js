@@ -15,10 +15,17 @@ function lazyCurrent(host){
  if(!observer)observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);if(e.target.isConnected)w.DevicePhotos.current().then(photo=>{if(photo&&e.target.isConnected)paint(e.target,photo);}).catch(()=>{});}},{rootMargin:'80px'});
  observer.observe(host);
 }
+/* Bundled photos for 100+ popular phones (data/phone-photos.json), matched by Build MODEL
+   first and then by marketing name. Loaded once, only when a card needs it. */
+let photoIndex=null;const normName=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function photos(){if(!photoIndex)photoIndex=fetch('data/phone-photos.json').then(r=>r.ok?r.json():[]).catch(()=>[]);return photoIndex;}
+async function lookupBundled(model,name){const list=await photos(),m=String(model||'').toUpperCase(),n=normName(name);
+ const e=(m&&list.find(x=>(x.models||[]).some(v=>String(v).toUpperCase()===m)))||(n&&list.find(x=>[x.name,...(x.aliases||[])].some(v=>normName(v)===n)));
+ return e?{name:e.name,src:e.src,width:e.width,height:e.height}:null;}
 function release(root){if(observer)for(const host of root.querySelectorAll('.device-card__avatar, .dev-row__avatar'))observer.unobserve(host);}
 function attach(host,dev,options={}){photoOptions.set(host,options);const d=present(dev);let photo=d.photo;
  if(dev.key==='PACKAGES_THISDEVICE_DEVICE'&&dev.model==='23129RA5FL')photo=catalog.PACKAGES_REDMI_NOTE_13_DEVICE;
- if(!photo){if(dev.key==='PACKAGES_THISDEVICE_DEVICE'&&w.DevicePhotos&&w.COPG?.hasBridge())lazyCurrent(host);return;}paint(host,photo);
+ if(!photo){if(dev.key==='PACKAGES_THISDEVICE_DEVICE'&&w.DevicePhotos&&w.COPG?.hasBridge())lazyCurrent(host);else if(dev.model||d.name)lookupBundled(dev.model,d.name).then(p=>{if(p&&host.isConnected)paint(host,p);});return;}paint(host,photo);
 }
 function paint(host,photo){const fallback=host.innerHTML,frame=document.createElement('span'),img=document.createElement('img');
  host.classList.add('device-avatar--photo');frame.className='device-photo-frame';frame.style.width='46px';frame.style.height='58px';
@@ -26,5 +33,5 @@ function paint(host,photo){const fallback=host.innerHTML,frame=document.createEl
  img.addEventListener('error',()=>{host.classList.remove('device-avatar--photo');host.innerHTML=fallback;},{once:true});if(photo.author){img.title=photo.name+' — '+photo.author+' · '+photo.license;img.alt=img.title;if(photoOptions.get(host)?.interactiveCredits!==false)host.addEventListener('click',e=>{e.stopPropagation();w.Modals?.info({title:photo.name,message:[photo.author,photo.license,photo.filePage,photo.licenseUrl].join('\n')});});}
  img.src=photo.src;frame.appendChild(img);host.replaceChildren(frame);
 }
-w.DeviceArt={present,attach,release,forModel};
+w.DeviceArt={present,attach,release,forModel,lookupBundled};
 })(window);

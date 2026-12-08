@@ -1386,9 +1386,10 @@
       'UA="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile"',
       'mkdir -p "$ICONS"',
       'chcon u:object_r:system_file:s0 "$ICONS" 2>/dev/null',
-      'for p in ' + list.join(' ') + '; do',
-      '  f="$ICONS/$p.png"',
-      '  [ -s "$f" ] && continue',
+      // up to 4 downloads at a time (was strictly one after another)
+      'fetch_one() {',
+      '  p="$1"; f="$ICONS/$p.png"',
+      '  [ -s "$f" ] && return 0',
       // 1) Google Play — square play-lh icon (best quality when present)
       '  u=$(curl -sL --compressed --max-time 10 "https://play.google.com/store/apps/details?id=$p&hl=en" 2>/dev/null | grep -o "https://play-lh.googleusercontent.com/[^\\"=]*" | head -1)',
       '  [ -n "$u" ] && curl -sL --compressed --max-time 10 "${u}=s128" -o "$f" 2>/dev/null',
@@ -1404,7 +1405,13 @@
       '    [ -n "$v" ] && curl -sL --compressed --max-time 10 "$v" -o "$f" 2>/dev/null',
       '  fi',
       '  if [ -s "$f" ]; then chmod 644 "$f"; chcon u:object_r:system_file:s0 "$f" 2>/dev/null; else rm -f "$f"; fi',
+      '}',
+      'n=0',
+      'for p in ' + list.join(' ') + '; do',
+      '  fetch_one "$p" &',
+      '  n=$((n+1)); [ $((n % 4)) -eq 0 ] && wait',
       'done',
+      'wait',
       'touch "$ICONS/.done"',
       '',
     ].join('\n');
@@ -1422,6 +1429,45 @@
     if (!hasBridge()) return false;
     try { await execCommand(`rm -f ${ICON_DIR_ABS}/*.png ${ICON_DIR_ABS}/.done`); return true; }
     catch (_) { return false; }
+  }
+
+  /* ─── Per-app actions (root shell, device only) ───
+     Each takes a validated package name and runs plain single-purpose commands.
+     Destructive ones (clear data, uninstall) are confirmed by the caller first. */
+  const appPkg = pkg => { const p = clean(String(pkg || '')); if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/.test(p)) throw Error('Invalid package'); return p; };
+  async function forceStopApp(pkg) {
+    const p = appPkg(pkg);
+    await execCommand(`am force-stop '${p}'`);
+    dlog('force-stopped ' + p, 'info'); return true;
+  }
+  /* Stop, then start the launcher activity so the next process goes through
+     Zygisk specialization with the current profile. */
+  async function relaunchApp(pkg) {
+    const p = appPkg(pkg);
+    await execCommand(`am force-stop '${p}'`);
+    const out = await execCommand(`cmd package resolve-activity --brief '${p}'`).catch(() => '');
+    const comp = String(out).trim().split(/\r?\n/).map(x => x.trim()).filter(Boolean).pop() || '';
+    if (/^[A-Za-z0-9_.]+\/[A-Za-z0-9_.$]+$/.test(comp) && comp.startsWith(p + '/')) await execCommand(`am start -n '${comp}'`);
+    else await execCommand(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p '${p}'`);
+    dlog('relaunched ' + p, 'info'); return true;
+  }
+  async function clearAppData(pkg) {
+    const p = appPkg(pkg);
+    const out = await execCommand(`pm clear '${p}'`);
+    if (!/success/i.test(out)) throw Error(String(out).trim() || 'pm clear failed');
+    dlog('cleared data for ' + p, 'info'); return true;
+  }
+  async function uninstallApp(pkg) {
+    const p = appPkg(pkg);
+    const out = await execCommand(`pm uninstall '${p}'`);
+    if (!/success/i.test(out)) throw Error(String(out).trim() || 'pm uninstall failed');
+    if (installedCache) installedCache.delete(p);
+    dlog('uninstalled ' + p, 'info'); return true;
+  }
+  async function openAppInfo(pkg) {
+    const p = appPkg(pkg);
+    await execCommand(`am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d 'package:${p}'`);
+    return true;
   }
 
   /* ─── Public API ─── */
@@ -1456,6 +1502,8 @@
     // installed apps + icons (KSU API with pm fallback)
     getInstalledPackages, getSystemPackages, isInstalled, getAppLabel, listInstalledApps, enrichApps,
     fetchPlayIconUrl, fetchFdroidIconUrl, fetchAppIconUrl, batchFetchIcons, clearIconCache,
+    // per-app actions
+    forceStopApp, relaunchApp, clearAppData, uninstallApp, openAppInfo,
     // helpers exposed for modals/UI
     clean, tagsOf, hasTag, deviceKeyFromName, pkgKeyOf,
     sdkFromAndroid, androidFromSdk, deriveAndroidId,
