@@ -106,7 +106,7 @@ I18N.register('es', {
   about_vcode:   'Código de versión',
   about_author:  'Autor',
   about_license: 'Licencia',
-  about_desc:    'Un módulo Zygisk que suplanta tu dispositivo — y opcionalmente su CPU — por juego o app, desbloqueando más FPS, mejores gráficos y funciones premium normalmente limitadas a ciertos teléfonos. Añade o quita apps cuando quieras desde esta WebUI, sin reiniciar.',
+  about_desc:    "Un módulo Zygisk que da a cada juego o app su propio dispositivo, CPU, GPU, identificadores y región. El resto del sistema sigue viendo tu teléfono real. Añade o quita apps cuando quieras desde esta WebUI, sin reiniciar.",
 
   /* Nav */
   nav_home:     'Inicio',
@@ -487,4 +487,6 @@ I18N.register('es', {
   gpupicker_empty: "No hay modelos de GPU",
   gpupicker_none: "Ninguna GPU coincide",
   accent_graphite: "Grafito (sin color)",
+  about_source: "Código",
+  about_based: "Basado en",
 });

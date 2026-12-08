@@ -199,8 +199,8 @@ jobs:
           version=$VERSION
           versionCode=$VERSION_CODE
           author=AlirezaParsi, kevxngg (COPG Next)
-          description=Spoof your device for games/apps to unlock new features.
-          support=https://t.me/theaosp
+          description=Per-app device, CPU, GPU, ID and region spoofing for games and apps, with an on-device WebUI.
+          support=https://github.com/${{ github.repository }}/issues
           updateJson=https://raw.githubusercontent.com/${{ github.repository }}/JSON/update.json
 
           minMagisk=20.4

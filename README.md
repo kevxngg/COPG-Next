@@ -88,6 +88,8 @@ Después, el instalador comprueba tu entorno y **se detiene con un mensaje claro
 - Que **Zygisk Next o ReZygisk** estén instalados y activos. En Magisk, que el Zygisk integrado esté apagado.
 - La arquitectura del teléfono, para instalar el controlador correcto.
 
+Las nuevas versiones aparecen como actualización en tu gestor de root (KernelSU, APatch o Magisk), sin descargar el ZIP a mano.
+
 El identificador del módulo es `COPG`, así que **reemplaza al COPG original** en lugar de instalarse junto a él. Al actualizar se conservan tu configuración, tus CPU personalizadas y la caché de fotos.
 
 ## Funciones
@@ -127,7 +129,7 @@ El identificador del módulo es `COPG`, así que **reemplaza al COPG original** 
 - ✅ **Región**: idioma y zona horaria por app, enlazados al país.
 - ✅ **Torre de telefonía** (`cell=<lac>,<ci>`): solo la celda registrada.
 - ✅ **Proxy por app** (`proxy=<host>-<puerto>`): lo respetan HttpURLConnection y OkHttp; las apps con red propia lo ignoran.
-- 🧪 **Ocultar VPN** (`hidevpn`): la app no ve el transporte VPN ni las interfaces tun/ppp. El tráfico sigue por la VPN. Falta probarlo con una VPN activa.
+- ✅ **Ocultar VPN** (`hidevpn`): la app no ve el transporte VPN ni las interfaces tun/ppp. El tráfico sigue por la VPN.
 
 </details>
 

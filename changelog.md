@@ -1,9 +1,27 @@
-# COPG Spoof Module
-#### **Support Group**:
-- https://t.me/TheAOSP
-#### **Telegram Channel**:
-- https://t.me/COPG_module
+# COPG Next
+Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi.
+- Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## v0.0.1
+*First main release of COPG Next: GPU spoof with driver versions, per-app display, telephony IDs, MAC, proxy and VPN hiding, plus fixes that make the Java hook engine work on HyperOS / Android 16.*
+
+### New
+*   **GPU spoof** (`gpu=<model>`): GPU name, vendor and IDs in OpenGL ES and Vulkan, and when the model has them, GL_VERSION, GLSL, EGL and the Vulkan API version.
+*   **Display** (`refresh=<hz>`, `dpi=<n>`): refresh rate and density the app reads.
+*   **IMEI, IMSI, ICCID** and **Wi-Fi / Bluetooth MAC** per app, with generators in the editor.
+*   **Proxy per app** (`proxy=<host>-<port>`) and **Hide VPN** (`hidevpn`).
+*   **Allow screenshots** (`allowss`): FLAG_SECURE is ignored in the app.
+*   Root managers now offer COPG Next updates (`updateJson` in module.prop).
+
+### Fixes
+*   The Java hook engine never finished installing on HyperOS / Android 16 (`attachApplicationExt`): identifiers, Google IDs and Widevine now apply there too.
+*   If LSPosed / Vector already hooks ART in an app, COPG's Java engine stays out instead of hanging the app at launch.
+
+### WebUI
+*   GPU model picker uses the same searchable sheet as the CPU one.
+*   Colours follow the chosen accent everywhere; new **Graphite** accent with no tint.
+*   Floating pill navigation bar; device sharing and import; bug report redacts fixed IDs.
+
 ## v0.4.0
 *COPG Next: hook engine with Widevine spoof, cell tower and Play install source per app, per-app actions in the Library, modern country/language/time-zone pickers, bundled phone photos and game icons.*
 
