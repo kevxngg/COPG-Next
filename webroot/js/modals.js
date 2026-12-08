@@ -170,6 +170,14 @@
               <span class="field__picker-text" id="pfCpuModelText" data-i18n="pkg_cpu_default">Qualcomm Snapdragon 8 Elite</span>
               <svg class="field__picker-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button></div>
+          <label class="trow" id="pfGpuRow">
+            <span class="trow__label"><span data-i18n="pkg_t_gpu">GPU Spoof</span>
+              <span class="trow__info" role="button" tabindex="0" data-info="gpu" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pfGpu"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
+          <div class="trow-sub" id="pfGpuSub" style="display:none">
+            <span class="trow-sub__label" data-i18n="pkg_gpu_model">GPU model</span>
+            <select class="field__input field__select" id="pfGpuModel" data-i18n-attr="aria-label:pkg_gpu_model" aria-label="GPU model"></select>
+            <span class="trow-sub__hint" id="pfGpuHint"></span></div>
           <label class="trow" id="pfBlockRow">
             <span class="trow__label"><span data-i18n="pkg_t_block">Block CPU</span>
               <span class="trow__info" role="button" tabindex="0" data-info="block" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
@@ -622,8 +630,8 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow'];
-  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow'];
+  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm', 'pfGpu'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
   function setType(type) {
@@ -704,6 +712,7 @@
     cell:     ['info_cell_title',     'info_cell_msg'],
     playsrc:  ['info_playsrc_title',  'info_playsrc_msg'],
     drm:      ['info_drm_title',      'info_drm_msg'],
+    gpu:      ['info_gpu_title',      'info_gpu_msg'],
   };
   function openInfo(el, e) {
     e.preventDefault(); e.stopPropagation();    // don't let the row's label toggle the checkbox
@@ -767,6 +776,7 @@
       $m('#pfPlaysrc').checked  = !!pkg.playsrc;
       setBootid(pkg.bootid);
       setCpuSelection(pkg.cpuModel || '');
+      setGpu(pkg.gpuModel || '');
     } else {
       form.reset();
       setBootid(null);
@@ -777,6 +787,7 @@
       setType('device');
       populateDeviceSelect(null);
       setCpuSelection('');
+      setGpu('');
     }
     if (COPG.getCpuModels) COPG.getCpuModels();  // warm the model-name cache for display
     syncAidAvail();                             // final gate after checkboxes are set
@@ -869,6 +880,20 @@
   function genDrmSys() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 90000 + 10000); }
   document.querySelectorAll('#pfDrmLevel .seg__opt').forEach(b => b.addEventListener('click', () => setDrmLevel(b.dataset.level)));
   $m('#pfDrm').addEventListener('change', syncDrm);
+  /* GPU identity: toggle + model list from GPU/manifest.json (gpu=<key>). */
+  function syncGpu() { $m('#pfGpuSub').style.display = currentType() === 'device' && $m('#pfGpu').checked ? '' : 'none'; }
+  /* Option shows the GPU ("Adreno 840"); the chip it ships in goes below so a narrow sheet never clips it. */
+  const gpuParts = name => { const m = /^(.*?)\s*\((.+)\)\s*$/.exec(name || ''); return m ? [m[1], m[2]] : [name || '', '']; };
+  function syncGpuHint() { const o = $m('#pfGpuModel').selectedOptions[0]; $m('#pfGpuHint').textContent = o ? gpuParts(o.dataset.full || o.textContent)[1] : ''; }
+  async function setGpu(key) {
+    const sel = $m('#pfGpuModel'); const models = await COPG.getGpuModels();
+    sel.replaceChildren(...models.map(m => { const o = document.createElement('option'); o.value = m.key; o.textContent = gpuParts(m.name)[0]; o.dataset.full = m.name; return o; }));
+    if (key && !models.some(m => m.key === key)) { const o = document.createElement('option'); o.value = key; o.textContent = I18N.t('tag_gpu'); o.dataset.full = `GPU (${key})`; sel.appendChild(o); }
+    sel.value = key || (models[0] ? models[0].key : '');
+    $m('#pfGpu').checked = !!key; syncGpu(); syncGpuHint();
+  }
+  $m('#pfGpu').addEventListener('change', syncGpu);
+  $m('#pfGpuModel').addEventListener('change', syncGpuHint);
   wireGen('pfDrmIdGen', 'pfDrmId', genDrmId);
   wireGen('pfDrmSysGen', 'pfDrmSys', genDrmSys);
   wireGen('pfBootidGen', 'pfBootidValue', genBootId);
@@ -955,6 +980,7 @@
       cell: cellForm(),
       drm: drmForm(),
       playsrc: $m('#pfPlaysrc').checked,
+      gpuModel: $m('#pfGpu').checked ? $m('#pfGpuModel').value : '',
     }, editingPkg);
 
     closeAll();

@@ -206,6 +206,12 @@
   flex-shrink:0; font-size:.74rem; font-weight:500; color:var(--text-secondary);
 }
 .trow-sub .field__picker { flex:1; min-width:0; padding:9px 12px; }
+#pfGpuSub { flex-wrap:wrap; row-gap:6px; }
+#pfGpuSub .trow-sub__label { flex-basis:100%; }
+.trow-sub__hint { flex-basis:100%; font-size:.72rem; color:var(--text-tertiary); overflow-wrap:anywhere; }
+.trow-sub__hint:empty { display:none; }
+.trow-sub .field__select { flex:1; min-width:0; min-height:40px; padding:9px 38px 9px 12px; font:inherit; font-size:.86rem; color:var(--text-primary); text-overflow:ellipsis; }
+[dir="rtl"] .trow-sub .field__select { padding:9px 12px 9px 38px; }
 /* group header inside a .toggles card (Spoofing / Tweaks …). Subsequent groups get
    a divider above. Future input-based tweaks (custom DPI, etc.) can sit as a .trow
    followed by a reveal-on-toggle body without changing this header pattern. */
@@ -596,3 +602,18 @@
 /* Two short numeric fields side by side (cell tower LAC/CI, MCC/MNC). */
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .field-pair .field { min-width: 0; }
+
+/* ── Grouped package editor (spoof-groups.js) ── */
+#pfTweakHead { display:none !important; }
+.toggles--grouped .is-filtered { display:none !important; }
+.tfilter { display:flex; align-items:center; gap:8px; margin:2px 14px 8px; padding:0 12px; min-height:40px; border-radius:10px; background:var(--bg-surface-2); color:var(--text-tertiary); }
+.tfilter input { flex:1; min-width:0; border:0; background:transparent; color:var(--text-primary); font:inherit; font-size:.82rem; outline:none; }
+.tgroup { border-top:1px solid var(--glass-border); }
+.tgroup__head { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:0 14px; border:0; background:transparent; color:var(--text-primary); font:inherit; font-size:.86rem; font-weight:600; text-align:start; cursor:pointer; }
+.tgroup__head:active { background:var(--glass-bg-hover); }
+.tgroup__title { flex:1; min-width:0; }
+.tgroup__count { min-width:22px; height:22px; padding:0 7px; border-radius:11px; display:inline-grid; place-items:center; background:var(--accent-primary); color:var(--bg-base, #fff); font-size:.72rem; font-weight:700; }
+.tgroup__chev { flex-shrink:0; color:var(--text-tertiary); transition:transform 200ms var(--ease-out); }
+.tgroup.is-open .tgroup__chev { transform:rotate(180deg); }
+.tgroup__body > .trow:first-child { border-top:1px solid var(--glass-border); }
+.tgroup__count[hidden], .tgroup[hidden] { display:none; }

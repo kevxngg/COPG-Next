@@ -10,6 +10,7 @@ public final class ProbeActivity extends Activity {
   if(getIntent().getBooleanExtra("recreate",false)&&generation==0){h.postDelayed(this::recreate,250);return;}
   h.postDelayed(()->{try{
    data=new JSONObject();data.put("phase",getIntent().getStringExtra("phase"));data.put("generation",generation);data.put("application",Readings.app);data.put("provider",Readings.provider);data.put("attach",Readings.attach);data.put("activity",Readings.get(this));data.put("application_current",Readings.get(getApplication()));
+   if(getIntent().getBooleanExtra("gpu",false))Readings.put(data,"gpu",()->new JSONObject(NativeReadings.gpu()));
    if(getIntent().getBooleanExtra("ids",false)){Readings.put(data,"gaid",()->Readings.gaid(this));Readings.put(data,"mock_test",()->Readings.mock(this));Readings.put(data,"cell_update",()->Readings.cellUpdate(this));}
    LocationManager lm=getSystemService(LocationManager.class);Readings.put(data,"gps_enabled",()->lm.isProviderEnabled("gps"));Readings.put(data,"location_enabled",lm::isLocationEnabled);Readings.put(data,"last_gps",()->Readings.location(lm.getLastKnownLocation("gps")));Readings.put(data,"last_network",()->Readings.location(lm.getLastKnownLocation("network")));
    

@@ -3,6 +3,8 @@
 // Loaded only into app processes whose COPG profile asks for an engine feature; see src/include/hook_engine.hpp.
 #include <jni.h>
 #include <android/log.h>
+#include <cstdint>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -130,6 +132,167 @@ int Attach(JNIEnv* env, jclass engine) {
     return 0;
 }
 }  // namespace
+
+// ─── GPU identity (gpu=<key>) ───
+// OpenGL ES: glGetString(GL_VENDOR / GL_RENDERER) in libGLESv2/libGLESv3 (Java's GLES20.glGetString and
+// Unity/Unreal read it here). Vulkan: vkGetPhysicalDeviceProperties[2|2KHR] (deviceName, vendorID,
+// deviceID), both as exported from libvulkan.so and as returned by vkGetInstanceProcAddr, which on
+// Android hands out the loader's internal trampolines. The real driver, extensions and limits are
+// untouched: only the identity strings/IDs change.
+namespace gpu {
+constexpr unsigned kGlVendor = 0x1F00, kGlRenderer = 0x1F01;
+char vendor[64], renderer[128], vk_name[256];
+uint32_t vk_vendor = 0, vk_device = 0;
+bool vk_ids = false;
+
+using GetString = const unsigned char* (*)(unsigned);
+GetString gl_v2 = nullptr, gl_v3 = nullptr;
+const unsigned char* Pick(unsigned name, GetString next) {
+    if (name == kGlVendor && vendor[0]) return reinterpret_cast<const unsigned char*>(vendor);
+    if (name == kGlRenderer && renderer[0]) return reinterpret_cast<const unsigned char*>(renderer);
+    return next ? next(name) : nullptr;
+}
+const unsigned char* GlV2(unsigned name) { return Pick(name, gl_v2); }
+const unsigned char* GlV3(unsigned name) { return Pick(name, gl_v3); }
+
+// Minimal Vulkan ABI (no SDK headers needed): VkPhysicalDeviceProperties starts with
+// apiVersion, driverVersion, vendorID, deviceID, deviceType, deviceName[256].
+struct VkProps { uint32_t api, driver, vendor_id, device_id, type; char name[256]; };
+struct VkProps2 { int32_t s_type; void* next; VkProps props; };
+using Props = void (*)(void*, VkProps*);
+using Props2 = void (*)(void*, VkProps2*);
+using Proc = void (*)();
+using Gipa = Proc (*)(void*, const char*);
+Props vk_props = nullptr, vk_props_gipa = nullptr;
+Props2 vk_props2 = nullptr, vk_props2khr = nullptr, vk_props2_gipa = nullptr, vk_props2khr_gipa = nullptr;
+Gipa vk_gipa = nullptr;
+
+void Patch(VkProps* p) {
+    if (!p) return;
+    if (renderer[0]) { size_t n = strnlen(vk_name, sizeof(vk_name) - 1); memcpy(p->name, vk_name, n); p->name[n] = 0; }
+    if (vk_ids) { p->vendor_id = vk_vendor; if (vk_device) p->device_id = vk_device; }
+}
+void PropsHook(void* dev, VkProps* p) { if (vk_props) vk_props(dev, p); Patch(p); }
+void PropsGipa(void* dev, VkProps* p) { if (vk_props_gipa) vk_props_gipa(dev, p); Patch(p); }
+void Props2Hook(void* dev, VkProps2* p) { if (vk_props2) vk_props2(dev, p); if (p) Patch(&p->props); }
+void Props2KhrHook(void* dev, VkProps2* p) { if (vk_props2khr) vk_props2khr(dev, p); if (p) Patch(&p->props); }
+void Props2Gipa(void* dev, VkProps2* p) { if (vk_props2_gipa) vk_props2_gipa(dev, p); if (p) Patch(&p->props); }
+void Props2KhrGipa(void* dev, VkProps2* p) { if (vk_props2khr_gipa) vk_props2khr_gipa(dev, p); if (p) Patch(&p->props); }
+
+template <typename F> void Remember(F& slot, Proc found) { if (!slot) slot = reinterpret_cast<F>(found); }
+Proc GipaHook(void* instance, const char* name) {
+    Proc found = vk_gipa ? vk_gipa(instance, name) : nullptr;
+    if (!found || !name) return found;
+    // The loader hands out its internal GetInstanceProcAddr here; keep later lookups going through us.
+    if (!strcmp(name, "vkGetInstanceProcAddr")) return reinterpret_cast<Proc>(GipaHook);
+    if (!strcmp(name, "vkGetPhysicalDeviceProperties")) { Remember(vk_props_gipa, found); return reinterpret_cast<Proc>(PropsGipa); }
+    if (!strcmp(name, "vkGetPhysicalDeviceProperties2")) { Remember(vk_props2_gipa, found); return reinterpret_cast<Proc>(Props2Gipa); }
+    if (!strcmp(name, "vkGetPhysicalDeviceProperties2KHR")) { Remember(vk_props2khr_gipa, found); return reinterpret_cast<Proc>(Props2KhrGipa); }
+    return found;
+}
+
+int hooked = 0;
+
+// ── Branch protection (ARMv8.5 BTI / ARMv8.3 PAC) ──
+// Android system libraries are built with -mbranch-protection=standard: an exported function starts with
+// a landing pad, `bti c` (hint #34) or `paciasp` (hint #25). On BTI hardware an indirect call (PLT,
+// dlsym/GetProcAddress pointers) must land on it, so overwriting the first instruction would SIGILL.
+// We therefore keep the landing pad and hook the next instruction:
+//   bti c   → hook at +4; the hooker and the original trampoline need nothing else.
+//   paciasp → hook at +4; LR is already signed there, so the hooker is entered through a shim that runs
+//             `autiasp` first, and the original is called through a shim that runs `paciasp` (the trampoline
+//             starts after the pad, and the function's epilogue authenticates LR before returning).
+//   pacibsp or anything unexpected after a pad → not hooked.
+constexpr uint32_t kBtiC = 0xd503245f, kBtiJc = 0xd50324df, kPaciasp = 0xd503233f, kPacibsp = 0xd503237f;
+constexpr int kSlots = 6;
+}  // namespace gpu
+// slot[2*i] = C hooker, slot[2*i+1] = ShadowHook trampoline (original after the pad).
+extern "C" { __attribute__((visibility("hidden"), used)) void* copg_gpu_slots[2 * gpu::kSlots] = {}; }
+#define COPG_PAC_SHIMS(N)                                                                                  \
+    __asm__(".text\n.balign 4\n.hidden copg_pac_enter_" #N "\n.globl copg_pac_enter_" #N "\n"            \
+            ".type copg_pac_enter_" #N ",%function\ncopg_pac_enter_" #N ":\n"                             \
+            "  hint #34\n  hint #29\n  adrp x16, copg_gpu_slots\n  add x16, x16, :lo12:copg_gpu_slots\n"  \
+            "  ldr x16, [x16, #(16*" #N ")]\n  br x16\n"                                                    \
+            ".hidden copg_pac_orig_" #N "\n.globl copg_pac_orig_" #N "\n"                                  \
+            ".type copg_pac_orig_" #N ",%function\ncopg_pac_orig_" #N ":\n"                               \
+            "  hint #34\n  hint #25\n  adrp x16, copg_gpu_slots\n  add x16, x16, :lo12:copg_gpu_slots\n"  \
+            "  ldr x16, [x16, #(16*" #N "+8)]\n  br x16\n");                                                \
+    extern "C" void copg_pac_enter_##N();                                                                  \
+    extern "C" void copg_pac_orig_##N();
+COPG_PAC_SHIMS(0) COPG_PAC_SHIMS(1) COPG_PAC_SHIMS(2) COPG_PAC_SHIMS(3) COPG_PAC_SHIMS(4) COPG_PAC_SHIMS(5)
+namespace gpu {
+void* const kEnter[kSlots] = {reinterpret_cast<void*>(copg_pac_enter_0), reinterpret_cast<void*>(copg_pac_enter_1),
+                              reinterpret_cast<void*>(copg_pac_enter_2), reinterpret_cast<void*>(copg_pac_enter_3),
+                              reinterpret_cast<void*>(copg_pac_enter_4), reinterpret_cast<void*>(copg_pac_enter_5)};
+void* const kOrig[kSlots] = {reinterpret_cast<void*>(copg_pac_orig_0), reinterpret_cast<void*>(copg_pac_orig_1),
+                             reinterpret_cast<void*>(copg_pac_orig_2), reinterpret_cast<void*>(copg_pac_orig_3),
+                             reinterpret_cast<void*>(copg_pac_orig_4), reinterpret_cast<void*>(copg_pac_orig_5)};
+
+// Hooks `sym` of `lib` (loaded now if needed; these are public NDK libraries). `orig` receives the
+// callable original. Each call site uses its own slot index for the PAC shims.
+template <typename F> void HookSym(int slot, const char* lib, const char* sym, void* hooker, F& orig) {
+    static_assert(sizeof(F) == sizeof(void*));
+    void* handle = xdl_open(lib, XDL_TRY_FORCE_LOAD);
+    if (!handle) { LOGW("gpu: %s not available", lib); return; }
+    auto* target = static_cast<uint32_t*>(xdl_sym(handle, sym, nullptr));
+    xdl_close(handle);
+    if (!target) { LOGW("gpu: %s!%s not found", lib, sym); return; }
+    const uint32_t first = target[0];
+    void* at = target;
+    void* entry = hooker;
+    bool pac = false;
+    if (first == kBtiC || first == kBtiJc) at = target + 1;
+    else if (first == kPaciasp) { at = target + 1; entry = kEnter[slot]; pac = true; }
+    else if (first == kPacibsp) { LOGW("gpu: %s!%s uses B-key PAC, not hooked", lib, sym); return; }
+    // ShadowHook stores the trampoline through `orig_addr` before it patches the target, so the hooker can
+    // never run with an empty original. PAC path: the hooker reads `orig`, which points at the shim.
+    void** orig_addr = reinterpret_cast<void**>(&orig);
+    if (pac) { copg_gpu_slots[2 * slot] = hooker; orig = reinterpret_cast<F>(kOrig[slot]); orig_addr = &copg_gpu_slots[2 * slot + 1]; }
+    void* stub = shadowhook_hook_func_addr(at, entry, orig_addr);
+    if (!stub) {
+        if (pac) orig = nullptr;
+        LOGW("gpu: %s!%s not hooked: %d", lib, sym, shadowhook_get_errno());
+        return;
+    }
+    hooked++;
+}
+void Copy(char* dst, size_t cap, const char* src) {
+    size_t n = src ? strnlen(src, cap - 1) : 0;
+    for (size_t i = 0; i < n; i++) if (static_cast<unsigned char>(src[i]) < 0x20) n = i;  // no control chars
+    memcpy(dst, src ? src : "", n); dst[n] = 0;
+}
+}  // namespace gpu
+
+// Installs the GPU identity hooks in this process. Strings are copied; nullptr/"" keeps the real value.
+// vkDeviceId 0 keeps the real deviceID. Returns the number of functions hooked (0 = nothing applied),
+// or a negative code when ShadowHook is unavailable.
+// options bit 0 (kGpuGlOnly, tag `novk`): leave Vulkan untouched.
+extern "C" __attribute__((visibility("default"))) int copg_gpu_install(const char* vendor, const char* renderer,
+                                                                        uint32_t vkVendorId, uint32_t vkDeviceId,
+                                                                        uint32_t options) {
+    static std::once_flag once;
+    static int result = -1;
+    std::call_once(once, [&] {
+        int sh = shadowhook_init(SHADOWHOOK_MODE_UNIQUE, false);
+        if (sh != 0) { LOGW("gpu: shadowhook init failed: %d", sh); result = -3; return; }
+        gpu::Copy(gpu::vendor, sizeof(gpu::vendor), vendor);
+        gpu::Copy(gpu::renderer, sizeof(gpu::renderer), renderer);
+        gpu::Copy(gpu::vk_name, sizeof(gpu::vk_name), renderer);
+        gpu::vk_vendor = vkVendorId; gpu::vk_device = vkDeviceId; gpu::vk_ids = vkVendorId != 0;
+        if (!gpu::vendor[0] && !gpu::renderer[0] && !gpu::vk_ids) { result = 0; return; }
+        gpu::HookSym(0, "libGLESv2.so", "glGetString", reinterpret_cast<void*>(gpu::GlV2), gpu::gl_v2);
+        // libGLESv3.so is a separate file on most ROMs; when it is the same object the second hook fails harmlessly.
+        gpu::HookSym(1, "libGLESv3.so", "glGetString", reinterpret_cast<void*>(gpu::GlV3), gpu::gl_v3);
+        if (!(options & 1u)) {
+            gpu::HookSym(2, "libvulkan.so", "vkGetPhysicalDeviceProperties", reinterpret_cast<void*>(gpu::PropsHook), gpu::vk_props);
+            gpu::HookSym(3, "libvulkan.so", "vkGetPhysicalDeviceProperties2", reinterpret_cast<void*>(gpu::Props2Hook), gpu::vk_props2);
+            gpu::HookSym(4, "libvulkan.so", "vkGetPhysicalDeviceProperties2KHR", reinterpret_cast<void*>(gpu::Props2KhrHook), gpu::vk_props2khr);
+            gpu::HookSym(5, "libvulkan.so", "vkGetInstanceProcAddr", reinterpret_cast<void*>(gpu::GipaHook), gpu::vk_gipa);
+        }
+        result = gpu::hooked;
+    });
+    return result;
+}
 
 // Called once per process, after the COPG runtime class loader exists and before RuntimeInit.install.
 // Returns 0 when HookEngine's natives are ready; a negative stage code otherwise (the engine stays off).

@@ -24,6 +24,7 @@
 #include "environment_profile.hpp"
 #include "environment_bridge.hpp"
 #include "hook_engine.hpp"
+#include "gpu_profile.hpp"
 #include <fstream>
 #include <unordered_map>
 #include <dlfcn.h>
@@ -118,6 +119,8 @@ struct PackageFlags {
     bool play_source = false;        // playsrc → own installer reads as com.android.vending
     bool drm = false;                // drm / drm=L1|L2|L3 / drmid=<hex> / drmsys=<int> → Widevine (hook engine)
     std::string drm_level = "L1", drm_id, drm_system;
+    std::string gpu_model;           // gpu=<key> → GPU/manifest.json identity (hook engine)
+    bool gpu_gl_only = false;        // novk → OpenGL ES only, Vulkan stays real (original tag)
 };
 
 static DeviceInfo current_info;
@@ -407,6 +410,7 @@ public:
         do_android_id = false;
         do_prop_cow   = false;
         do_environment = false;
+        do_gpu = false;
         boot_requested = false;
         environment_props.clear();
         environment_mask = 0;
@@ -529,7 +533,7 @@ public:
                             // Engine feature: the libraries are read now and loaded only in this app's post stage.
                             int module=api->getModuleDir();bool engine=false;
                             if(module>=0){engine=hook_engine.read(module);close(module);}
-                            if(engine)identifier["drm"]={{"level",flags.drm_level},{"id",flags.drm_id},{"system",flags.drm_system}};
+                            if(engine){hook_engine.requestJava();identifier["drm"]={{"level",flags.drm_level},{"id",flags.drm_id},{"system",flags.drm_system}};}
                             else LOGW("[DRM] hook engine files unavailable");
                         }
                         environment_profile["identifier"]=identifier;
@@ -538,6 +542,20 @@ public:
                 }else{
                     if(flags.hide_dev)LOGW("[DEV] settings hiding requires Android 12+; properties only");
                     if(google_ids)LOGW("[GID] mock/GSF/GAID/cell/playsrc/drm require Android 12+");
+                }
+            }
+
+            // GPU identity: resolved now from the module dir, hooked in post by the engine (ShadowHook only).
+            if(!flags.gpu_model.empty()){
+                int module=api->getModuleDir();
+                if(module>=0){
+                    std::string manifest;
+                    int fd=openat(module,"GPU/manifest.json",O_RDONLY|O_CLOEXEC);
+                    if(fd>=0){char buf[4096];ssize_t n;while(manifest.size()<262144&&(n=::read(fd,buf,sizeof(buf)))>0)manifest.append(buf,n);close(fd);}
+                    if(!copg::findGpuModel(manifest,flags.gpu_model,gpu_identity))LOGW("[GPU] model %s not in GPU/manifest.json",flags.gpu_model.c_str());
+                    else if(!hook_engine.read(module))LOGW("[GPU] hook engine files unavailable");
+                    else {do_gpu=true;gpu_options=flags.gpu_gl_only?1u:0u;}
+                    close(module);
                 }
             }
 
@@ -572,7 +590,7 @@ public:
         for(auto& p:environment_props)if(p.present){char value[PROP_VALUE_MAX]{};__system_property_get(p.name.c_str(),value);p.original=value;}
 
         // Stealth Mode: close now unless ANDROID_ID still needs postAppSpecialize.
-        if (!do_android_id && !do_environment && !keep_environment_native && !cpu_state) {
+        if (!do_android_id && !do_environment && !keep_environment_native && !cpu_state && !do_gpu) {
             PKG_LOG("%s: No deferred work, closing module for stealth", package_name);
             api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
         }
@@ -597,7 +615,7 @@ public:
         if(do_environment) {
             int ready=environment_dex.prepare(env,environment_package,environment_profile.dump(-1,' ',true),environment_mask);
             environment_runtime_props=environment_props;environment_allowed_mask=ready;
-            if((ready&8)&&hook_engine.requested()){
+            if((ready&8)&&hook_engine.javaRequested()){
                 int attached=hook_engine.attach(env,environment_dex.runtimeClass(env,"com.kevxngg.copg.runtime.HookEngine"));
                 LOGI("[ENGINE] attach=%d",attached);
             }
@@ -605,6 +623,11 @@ public:
             if(registered)keep_environment_native=true;else ready=0;
             int scheduled=environment_dex.install(env,ready);
             LOGI("[ENV] requested=%d prepared=%d scheduled=%d",environment_mask,ready,scheduled);
+        }
+        if(do_gpu){
+            // Strings are copied into libcopghook.so, so this module can still unload.
+            int hooked=hook_engine.installGpu(gpu_identity.vendor.c_str(),gpu_identity.renderer.c_str(),gpu_identity.vk_vendor,gpu_identity.vk_device,gpu_options);
+            LOGI("[GPU] %s hooked=%d",gpu_identity.renderer.c_str(),hooked);
         }
         if(!keep_environment_native)api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
     }
@@ -617,6 +640,9 @@ private:
     bool boot_requested = false;   // boot ID bind pending: prime ashmem before it lands
     bool do_prop_cow = false;    // cow tag → stealth COW prop spoof
     bool do_environment = false;
+    bool do_gpu = false;
+    copg::GpuIdentity gpu_identity;
+    uint32_t gpu_options = 0;
     bool keep_environment_native = false;
     int environment_mask = 0;
     std::string environment_package;
@@ -817,6 +843,12 @@ private:
             }
         }
         if (flags.drm && !drm_ok) { flags.drm = false; LOGW("[DRM] invalid drm value ignored"); }
+        for (const auto& tag : tags) if (tag.rfind("gpu=", 0) == 0) {
+            const std::string key = tag.substr(4);
+            if (copg::validGpuKey(key)) flags.gpu_model = key; else LOGW("[GPU] invalid gpu= value ignored");
+            break;
+        }
+        flags.gpu_gl_only = tags.count("novk") != 0;
 
         return flags;
     }

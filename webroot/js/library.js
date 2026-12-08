@@ -11,6 +11,7 @@ const LibQuery = {
   devSort: 'default',  // default | name | apps | brand
   pkgSort: 'default',  // default | name | type | installed
   pkgFilter: 'all',    // all | installed | blocked | cpu_only
+  devBrand: 'all',     // all | lower-cased BRAND
 };
 
 const installedSet = () => (window.COPG && COPG.installedSet) ? COPG.installedSet : new Set();
@@ -52,7 +53,9 @@ const SVG_TRASH = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" s
 const SVG_PHONE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg>`;
 const SVG_SORT  = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12M3 12h9M3 18h6"/><path d="M17 8V5m0 0 2.5 2.5M17 5l-2.5 2.5"/><path d="M17 16v3m0 0 2.5-2.5M17 19l-2.5-2.5"/></svg>`;
 
-const SVG_MORE  = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>`;
+const SVG_SHARE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>`;
+const SVG_IMPORT = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>`;
+const SVG_MORE  =`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>`;
 
 /* ─── Package actions sheet (the ⋮ button on each package card) ───
    Edit, then — for installed apps — launch with the current profile, force stop,
@@ -60,6 +63,7 @@ const SVG_MORE  = `<svg width="18" height="18" viewBox="0 0 24 24" fill="current
    Every destructive action goes through a red confirm sheet first. */
 const AppActions = (() => {
   const ICON = {
+    activate: '<path d="M20 6 9 17l-5-5"/>',
     edit:     '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     relaunch: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/>',
     stop:     '<rect x="6" y="6" width="12" height="12" rx="2"/>',
@@ -99,6 +103,7 @@ const AppActions = (() => {
     if (window.Icons) Icons.load(icon, pkg.clean, pkg.name);
     const list = sheet.querySelector('.app-actions__list'); list.replaceChildren();
     const group = () => { const g = document.createElement('div'); g.className = 'app-actions__group'; list.appendChild(g); return g; };
+    if (pkg.type === 'catalog' && pkg.deviceKey) group().appendChild(button('activate', 'act_activate', 'act_activate_sub'));
     group().appendChild(button('edit', 'act_edit_profile', 'act_edit_profile_sub'));
     if (opts.installed) {
       group().append(button('relaunch', 'act_relaunch', 'act_relaunch_sub'), button('stop', 'act_force_stop', 'act_force_stop_sub'), button('info', 'act_app_info', 'act_app_info_sub'));
@@ -106,6 +111,8 @@ const AppActions = (() => {
     }
     if (opts.onRemove) group().appendChild(button('remove', 'act_remove_entry', 'act_remove_entry_sub', true));
     I18N.apply(sheet);
+    const act = sheet.querySelector('[data-action="activate"] [data-i18n="act_activate"]');
+    if (act) act.textContent = I18N.t('act_activate').replace('{device}', pkg.deviceName || '');
     openSheet('appActionsModal');
   }
   async function exec(pkg, fn, okKey, refresh) {
@@ -129,6 +136,7 @@ const AppActions = (() => {
   function run(key) {
     const pkg = current, h = handlers; if (!pkg) return;
     closeSheet('appActionsModal');
+    if (key === 'activate') return activateCatalogApps([pkg.clean]);
     if (key === 'edit') return h.onEdit && h.onEdit();
     if (key === 'remove') return h.onRemove && h.onRemove();
     if (!COPG.hasBridge()) { showToast(I18N.t('act_preview')); return; }
@@ -187,14 +195,16 @@ function renderDevices() {
   const cnt = $('#devTabCount');
   if (cnt && cnt.textContent !== String(devices.length)) cnt.textContent = devices.length;
   if (!libraryVisible('devices')) return;
-  const signature = JSON.stringify([devices, LibQuery.devices, LibQuery.devSort, State.language]);
+  const signature = JSON.stringify([devices, LibQuery.devices, LibQuery.devSort, LibQuery.devBrand, State.language]);
   if (signature === LibraryPaint.devices) return;
   LibraryPaint.devices = signature;
 
+  renderBrandChips(devices);
   const q = LibQuery.devices.trim().toLowerCase();
   let rows = q
     ? devices.filter(d => (d.name + ' ' + d.model + ' ' + d.brand).toLowerCase().includes(q))
     : devices;
+  if (LibQuery.devBrand !== 'all') rows = rows.filter(d => brandKey(d) === LibQuery.devBrand);
   rows = sortDevices(rows);
 
   if (window.DeviceArt) DeviceArt.release(list);
@@ -212,23 +222,32 @@ function renderDevices() {
         <div class="device-card__meta"></div>
       </div>
       <div class="card-actions">
+        <button class="card-btn card-btn--share" aria-label="${I18N.t('dev_share')}">${SVG_SHARE}</button>
         <button class="card-btn card-btn--edit" aria-label="${I18N.t('act_edit')}">${SVG_EDIT}</button>
         <button class="card-btn card-btn--delete" aria-label="${I18N.t('act_delete')}">${SVG_TRASH}</button>
       </div>`;
     const shown = window.DeviceArt ? DeviceArt.present(dev) : dev;
-    card.querySelector('.device-card__name').textContent = shown.name;
+    const nameEl = card.querySelector('.device-card__name');
+    nameEl.textContent = shown.name; nameEl.title = shown.name;
     if (window.DeviceArt) DeviceArt.attach(card.querySelector('.device-card__avatar'), shown);
-    card.querySelector('.device-card__meta').textContent =
-      `${I18N.t('dev_model')}: ${dev.model} · ${dev.gameCount} ${I18N.t('dev_apps')}`;
+    const apps = `${dev.gameCount} ${I18N.t(dev.gameCount === 1 ? 'dev_app' : 'dev_apps')}`;
+    // Two steady lines ("Modelo: NX769J" / "0 apps") instead of a wrap that lands mid-sentence.
+    const meta = card.querySelector('.device-card__meta');
+    const part = text => { const s = document.createElement('span'); s.className = 'meta-unit'; s.textContent = text; return s; };
+    if (dev.model && dev.model !== '—') meta.append(part(`${I18N.t('dev_model')}: ${dev.model}`), part(apps));
+    else meta.append(part(apps));
 
     card.querySelector('.card-btn--edit').addEventListener('click', e => {
       e.stopPropagation(); spawnRipple(e, card); Modals.openDevice(dev.key);
     });
+    const shareBtn = card.querySelector('.card-btn--share');
+    if (dev.pkgKey === 'PACKAGES_THISDEVICE') shareBtn.remove();   // real identity: nothing to share
+    else shareBtn.addEventListener('click', e => { e.stopPropagation(); shareDevice(dev, shown.name); });
     card.querySelector('.card-btn--delete').addEventListener('click', e => {
       e.stopPropagation();
       Modals.confirmDelete(
         I18N.t('confirm_del_device_title'),
-        `${dev.name} — ${dev.gameCount} ${I18N.t('dev_apps')}`,
+        `${dev.name} — ${apps}`,
         async () => { COPG.deleteDevice(dev.key); await persistAndRefresh(I18N.t('toast_device_deleted')); }
       );
     });
@@ -238,7 +257,141 @@ function renderDevices() {
   list.appendChild(fragment);
 }
 
+/* ─── Brand filter (devices) ─── */
+const brandKey = d => String(d.brand || '').trim().toLowerCase() || 'other';
+/* Catalog brands mix casings (Blackshark, HUAWEI, INFINIX): show each the way the maker writes it. */
+const BRAND_NAMES = { asus: 'ASUS', blackshark: 'Black Shark', huawei: 'HUAWEI', infinix: 'Infinix', lenovo: 'Lenovo', nubia: 'nubia', oneplus: 'OnePlus', oppo: 'OPPO', realme: 'realme', redmagic: 'REDMAGIC', vivo: 'vivo', iqoo: 'iQOO', poco: 'POCO', zte: 'ZTE', lg: 'LG', htc: 'HTC', tcl: 'TCL' };
+const brandLabel = b => { const t = String(b || '').trim(); return BRAND_NAMES[t.toLowerCase()] || t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); };
+function renderBrandChips(devices) {
+  const box = $('#devBrandFilters');
+  if (!box) return;
+  const brands = new Map();   // key → {label, n}
+  for (const d of devices) {
+    const k = brandKey(d);
+    const label = k === 'other' ? I18N.t('brand_other') : brandLabel(d.brand);
+    const b = brands.get(k) || { label, n: 0 }; b.n++; brands.set(k, b);
+  }
+  if (LibQuery.devBrand !== 'all' && !brands.has(LibQuery.devBrand)) LibQuery.devBrand = 'all';
+  const list = [...brands].sort((a, b) => (a[0] === 'other') - (b[0] === 'other') || b[1].n - a[1].n || a[1].label.localeCompare(b[1].label));
+  box.hidden = list.length < 2;
+  box.replaceChildren();
+  const add = (key, label) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fchip' + (LibQuery.devBrand === key ? ' active' : '');
+    btn.textContent = label;
+    btn.addEventListener('click', e => { spawnRipple(e, btn); LibQuery.devBrand = key; renderDevices(); });
+    box.appendChild(btn);
+  };
+  add('all', I18N.t('filter_all'));
+  list.forEach(([k, b]) => add(k, `${b.label} · ${b.n}`));
+}
+
+/* ─── Share / import device profiles ───
+   Share writes Download/COPG-device-<name>.json (and copies the JSON when the
+   WebView allows it). Fixed IDs and the app list are never included. */
+const deviceFileSlug = name => String(name).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'device';
+async function shareDevice(dev, shownName) {
+  let text;
+  try { text = COPG.exportDevice(dev.key); } catch (e) { showToast(I18N.t('dev_share_failed')); return; }
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch (_) {}
+  if (!COPG.hasBridge()) { showToast(I18N.t(copied ? 'dev_share_copied' : 'act_preview')); return; }
+  const file = `COPG-device-${deviceFileSlug(shownName || dev.name)}.json`;
+  const b64 = btoa(unescape(encodeURIComponent(text)));
+  try {
+    const res = String(await COPG.execCommand(`mkdir -p /sdcard/Download && echo '${b64}' | base64 -d > '/sdcard/Download/${file}' && echo ok`)).trim();
+    if (!res.endsWith('ok')) throw Error(res);
+    showToast(I18N.t(copied ? 'dev_share_saved_copied' : 'dev_share_saved').replace('{file}', 'Download/' + file));
+  } catch (e) {
+    if (window.logEvent) logEvent('device share failed: ' + e, 'warn');
+    showToast(I18N.t(copied ? 'dev_share_copied' : 'dev_share_failed'));
+  }
+}
+
+function importSheet() {
+  let el = $('#deviceImportSheet');
+  if (el) return el;
+  el = document.createElement('div');
+  el.className = 'bottom-sheet'; el.id = 'deviceImportSheet';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="sheet-handle"></div>
+    <div class="sheet-header"><span class="sheet-header__title" data-i18n="dev_import"></span>
+      <button type="button" class="sheet-header__close" data-i18n-attr="aria-label:btn_close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="sheet-body devimport">
+      <p class="devimport__intro" data-i18n="dev_import_intro"></p>
+      <div class="devimport__files"></div>
+      <label class="devimport__label" for="devImportText" data-i18n="dev_import_paste"></label>
+      <textarea id="devImportText" class="field__input field__input--mono devimport__text" rows="5" spellcheck="false" autocomplete="off" data-i18n-attr="placeholder:dev_import_placeholder"></textarea>
+      <button type="button" class="btn btn--primary devimport__go" data-i18n="dev_import_btn"></button>
+    </div>`;
+  el.querySelector('.sheet-header__close').addEventListener('click', () => closeSheet('deviceImportSheet'));
+  el.querySelector('.devimport__go').addEventListener('click', () => doImportDevice(el.querySelector('#devImportText').value));
+  document.body.appendChild(el);
+  return el;
+}
+async function openImportDevice() {
+  const el = importSheet();
+  el.querySelector('#devImportText').value = '';
+  const files = el.querySelector('.devimport__files');
+  files.replaceChildren();
+  I18N.apply(el);
+  openSheet('deviceImportSheet');
+  if (!COPG.hasBridge()) return;
+  const out = String(await COPG.execCommand(`ls -1t /sdcard/Download/COPG-device-*.json 2>/dev/null | head -n 20`).catch(() => ''));
+  const paths = out.split('\n').map(s => s.trim()).filter(p => /^\/sdcard\/Download\/COPG-device-[A-Za-z0-9._-]+\.json$/.test(p));
+  for (const p of paths) {
+    const row = document.createElement('div');
+    row.className = 'sheet-option'; row.setAttribute('role', 'button'); row.tabIndex = 0;
+    row.innerHTML = `<div class="sheet-option__icon">${SVG_PHONE}</div><span class="sheet-option__label"></span>`;
+    row.querySelector('.sheet-option__label').textContent = p.split('/').pop().replace(/^COPG-device-|\.json$/g, '');
+    row.addEventListener('click', async () => {
+      const text = await COPG.execCommand(`head -c 65536 '${p}'`).catch(() => '');
+      doImportDevice(text);
+    });
+    files.appendChild(row);
+  }
+}
+async function doImportDevice(text) {
+  let res;
+  try { res = COPG.importDevice(text); }
+  catch (e) { showToast(I18N.t('dev_import_invalid')); return; }
+  closeSheet('deviceImportSheet');
+  LibQuery.devBrand = 'all';
+  await persistAndRefresh(I18N.t('dev_import_done').replace('{name}', res.name));
+}
+
 /* ─── Render Packages ─── */
+/* Catalog games ship assigned to a device in the original. Next keeps them off
+   until the user opts in: one tap per game (⋮) or all at once from this banner. */
+async function activateCatalogApps(pkgs) {
+  let n = 0;
+  try { n = COPG.activateCatalog(pkgs); }
+  catch (e) { showToast(String(e.message || e)); return; }
+  if (!n) { showToast(I18N.t('catalog_activate_none')); return; }
+  LibraryPaint.packages = '';
+  await persistAndRefresh(I18N.t('catalog_activated').replace('{n}', n));
+}
+function catalogBanner(pkgs) {
+  const box = document.createElement('div');
+  box.className = 'catalog-banner';
+  box.innerHTML = `<div class="catalog-banner__text"><strong></strong><span></span></div><button type="button" class="btn btn--primary catalog-banner__btn"></button>`;
+  box.querySelector('strong').textContent = I18N.t('catalog_banner_title').replace('{n}', pkgs.length);
+  box.querySelector('span').textContent = I18N.t('catalog_banner_sub');
+  const btn = box.querySelector('button');
+  btn.textContent = I18N.t('catalog_banner_btn');
+  btn.addEventListener('click', e => {
+    spawnRipple(e, btn);
+    Modals.confirm({
+      title: I18N.t('catalog_confirm_title'),
+      message: I18N.t('catalog_confirm_msg').replace('{n}', pkgs.length),
+      okLabel: I18N.t('catalog_banner_btn'),
+      onOk: () => activateCatalogApps(pkgs),
+    });
+  });
+  return box;
+}
+
 function renderPackages() {
   const list = $('#packageList');
   if (!list) return;
@@ -260,6 +413,8 @@ function renderPackages() {
   if (window.Icons && Icons.release) Icons.release(list);
   list.innerHTML = '';
   list.setAttribute('aria-busy', 'false');
+  const pendingCatalog = COPG.catalogPackages ? COPG.catalogPackages() : [];
+  if (pendingCatalog.length && !q && LibQuery.pkgFilter === 'all') list.appendChild(catalogBanner(pendingCatalog));
   if (!rows.length) { list.appendChild(libEmpty('empty_packages')); return; }
   list.setAttribute('aria-busy', 'true');
   let cursor = 0;
@@ -283,7 +438,9 @@ function renderPackages() {
         <button class="card-btn card-btn--more" aria-label="${I18N.t('act_more')}">${SVG_MORE}</button>
       </div>`;
     card.querySelector('.package-card__name').textContent = pkg.name;
+    card.querySelector('.package-card__name').title = pkg.name;
     card.querySelector('.package-card__pkg').textContent = pkg.clean;
+    card.querySelector('.package-card__pkg').title = pkg.clean;
 
     // Dim text ABOVE the name (same slot/style as the device model): the device
     // name for device packages, or the spoof type for cpu_only / blocked.
@@ -293,14 +450,21 @@ function renderPackages() {
     else if (pkg.type === 'cpu_only') aboveText = I18N.t('pkgtype_cpu_only');   // "CPU Spoof"
     else if (pkg.type === 'blocked')  aboveText = I18N.t('pkgtype_blocked');    // "Block CPU Spoof"
     else if (pkg.type === 'environment') aboveText = I18N.t('env_profile');
-    else if (pkg.type === 'catalog') aboveText = I18N.t('catalog_available');
-    if (aboveText) devEl.textContent = aboveText;
+    else if (pkg.type === 'catalog') aboveText = pkg.deviceName || I18N.t('catalog_available');
+    if (aboveText) { devEl.textContent = aboveText; devEl.title = aboveText; }
     else devEl.remove();
 
     // chips: tags + installed (type now shown above the name, not as a chip)
     const chips = card.querySelector('.package-card__chips');
     if(pkg.type==='catalog')chips.appendChild(chip('chip--tweak',I18N.t('catalog_inactive')));
     if (pkg.with_cpu)    chips.appendChild(chip('chip--withcpu', pkg.cpuModel ? COPG.cpuModelName(pkg.cpuModel) : I18N.t('tag_withcpu')));
+    if (pkg.gpuModel) {
+      // Known model → "Adreno 840"; a key the manifest no longer has → plain "GPU" (raw key in the tooltip).
+      const full = COPG.gpuModelName(pkg.gpuModel);
+      const c = chip('chip--withcpu', full && full !== pkg.gpuModel ? full.split(' (')[0] : I18N.t('tag_gpu'));
+      c.title = full || pkg.gpuModel;
+      chips.appendChild(c);
+    }
     if (pkg.blocked)     chips.appendChild(chip('chip--blocked', I18N.t('tag_block')));
     if (pkg.cow)         chips.appendChild(chip('chip--cow', I18N.t('tag_cow')));
     // tweak tags — muted shared style so they read as a group, not as loud as spoof chips
@@ -433,7 +597,10 @@ function buildControls() {
     head.appendChild(search);
     head.appendChild(controls);
   };
-  wrapHead('#libDevices', 'devices');
+  wrapHead('#libDevices', 'devices', `
+        <button class="lib-sort" id="devImportBtn" type="button">${SVG_IMPORT}<span data-i18n="dev_import_short">Import</span></button>
+        <div class="lib-filters" id="devBrandFilters" hidden></div>`);
+  $('#devImportBtn')?.addEventListener('click', e => { spawnRipple(e, e.currentTarget); openImportDevice(); });
   wrapHead('#libPackages', 'packages', `
         <div class="lib-filters">
           <button class="fchip active" data-filter="all" data-i18n="filter_all">All</button>

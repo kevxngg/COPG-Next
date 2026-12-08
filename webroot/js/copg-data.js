@@ -144,6 +144,20 @@
      For a with_cpu app, this picks WHICH cpuinfo profile the native companion mounts
      (CPU/cpuinfo_<key>). It's a colon value-tag carrying a value after '=' (unlike the
      boolean tags); empty/absent → the legacy default file (Snapdragon 8 Elite). */
+  /* GPU identity value-tag (gpu=<key>) → GPU/manifest.json; the hook engine applies it. */
+  const gpuModelOf = pkg => { const t = tagsOf(pkg).find(x => x.indexOf('gpu=') === 0); const k = t ? t.slice(4) : ''; return /^[a-z0-9_]{1,32}$/.test(k) ? k : ''; };
+  const BUILTIN_GPU_MODELS = [{ key: 'adreno830', name: 'Adreno 830 (Snapdragon 8 Elite)', renderer: 'Adreno (TM) 830' }, { key: 'adreno840', name: 'Adreno 840 (Snapdragon 8 Elite Gen 5)', renderer: 'Adreno (TM) 840' }];
+  let gpuModelsCache = null;
+  async function getGpuModels() {
+    if (gpuModelsCache) return gpuModelsCache;
+    let rows = null;
+    try { const raw = hasBridge() ? await execCommand(`cat ${MODULE_DIR}/GPU/manifest.json`) : await readFilePreview('data/gpu-models.json'); const obj = JSON.parse(raw); rows = Array.isArray(obj) ? obj : obj && obj.models; } catch (e) {}
+    const out = [];
+    for (const r of Array.isArray(rows) ? rows : []) if (r && /^[a-z0-9_]{1,32}$/.test(r.key) && typeof r.name === 'string' && !out.some(x => x.key === r.key)) out.push({ key: r.key, name: r.name.slice(0, 120), renderer: typeof r.renderer === 'string' ? r.renderer.slice(0, 127) : '' });
+    gpuModelsCache = out.length ? out : BUILTIN_GPU_MODELS.slice();
+    return gpuModelsCache;
+  }
+  const gpuModelName = key => { if (!key) return ''; const m = (gpuModelsCache || BUILTIN_GPU_MODELS).find(x => x.key === key); return m ? m.name : key; };
   const cpuModelOf = pkg => {
     const t = tagsOf(pkg).find(x => x.indexOf('cpu=') === 0);
     return t ? t.slice(4) : '';
@@ -340,7 +354,7 @@
   /* ─── Selectors ─── */
   let packageCatalog=new Map(),catalogRequest=null;
   const validCatalogPackage=s=>typeof s==='string'&&s.length<=255&&/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/.test(s);
-  function setPackageCatalog(data){const next=new Map();for(const row of Array.isArray(data?.packages)?data.packages:[]){if(next.size>=2000)break;if(!row||!validCatalogPackage(row.package)||next.has(row.package))continue;next.set(row.package,{package:row.package,name:String(row.name||row.package).slice(0,160),deviceKey:typeof row.deviceKey==='string'&&row.deviceKey.startsWith('PACKAGES_')?row.deviceKey:null});}packageCatalog=next;}
+  function setPackageCatalog(data){const next=new Map();for(const row of Array.isArray(data?.packages)?data.packages:[]){if(next.size>=2000)break;if(!row||!validCatalogPackage(row.package)||next.has(row.package))continue;next.set(row.package,{package:row.package,name:String(row.name||row.package).slice(0,160),deviceKey:typeof row.deviceKey==='string'&&row.deviceKey.startsWith('PACKAGES_')?row.deviceKey:null,tags:(Array.isArray(row.suggestedTags)?row.suggestedTags:[]).filter(t=>typeof t==='string'&&/^[a-z_]{2,16}(?:=[A-Za-z0-9_.-]{1,64})?$/.test(t)).slice(0,16)});}packageCatalog=next;}
   function loadPackageCatalog(){return catalogRequest||(catalogRequest=readFilePreview('data/package-presets.json').then(raw=>{setPackageCatalog(JSON.parse(raw));return packageCatalog.size;}).catch(()=>{catalogRequest=null;return 0;}));}
   const nameFor = c => names[c] || packageCatalog.get(c)?.name || c;
 
@@ -363,6 +377,28 @@
     }
     return w.DeviceArt ? out.map(d => w.DeviceArt.present(d)) : out;
   }
+
+  /* Catalog rows point at a device group (PACKAGES_X). Only usable when that
+     device profile still exists in this config. */
+  const catalogTarget=row=>row&&row.deviceKey&&Array.isArray(config[row.deviceKey])&&config[row.deviceKey+'_DEVICE']?row.deviceKey:null;
+  function catalogDeviceName(row){const key=catalogTarget(row);if(!key)return null;const dk=key+'_DEVICE';const raw=config[dk]?.NAME||config[dk]?.DEVICE||key.replace('PACKAGES_','');return w.DeviceArt?w.DeviceArt.present({key:dk,props:config[dk]||{},name:raw}).name:raw;}
+  /* Assign catalog games to their recommended device with the upstream tags,
+     like the original's default list. Skips apps that already have a profile
+     and devices that no longer exist. Returns how many were activated. */
+  function activateCatalog(pkgs){
+    ensureMutable();
+    const configured=new Set(listPackages().filter(p=>p.type!=='catalog').map(p=>p.clean));
+    let count=0;
+    for(const pkg of pkgs||[]){
+      const row=packageCatalog.get(pkg);const key=catalogTarget(row);
+      if(!row||!key||configured.has(pkg))continue;
+      config[key].push(join(pkg,row.tags||[]));
+      if(!names[pkg])names[pkg]=row.name;
+      configured.add(pkg);count++;
+    }
+    return count;
+  }
+  const catalogPackages=()=>listPackages().filter(p=>p.type==='catalog'&&p.deviceKey).map(p=>p.clean);
 
   /* Flat package list across devices + cpu_spoof, deduped by clean name.
      Order mirrors old.js render: blocklist, then cpu_only, then device lists. */
@@ -391,6 +427,7 @@
         aid: hasTag(raw, 'aid') || validExactAndroidId(exactAndroidIdOf(raw)),
         androidId:exactAndroidIdOf(raw),
         cpuModel: cpuModelOf(raw),
+        gpuModel: gpuModelOf(raw),
         dnd: hasTag(raw, 'dnd'),
         dab: hasTag(raw, 'dab'),
         kso: hasTag(raw, 'kso'),
@@ -414,7 +451,7 @@
       if (w.EnvironmentConfig && EnvironmentConfig.validPackage(pkg)) push(pkg, 'environment');
     }
     // Presets are discoverable recommendations, never native configuration or enabled tags.
-    for(const row of packageCatalog.values())if(!seen.has(row.package))push(row.package,'catalog',row.deviceKey);
+    for(const row of packageCatalog.values())if(!seen.has(row.package)){push(row.package,'catalog',catalogTarget(row),catalogDeviceName(row));out[out.length-1].suggestedTags=row.tags;}
     return out;
   }
 
@@ -541,6 +578,17 @@
     return { deviceKey, packageKey };
   }
 
+  /* ─── Share / import a device profile ───
+     A shared profile carries only the Build identity (brand, model, fingerprint,
+     extra Build fields, PROPS). Per-user fixed IDs (SERIAL, ANDROID_ID) and the
+     app list never leave the phone. Import validates every field and never
+     overwrites: a clashing name gets " (2)", " (3)"… */
+  const SHARE_FIELDS=['NAME','BRAND','DEVICE','PRODUCT','MODEL','MANUFACTURER','FINGERPRINT','ANDROID_VERSION','SDK_INT','BOARD','HARDWARE','ID','DISPLAY','BOOTLOADER','TAGS','TYPE','INCREMENTAL','SECURITY_PATCH','CODENAME','SOC_MANUFACTURER','SOC_MODEL','BASE_OS','RADIO','SKU','ODM_SKU'];
+  function exportDevice(deviceKey){const src=config[deviceKey];if(!isPlainObject(src))throw Error('Unknown device');const device={};for(const k of SHARE_FIELDS)if(typeof src[k]==='string'&&src[k])device[k]=src[k];if(isPlainObject(src.PROPS)&&Object.keys(src.PROPS).length)device.PROPS={...src.PROPS};return JSON.stringify({copg_device:1,device},null,2)+'\n';}
+  function parseSharedDevice(text){let data;try{data=JSON.parse(String(text||'').trim());}catch(e){throw Error('invalid_json');}const src=isPlainObject(data?.device)?data.device:data;if(!isPlainObject(src))throw Error('invalid_device');const out={};for(const k of SHARE_FIELDS){if(!Object.hasOwn(src,k))continue;const v=src[k];if(typeof v!=='string'||v.length>256||/[\u0000-\u001f\u007f]/.test(v))throw Error('invalid_field:'+k);if(v.trim())out[k]=v.trim();}if(k_sdkBad(out.SDK_INT))throw Error('invalid_field:SDK_INT');if(Object.hasOwn(src,'PROPS')){const props=normalizeProps(src.PROPS);if(Object.keys(props).length)out.PROPS={...props};}if(!out.MODEL&&!out.NAME)throw Error('invalid_device');if(!out.NAME)out.NAME=out.MODEL;if(out.NAME.length>64)out.NAME=out.NAME.slice(0,64).trim();return out;}
+  const k_sdkBad=v=>v!==undefined&&!/^\d{1,3}$/.test(v);
+  function importDevice(text){ensureMutable();const data=parseSharedDevice(text);let name=data.NAME,n=1;const taken=nm=>{const dk=deviceKeyFromName(nm);return config[dk]!==undefined||config[pkgKeyOf(dk)]!==undefined||!!deviceNameExists(nm,'',null);};while(taken(name)){n++;name=`${data.NAME} (${n})`;if(n>99)throw Error('name_taken');}data.NAME=name;if(!data.DEVICE)data.DEVICE=name;const deviceKey=deviceKeyFromName(name),packageKey=pkgKeyOf(deviceKey);config[packageKey]=[];config[deviceKey]=data;keyOrder.push(packageKey,deviceKey);return{deviceKey,name};}
+
   function deleteDevice(deviceKey) {
     ensureMutable();
     const packageKey = pkgKeyOf(deviceKey);
@@ -592,8 +640,10 @@
       original = (Array.isArray(group) && group.find(p => clean(p) === editing.clean)) || original;
     }
     const managed = new Set(['with_cpu', 'blocked', 'cow', 'aid', 'bootid', 'hidedev', 'mock', 'gsf', 'gaid', 'playsrc', 'drm', 'dnd', 'dab', 'kso', 'nolog']);
-    const managedValue = ['cpu=', 'aid=', 'bootid=', 'gsf=', 'gaid=', 'cell=', 'drm=', 'drmid=', 'drmsys='];
-    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !managedValue.some(p => t.startsWith(p))));
+    const managedValue = ['cpu=', 'gpu=', 'aid=', 'bootid=', 'gsf=', 'gaid=', 'cell=', 'drm=', 'drmid=', 'drmsys='];
+    // gpu=<key> is managed only when the caller passes gpuModel (older callers keep the tag as it was).
+    const ownsGpu = form.gpuModel !== undefined;
+    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !managedValue.some(p => t.startsWith(p) && (ownsGpu || p !== 'gpu='))));
     if (type === 'device') {
       // CPU spoof writes a single cpu=<key> tag (no redundant 'with_cpu'); the key
       // both enables the mount and picks the profile. Default pick = sd8elite
@@ -611,6 +661,7 @@
       if (cellTagValue)        finalPkg = addTag(finalPkg, cellTagValue);
       for (const t of drmTagValues) finalPkg = addTag(finalPkg, t);
       if (form.playsrc)        finalPkg = addTag(finalPkg, 'playsrc');
+      if (/^[a-z0-9_]{1,32}$/.test(form.gpuModel || '')) finalPkg = addTag(finalPkg, 'gpu=' + form.gpuModel);
     }
     // cpu_only entries always mount (they're the global cpu-only list), so they
     // carry a cpu=<key> too — the picker chooses which profile, default sd8elite.
@@ -1488,10 +1539,10 @@
     loadAll,
     // selectors
     listDevices, listPackages, nameFor, locate, deviceNameExists,
-    setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,
+    setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
-    upsertDevice, deleteDevice, upsertPackage, deletePackage,
+    upsertDevice, deleteDevice, upsertPackage, deletePackage, exportDevice, parseSharedDevice, importDevice,
     getEnvironment, setEnvironment, removeEnvironment, validBootId, validGsfId, validGaid, validCell, validDrmId, validDrmSys,
     // persistence
     save, exportText,
@@ -1507,7 +1558,7 @@
     // helpers exposed for modals/UI
     clean, tagsOf, hasTag, deviceKeyFromName, pkgKeyOf,
     sdkFromAndroid, androidFromSdk, deriveAndroidId,
-    cpuModelOf, setCpuModel, getCpuModels, cpuModelName, importCpuModel,
+    cpuModelOf, setCpuModel, getCpuModels, cpuModelName, importCpuModel, gpuModelOf, getGpuModels, gpuModelName,
     // flags / raw access
     get config()    { return config; },
     get keyOrder()  { return keyOrder; },

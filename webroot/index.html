@@ -289,6 +289,15 @@
             <svg class="setting-row__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
           </div>
           <div class="sys-divider"></div>
+          <div class="setting-row" id="accentSettingRow" role="button" tabindex="0">
+            <span class="setting-row__icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <span class="setting-row__label" data-i18n="set_accent"></span>
+            <span class="setting-row__value-hint" id="accentRowHint"></span>
+            <svg class="setting-row__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="sys-divider"></div>
           <!-- Language row → opens sheet -->
           <div class="setting-row" id="langSettingRow" role="button" tabindex="0" aria-label="Choose language">
             <span class="setting-row__icon">
@@ -324,6 +333,24 @@
               <input type="checkbox" id="debugToggle"/>
               <span class="toggle__track"><span class="toggle__thumb"></span></span>
             </label>
+          </div>
+          <div class="sys-divider"></div>
+          <div class="setting-row" id="integrationsRow" role="button" tabindex="0">
+            <span class="setting-row__icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/></svg>
+            </span>
+            <span class="setting-row__label" data-i18n="set_integrations"></span>
+            <span class="setting-row__value-hint" data-i18n="set_integrations_hint"></span>
+            <svg class="setting-row__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="sys-divider"></div>
+          <div class="setting-row" id="bugReportRow" role="button" tabindex="0">
+            <span class="setting-row__icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 6V3M4 10h4M16 10h4M4 16h4M16 16h4"/></svg>
+            </span>
+            <span class="setting-row__label" data-i18n="set_bugreport"></span>
+            <span class="setting-row__value-hint" data-i18n="set_bugreport_hint"></span>
+            <svg class="setting-row__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
           </div>
         </div>
 
@@ -492,6 +519,7 @@
   <script src="js/theme.js"></script>
   <script src="js/home.js"></script>
   <script src="js/modals.js"></script>
+  <script src="js/spoof-groups.js"></script>
   <script src="js/apppicker.js"></script>
   <script src="js/devicepicker.js"></script>
   <script src="js/cpupicker.js"></script>
@@ -504,6 +532,7 @@
   <script src="js/environment.js"></script>
   <script src="js/backup.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/settings-extra.js"></script>
   <script src="js/boot.js"></script>
 </body>
 </html>

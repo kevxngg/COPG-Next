@@ -241,3 +241,22 @@
 .app-actions__group + .app-actions__group { margin-top:6px; padding-top:6px; border-top:1px solid var(--glass-border); }
 .app-actions { max-height:calc(100dvh - var(--inset-top, 24px)); overflow-y:auto; overscroll-behavior:contain; }
 @media (prefers-reduced-motion:reduce) { .app-action { transition:none; } }
+
+/* Catalog banner — top of the package list while catalog games are inactive */
+.catalog-banner { display:flex; align-items:center; gap:12px; padding:12px 14px; margin-bottom:10px; border-radius:var(--radius-lg); background:var(--bg-surface-2); border:1px solid var(--glass-border); }
+.catalog-banner__text { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.catalog-banner__text strong { font-size:14px; font-weight:600; color:var(--text-primary); }
+.catalog-banner__text span { font-size:12.5px; line-height:1.35; color:var(--text-secondary); }
+.catalog-banner .catalog-banner__btn { flex:0 0 auto; width:auto; min-width:0; min-height:40px; padding:0 16px; white-space:nowrap; transition:transform 160ms var(--ease-out); }
+.catalog-banner .catalog-banner__btn:active { transform:scale(0.97); }
+
+/* ── Device brand filter + share / import ── */
+#devImportBtn svg { color:var(--accent-primary); }
+#devBrandFilters[hidden] { display:none; }
+.card-btn--share { color:var(--text-secondary); }
+.devimport { display:flex; flex-direction:column; gap:10px; }
+.devimport__intro { margin:0 4px; font-size:.82rem; line-height:1.45; color:var(--text-secondary); }
+.devimport__files:empty { display:none; }
+.devimport__label { margin:4px 4px 0; font-size:.78rem; font-weight:600; color:var(--text-secondary); }
+.devimport__text { width:100%; min-height:110px; resize:vertical; padding:10px 12px; box-sizing:border-box; }
+.devimport__go { align-self:stretch; }

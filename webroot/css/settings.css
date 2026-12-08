@@ -109,3 +109,33 @@
 .sheet-option.selected .sheet-option__check { display:flex; }
 .sheet-option.selected .sheet-option__label { color:var(--accent-primary); }
 .sheet-option.selected .sheet-option__icon  { background:rgba(129,140,248,.12);border-color:rgba(129,140,248,.25); }
+
+/* ── Accent colours (settings-extra.js) — light, then dark/AMOLED ── */
+[data-accent="indigo"] { --accent-primary:#4f46e5; --accent-glow:#4f46e5; --accent-success:#4f46e5; }
+[data-accent="blue"]   { --accent-primary:#1d63c9; --accent-glow:#1d63c9; --accent-success:#1d63c9; }
+[data-accent="teal"]   { --accent-primary:#0f7c86; --accent-glow:#0f7c86; --accent-success:#0f7c86; }
+[data-accent="pink"]   { --accent-primary:#c0306f; --accent-glow:#c0306f; --accent-success:#c0306f; }
+[data-accent="orange"] { --accent-primary:#b8540f; --accent-glow:#b8540f; --accent-success:#b8540f; }
+[data-accent="purple"] { --accent-primary:#7c3aed; --accent-glow:#7c3aed; --accent-success:#7c3aed; }
+:is([data-theme="dark"],[data-theme="amoled"])[data-accent="indigo"] { --accent-primary:#a5b4fc; --accent-glow:#a5b4fc; --accent-success:#a5b4fc; }
+:is([data-theme="dark"],[data-theme="amoled"])[data-accent="blue"]   { --accent-primary:#93c5fd; --accent-glow:#93c5fd; --accent-success:#93c5fd; }
+:is([data-theme="dark"],[data-theme="amoled"])[data-accent="teal"]   { --accent-primary:#7dd3dc; --accent-glow:#7dd3dc; --accent-success:#7dd3dc; }
+:is([data-theme="dark"],[data-theme="amoled"])[data-accent="pink"]   { --accent-primary:#f9a8d4; --accent-glow:#f9a8d4; --accent-success:#f9a8d4; }
+:is([data-theme="dark"],[data-theme="amoled"])[data-accent="orange"] { --accent-primary:#fdba74; --accent-glow:#fdba74; --accent-success:#fdba74; }
+:is([data-theme="dark"],[data-theme="amoled"])[data-accent="purple"] { --accent-primary:#c4b5fd; --accent-glow:#c4b5fd; --accent-success:#c4b5fd; }
+.accent-dot { display:block; width:18px; height:18px; border-radius:50%; }
+.accent-dot--green{background:#176b5b}.accent-dot--indigo{background:#4f46e5}.accent-dot--blue{background:#1d63c9}.accent-dot--teal{background:#0f7c86}.accent-dot--pink{background:#c0306f}.accent-dot--orange{background:#b8540f}.accent-dot--purple{background:#7c3aed}
+
+/* ── Integrations sheet ── */
+.integr__intro { margin:0 4px 12px; font-size:.82rem; line-height:1.45; color:var(--text-secondary); }
+.integr { border:1px solid var(--glass-border); border-radius:var(--radius-md); overflow:hidden; background:var(--glass-bg); }
+.integr__row { display:flex; align-items:center; gap:12px; padding:12px 14px; }
+.integr__row + .integr__row { border-top:1px solid var(--glass-border); }
+.integr__main { flex:1; min-width:0; }
+.integr__name { font-size:.88rem; font-weight:600; color:var(--text-primary); overflow-wrap:anywhere; }
+.integr__ver { margin-left:8px; font-size:.74rem; font-weight:500; color:var(--text-tertiary); }
+.integr__sub { margin-top:2px; font-size:.76rem; line-height:1.35; color:var(--text-secondary); }
+.integr__state { flex-shrink:0; display:flex; align-items:center; gap:6px; font-size:.78rem; font-weight:600; color:var(--text-tertiary); }
+.integr__state::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; opacity:.6; }
+.integr__state.is-on { color:var(--accent-success); }
+.integr__state.is-on::before { opacity:1; }

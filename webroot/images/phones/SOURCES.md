@@ -1,6 +1,6 @@
 # Phone product images
 
-Local small WebP thumbnails for identifying device profiles. Original product photographs/renders belong to their respective manufacturers, photographers and listed sources; they are not relicensed under the code Apache-2.0 licence. Source images were resized preserving transparency; the full source image is fitted without cropping. No product design is generated or invented.
+Local small WebP thumbnails for identifying device profiles. Original product photographs/renders belong to their respective manufacturers, photographers and listed sources; they are not relicensed under the code Apache-2.0 licence. Source images were resized preserving transparency; the full source image is fitted without cropping. Flat white backgrounds touching the image border were made transparent (no other edits), so the device shows cleanly on dark and AMOLED themes. No product design is generated or invented.
 
 - **REDMAGIC 9 Pro**: https://www.notebookcheck.com/RedMagic-9-Pro-startet-global-Gaming-Flaggschiff-mit-ICE-gekuehltem-Snapdragon-8-Gen-3-und-ultraflachem-Design.783319.0.html
   Image: https://www.notebookcheck.com/fileadmin/_processed_/a/e/csm_RedMagic-9-Pro-Sleet_0da40edcba.png

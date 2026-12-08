@@ -1,0 +1,141 @@
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   settings-extra.js — Accent colour, Integrations and bug-report export
+   (Settings rows #accentSettingRow, #integrationsRow, #bugReportRow).
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+(function (w) {
+  const ACCENTS = ['green', 'indigo', 'blue', 'teal', 'pink', 'orange', 'purple'];
+  const CLOSE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  const CHECK_SVG = '<svg class="sheet-option__check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  const byId = id => document.getElementById(id);
+  const t = k => (w.I18N ? I18N.t(k) : k);
+
+  /* ── Accent ── */
+  function savedAccent() { try { const a = localStorage.getItem('copg-accent'); return ACCENTS.includes(a) ? a : 'green'; } catch (_) { return 'green'; } }
+  function applyAccent(a) {
+    if (!ACCENTS.includes(a)) a = 'green';
+    if (a === 'green') document.documentElement.removeAttribute('data-accent');
+    else document.documentElement.setAttribute('data-accent', a);
+    try { localStorage.setItem('copg-accent', a); } catch (_) {}
+    const hint = byId('accentRowHint'); if (hint) { hint.dataset.i18n = 'accent_' + a; hint.textContent = t('accent_' + a); }
+    document.querySelectorAll('#accentSheet .sheet-option').forEach(o => o.classList.toggle('selected', o.dataset.accent === a));
+  }
+  applyAccent(savedAccent());   // before first paint of the settings page
+
+  /* Shared bottom sheet shell: handle, header with ×, body. */
+  function sheet(id, titleKey) {
+    let el = byId(id);
+    if (el) return el;
+    el = document.createElement('div');
+    el.className = 'bottom-sheet'; el.id = id;
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    el.innerHTML = `<div class="sheet-handle"></div><div class="sheet-header"><span class="sheet-header__title" data-i18n="${titleKey}"></span><button type="button" class="sheet-header__close" data-i18n-attr="aria-label:btn_close">${CLOSE_SVG}</button></div><div class="sheet-body"></div>`;
+    el.querySelector('.sheet-header__close').addEventListener('click', () => closeSheet(id));
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function openAccent() {
+    const el = sheet('accentSheet', 'set_accent');
+    const body = el.querySelector('.sheet-body');
+    if (!body.children.length) {
+      for (const a of ACCENTS) {
+        const o = document.createElement('div');
+        o.className = 'sheet-option'; o.dataset.accent = a; o.setAttribute('role', 'button'); o.tabIndex = 0;
+        o.innerHTML = `<div class="sheet-option__icon"><span class="accent-dot accent-dot--${a}"></span></div><span class="sheet-option__label" data-i18n="accent_${a}"></span>${CHECK_SVG}`;
+        o.addEventListener('click', () => { applyAccent(a); closeSheet('accentSheet'); });
+        body.appendChild(o);
+      }
+    }
+    I18N.apply(el);
+    applyAccent(savedAccent());
+    openSheet('accentSheet');
+  }
+
+  /* ── Integrations: live status of the pieces COPG Next runs on ── */
+  async function openIntegrations() {
+    const el = sheet('integrationsSheet', 'set_integrations');
+    const body = el.querySelector('.sheet-body');
+    body.innerHTML = '';
+    const intro = document.createElement('p'); intro.className = 'integr__intro'; intro.textContent = t('integr_intro');
+    const list = document.createElement('div'); list.className = 'integr';
+    body.append(intro, list);
+    I18N.apply(el);
+    openSheet('integrationsSheet');
+    if (!COPG.hasBridge()) { list.appendChild(item(t('integr_preview'), '', '', null)); return; }
+    const info = await COPG.getSystemInfo().catch(() => null);
+    const sh = cmd => COPG.execCommand(cmd).then(String, () => '');
+    const [ctl, engine, vd] = await Promise.all([
+      sh('pidof controller || true'),
+      sh('ls /data/adb/modules/COPG/engine 2>/dev/null | head -1'),
+      sh('cat /data/adb/modules/COPG-VD/module.prop 2>/dev/null | grep ^version='),
+    ]);
+    list.replaceChildren();
+    if (info) {
+      list.appendChild(item(info.zygisk?.variant || 'Zygisk', info.zygisk?.version || '', t('integr_zygisk'), !!info.zygisk?.on));
+      list.appendChild(item(info.rootEnv || t('integr_root'), info.rootVersion || '', t('integr_root_sub'), !!info.primary));
+    }
+    list.appendChild(item(t('integr_controller'), '', t('integr_controller_sub'), !!ctl.trim()));
+    list.appendChild(item(t('integr_engine'), 'LSPlant · ShadowHook', t('integr_engine_sub'), engine.trim() ? true : null, 'integr_installed'));
+    if (vd.trim()) list.appendChild(item('COPG-VD', vd.replace('version=', '').trim(), t('integr_vd_sub'), true));
+  }
+  /* state: true = active, false = off/not running, null = not installed */
+  function item(name, ver, sub, state, onKey = 'integr_active') {
+    const row = document.createElement('div'); row.className = 'integr__row';
+    const main = document.createElement('div'); main.className = 'integr__main';
+    const title = document.createElement('div'); title.className = 'integr__name';
+    title.textContent = name;
+    if (ver) { const v = document.createElement('span'); v.className = 'integr__ver'; v.textContent = ver; title.appendChild(v); }
+    main.appendChild(title);
+    if (sub) { const s = document.createElement('div'); s.className = 'integr__sub'; s.textContent = sub; main.appendChild(s); }
+    row.appendChild(main);
+    if (state !== undefined && sub !== '') {
+      const st = document.createElement('span');
+      st.className = 'integr__state' + (state ? ' is-on' : '');
+      st.textContent = t(state ? onKey : state === false ? 'integr_off' : 'integr_missing');
+      row.appendChild(st);
+    }
+    return row;
+  }
+
+  /* ── Bug report: module info, config, recent COPG log lines → .tar.gz in Download ── */
+  function askBugReport() {
+    Modals.confirm({
+      title: t('bug_title'), message: t('bug_msg'), okLabel: t('bug_ok'),
+      onOk: exportBugReport,
+    });
+  }
+  async function exportBugReport() {
+    if (!COPG.hasBridge()) { showToast(t('act_preview')); return; }
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-');
+    const dir = `/data/local/tmp/copg-report-${stamp}`;
+    const out = `/sdcard/Download/COPG-Next-report-${stamp}.tar.gz`;
+    const M = '/data/adb/modules/COPG';
+    const script = [
+      `mkdir -p ${dir}`,
+      `cp ${M}/module.prop ${M}/COPG.json ${M}/list.json ${dir}/ 2>/dev/null`,
+      `getprop ro.build.fingerprint > ${dir}/build.txt; getprop ro.build.version.sdk >> ${dir}/build.txt; uname -a >> ${dir}/build.txt`,
+      `ls -la ${M} ${M}/zygisk > ${dir}/files.txt 2>&1`,
+      `ls /data/adb/modules > ${dir}/modules.txt 2>&1`,
+      `logcat -d -v time 2>/dev/null | grep -iE 'copg|zygisk' | tail -n 3000 > ${dir}/logcat.txt`,
+      `mkdir -p /sdcard/Download && tar -czf ${out} -C ${dir} . && rm -rf ${dir} && echo ${out}`,
+    ].join(' ; ');
+    try {
+      const res = String(await COPG.execCommand(script)).trim();
+      if (!res.endsWith('.tar.gz')) throw Error(res || 'no output');
+      showToast(t('bug_done').replace('{path}', 'Download/' + res.split('/').pop()));
+    } catch (e) {
+      if (w.logEvent) logEvent('bug report failed: ' + e, 'warn');
+      showToast(t('bug_failed'));
+    }
+  }
+
+  function wire() {
+    const on = (id, fn) => { const el = byId(id); if (!el) return; el.addEventListener('click', fn); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }); };
+    on('accentSettingRow', openAccent);
+    on('integrationsRow', openIntegrations);
+    on('bugReportRow', askBugReport);
+    applyAccent(savedAccent());
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  w.SettingsExtra = { applyAccent };
+})(window);

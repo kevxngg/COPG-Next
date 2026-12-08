@@ -42,6 +42,7 @@
     try {
       if (window.COPG && typeof COPG.loadAll === 'function') await COPG.loadAll();
       if (window.COPG?.loadPackageCatalog) COPG.loadPackageCatalog().then(repaintLibrary);
+      if (window.COPG?.getGpuModels) COPG.getGpuModels().then(repaintLibrary);   // GPU chip names
       log('Config loaded: ' + COPG.listDevices().length + ' devices, ' + COPG.listPackages().length + ' packages.', 'success');
     } catch (err) {
       console.error('COPG.loadAll failed:', err);

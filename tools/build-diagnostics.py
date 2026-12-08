@@ -11,7 +11,7 @@ def run(*args):subprocess.run([str(v) for v in args],check=True)
 key=out/'test-only.jks'
 if not key.exists():run(jdk/('bin/keytool'+suffix),'-genkeypair','-keystore',key,'-alias','diagnostic','-keyalg','RSA','-keysize','2048','-validity','3650','-dname','CN=COPG Next diagnostic','-storepass','copg-test-only','-keypass','copg-test-only')
 ndk=sdk/'ndk'/a.ndk/'toolchains/llvm/prebuilt'/('windows-x86_64' if os.name=='nt' else 'linux-x86_64')/'bin'
-native=out/'libcopgdiag.so';run(ndk/('aarch64-linux-android31-clang++'+('.cmd' if os.name=='nt' else '')),'-shared','-fPIC','-static-libstdc++','-O2',root/'tests/android/read-properties.cpp','-o',native)
+native=out/'libcopgdiag.so';run(ndk/('aarch64-linux-android31-clang++'+('.cmd' if os.name=='nt' else '')),'-shared','-fPIC','-static-libstdc++','-O2',root/'tests/android/read-properties.cpp','-lEGL','-lGLESv2','-ldl','-o',native)
 for package in ['com.kevxngg.copgprobe','com.kevxngg.copgcontrol']:
  folder=out/package.split('.')[-1];folder.mkdir(exist_ok=True)
  src,classes,dex=[folder/name for name in ['src','classes','dex']]

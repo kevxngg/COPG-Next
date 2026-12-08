@@ -12,11 +12,14 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <cerrno>
+#include <cstdint>
 #include <vector>
 
 namespace copg {
 class HookEngineLoader {
     std::vector<unsigned char> lsplant, bridge;
+    void* handle=nullptr;   // libcopghook.so once loaded
+    bool java=false;        // an LSPlant (Java hook) feature asked for the engine
     static bool slurp(int dir,const char* path,std::vector<unsigned char>& out){
         int fd=openat(dir,path,O_RDONLY|O_CLOEXEC);
         if(fd<0)return false;
@@ -40,26 +43,42 @@ class HookEngineLoader {
             if(n<=0){close(fd);return nullptr;}done+=n;
         }
         android_dlextinfo info{};info.flags=ANDROID_DLEXT_USE_LIBRARY_FD;info.library_fd=fd;
-        void* handle=android_dlopen_ext(soname,RTLD_NOW|RTLD_LOCAL,&info);
-        if(!handle)__android_log_print(ANDROID_LOG_WARN,"COPGEngine","load %s: %s",soname,dlerror());
-        close(fd);bytes.clear();bytes.shrink_to_fit();return handle;
+        void* h=android_dlopen_ext(soname,RTLD_NOW|RTLD_LOCAL,&info);
+        if(!h)__android_log_print(ANDROID_LOG_WARN,"COPGEngine","load %s: %s",soname,dlerror());
+        close(fd);bytes.clear();bytes.shrink_to_fit();return h;
     }
 public:
     bool read(int moduleFd){
 #if !defined(__aarch64__)
         (void)moduleFd;return false;  // the engine is built for arm64-v8a only
 #endif
+        if(requested())return true;
         if(slurp(moduleFd,"engine/liblsplant.so",lsplant)&&slurp(moduleFd,"engine/libcopghook.so",bridge))return true;
         lsplant.clear();bridge.clear();return false;
     }
-    bool requested() const {return !bridge.empty();}
+    bool requested() const {return handle||!bridge.empty();}
+    void requestJava(){java=true;}
+    bool javaRequested() const {return java&&requested();}
+    // Loads liblsplant.so + libcopghook.so once (post stage) and returns libcopghook's handle.
+    void* open(){
+        if(handle||bridge.empty())return handle;
+        // liblsplant.so first: libcopghook.so's DT_NEEDED resolves to it by soname.
+        if(!load(lsplant,"liblsplant.so")){bridge.clear();return nullptr;}
+        handle=load(bridge,"libcopghook.so");
+        return handle;
+    }
+    // GPU identity hooks (ShadowHook only; LSPlant is mapped but not initialised). >0 = functions hooked.
+    int installGpu(const char* vendor,const char* renderer,uint32_t vkVendor,uint32_t vkDevice,uint32_t options){
+        void* h=open();if(!h)return -12;
+        using Install=int(*)(const char*,const char*,uint32_t,uint32_t,uint32_t);
+        auto fn=reinterpret_cast<Install>(dlsym(h,"copg_gpu_install"));
+        if(!fn)return -13;
+        return fn(vendor,renderer,vkVendor,vkDevice,options);
+    }
     // engine is com.kevxngg.copg.runtime.HookEngine from the runtime class loader. Returns 0 when ready.
     int attach(JNIEnv* env,jclass engine){
         if(!requested()||!engine)return -10;
-        // liblsplant.so first: libcopghook.so's DT_NEEDED resolves to it by soname.
-        if(!load(lsplant,"liblsplant.so")){bridge.clear();return -11;}
-        void* handle=load(bridge,"libcopghook.so");
-        if(!handle)return -12;
+        if(!open())return -12;
         using Attach=int(*)(JNIEnv*,jclass);
         auto attachFn=reinterpret_cast<Attach>(dlsym(handle,"copg_hook_attach"));
         if(!attachFn)return -13;

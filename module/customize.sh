@@ -186,6 +186,23 @@ cleanup_unused_architectures() {
   rm -f "$MODPATH/controller_arm64" "$MODPATH/controller_armv7" "$MODPATH/controller_x86_64" 2>/dev/null
 }
 
+print_banner() {
+  ui_print ' '
+  ui_print '  ___ ___  ___  ___   _  _         _   '
+  ui_print ' / __/ _ \| _ \/ __| | \| |_____ _| |_ '
+  ui_print '| (_| (_) |  _/ (_ | | .` / -_) \ /  _|'
+  ui_print ' \___\___/|_|  \___| |_|\_\___/_\_\\__|'
+  ui_print ' '
+  ui_print '  Device spoofing for games and apps'
+  ui_print '  Fork of COPG by AlirezaParsi'
+  ui_print ' '
+  ui_print "  Device  : $(getprop ro.product.manufacturer) $(getprop ro.product.model)"
+  ui_print "  Android : $(getprop ro.build.version.release) (API $API)"
+  ui_print "  ABI     : $(getprop ro.product.cpu.abi)"
+  ui_print ' '
+}
+
+print_banner
 print_module_version
 
 if ! $BOOTMODE; then

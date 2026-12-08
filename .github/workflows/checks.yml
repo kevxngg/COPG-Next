@@ -20,6 +20,10 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I src/include tests/cpu-namespace-tests.cpp -o /tmp/copg-cpu-tests
           /tmp/copg-cpu-tests
+      - name: GPU identity profile contracts
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -I src/include tests/gpu-profile-tests.cpp -o /tmp/copg-gpu-tests
+          /tmp/copg-gpu-tests
       - name: Python source syntax
         run: python3 -m py_compile runtime/build.py tools/*.py
       - name: Android ID provider contract fixture
