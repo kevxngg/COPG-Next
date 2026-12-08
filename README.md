@@ -86,7 +86,7 @@ The module ID is `COPG`, so it **replaces the original COPG** instead of install
 |:---:|---|---|---|
 | ✅ | Device profile | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. |
 | ✅ | CPU | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Elite, 8 Elite Gen 5). Also **Lock CPU** mode. |
-| ✅ | GPU | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. `novk` limits it to OpenGL. |
+| ✅ | GPU | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver itself ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
 | ✅ | System properties | — | Property editor, private to each process (copy-on-write). |
 | ✅ | Display | `refresh=<hz>` `dpi=<n>` | Refresh rate and density the app reads. |
 | ⏳ | Sensors | — | |
@@ -154,6 +154,9 @@ No promise. The hook engine only loads into apps that use GPU, identifier, DRM o
 
 **Does it work alongside LSPosed or Vector?**
 GPU spoofing and everything that doesn't need Java hooks, yes. If LSPosed/Vector already hooks ART in the same app, COPG's Java engine steps aside so the app doesn't hang: DRM, display, IMEI/MAC, proxy, Hide VPN and screenshots won't apply in that app. Remove the app from your Xposed modules' scope if you need them. Games with strict anti-cheats are at your own risk.
+
+**I enabled GPU spoofing but the game still shows my real GPU.**
+Some games save the GPU the first time they run. Clear the game's data (or just its device-info cache) after turning the spoof on. To see where a game reads the GPU, run `adb logcat -s COPGEngine` while it starts; see the [GPU hook point list](docs/GPU-HOOKS.md).
 
 **I enabled GPU spoofing and the game crashes or looks wrong.**
 The game may be enabling features of the other GPU that your driver lacks. Turn the option off or try another model.
