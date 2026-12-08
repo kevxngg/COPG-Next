@@ -1,36 +1,28 @@
-# COPG Next: guía de desarrollo
+# COPG Next: development guide
 
-Fork: https://github.com/kevxngg/COPG-Next · Rama revisada: `JSON` · Base: `306ec8d`.
+Repository: https://github.com/kevxngg/COPG-Next · Main branch: `JSON` · Forked from [AlirezaParsi/COPG](https://github.com/AlirezaParsi/COPG).
 
-## Qué contiene
+## What's in the repo
 
-COPG es un módulo para Android con root. Su documentación describe perfiles por aplicación para cambiar el dispositivo y CPU que ve una app, además de opciones de identidad, gráficos, red y ajustes de uso. La WebUI administra perfiles y etiquetas en JSON; la aplicación efectiva depende de componentes nativos que no están en este checkout. Las prestaciones y garantías publicitadas en el README original no se han probado aquí. El cambio de nombre no habilita las funciones PRO ni sustituye sus servicios.
+COPG Next is a Zygisk module for rooted Android. It gives each listed app its own device, CPU, GPU, identifiers, SIM, location and region, while the rest of the system keeps seeing the real phone. The WebUI edits profiles and tags stored as JSON; the native module and the Java runtime apply them inside each app's process.
 
-## Organización
+## Layout
 
-| Ruta | Función |
+| Path | Purpose |
 | --- | --- |
-| `webroot/index.html` | Panel principal, biblioteca, ajustes y diálogos. |
-| `webroot/css/` | Estilos, temas y componentes visuales. |
-| `webroot/js/copg-data.js` | Modelo, lectura/escritura de JSON y puente `ksu.exec` para comandos Android. |
-| `webroot/js/state.js`, `boot.js` | Estado e inicialización. |
-| `webroot/js/library.js`, `modals.js`, `*picker.js` | Edición de perfiles y selección de aplicaciones, CPU y dispositivos. |
-| `webroot/js/lang/` | Traducciones disponibles. |
-| `module/COPG.json` | Perfiles de dispositivo y paquetes con etiquetas de opciones. |
-| `module/list.json` | Nombres legibles de aplicaciones. |
-| `module/CPU/`, `module/GPU/` | Perfiles CPU y manifiestos. |
-| `module/customize.sh` | Detecta el entorno e instala el controlador de la arquitectura correspondiente. |
-| `module/service.sh` | Espera al arranque y lanza el controlador. |
-| `module/META-INF/` | Entrada del instalador del módulo. |
-| `build.sh` | Compilación y empaquetado en Termux. |
-| `.github/workflows/json.yml` | Compilación multi-ABI y publicación opcional. |
-| `module.yaml`, `docs/upstream-update.json` | Metadatos y referencia de actualización. |
+| `src/` | Zygisk module (C++): profile parsing, Build/prop spoofing, CPU namespace, GPU entry points, runtime loader. |
+| `src/include/` | Headers: profiles, CPU/GPU/environment contracts. |
+| `engine/` | Hook engine bridge (`libcopghook.so`) on top of LSPlant + ShadowHook, pinned in `engine/sources.json`. |
+| `runtime/java/com/kevxngg/copg/runtime/` | Java runtime loaded into apps that need it: SIM, location, region, identifiers, Google IDs, Widevine, display/telephony/MAC/proxy/VPN/screenshot tweaks. |
+| `webroot/` | WebUI (plain HTML, CSS and JavaScript, no build step). `js/copg-data.js` is the data model and the `ksu.exec` bridge; `js/lang/` holds the translations. |
+| `module/` | Installer scripts, `COPG.json` (devices and packages), `list.json` (app names), `CPU/` and `GPU/` manifests. |
+| `tests/` | Node tests (`*.test.cjs`), C++ contract tests and on-device helpers (`tests/android`). |
+| `tools/` | Build, packaging and catalog scripts. |
+| `.github/workflows/` | `checks.yml` (CI on every push) and `json.yml` (release build). |
 
-No hay `package.json`, aplicación Node, Gradle ni suite de pruebas en esta rama. La WebUI usa HTML, CSS y JavaScript sin un paso de compilación frontend.
+## Local WebUI preview (no phone)
 
-## Vista previa local en Windows
-
-Requiere Python 3 y un navegador. Desde la raíz del repositorio, en PowerShell:
+Requires Python 3 and a browser. From the repo root, in PowerShell:
 
 ```powershell
 $previewDir = Join-Path (Split-Path (Get-Location).Path -Parent) 'work/copg-next-preview'
@@ -40,61 +32,76 @@ Copy-Item -Path module/COPG.json,module/list.json -Destination $previewDir -Forc
 python -m http.server 8080 --bind 127.0.0.1 --directory $previewDir
 ```
 
-Abre http://127.0.0.1:8080/webroot/. Detén el servidor con Ctrl+C. Repite las copias después de editar los archivos: esta carpeta es una copia de trabajo, no un servidor con recarga automática.
+Open http://127.0.0.1:8080/webroot/ and stop the server with Ctrl+C. The folder is a copy, so copy again after each edit.
 
-La estructura es importante: `copg-data.js` solicita `../COPG.json` y `../list.json`. Servir solo `webroot/` muestra el panel pero no carga los perfiles del repositorio. Sin `ksu.exec`, la interfaz entra en modo vista previa: los cambios de perfiles son de sesión, no se escriben en Android; la información del sistema queda sin datos reales. Hay recursos CSS externos que pueden necesitar conexión.
+`copg-data.js` loads `../COPG.json` and `../list.json`, so serve the parent folder, not `webroot/` alone. Without `ksu.exec` the WebUI runs in preview mode: changes last for the session only, nothing is written to Android, and system info shows no real data.
 
-## Ejecución real y compilación
+## Tests
 
-Hace falta un dispositivo Android con root, un gestor compatible (Magisk, KernelSU o APatch), una implementación Zygisk admitida por el instalador y un host WebUI con puente `ksu`. ADB facilita copiar archivos y revisar registros. El README excluye el Zygisk integrado de Magisk.
+```sh
+node --test tests/*.test.cjs
+```
 
-**Fuentes recuperadas:** `src/` se restauró inicialmente sin modificaciones desde el commit `a4880a6c982ec973832ac74439c63e672a9ec279` del original, conservado en la referencia del PR #65. Incluye los dos C++, `atexit.cpp`, los headers y CMake. Es una base del 16 de junio de 2026, no el código nativo de v7.8.2. COPG Next añade compatibilidad CPU por modelo, Android ID opt-in y derivación por paquete, y los campos Build avanzados. Consulta [NATIVE-SOURCES.md](NATIVE-SOURCES.md) para procedencia, compilación y limitaciones. El contrato expuesto por la WebUI se ha alineado en código. Las pruebas de CPU/Build/Android ID de revisiones anteriores no certifican cada dispositivo nuevo; el entorno SIM/ubicación/región tiene su propia validación y alcance en [docs/APP-ENVIRONMENT.md](docs/APP-ENVIRONMENT.md).
+CI (`checks.yml`) also runs:
 
-Las rutas previstas por los scripts originales son:
+- `node --check` on every WebUI script.
+- The C++ contract tests: `native-profile-tests.cpp`, `cpu-namespace-tests.cpp` and `gpu-profile-tests.cpp`.
+- `python3 tools/test-identifier-runtime.py` (Android ID provider fixture).
+- A build of the hook engine with NDK r29, checking that `libcopghook.so` only exports `copg_gpu_install`, `copg_gpu_versions` and `copg_hook_attach`.
 
-- Termux en Android: Bash, clang, zip y llvm; acceso a almacenamiento mediante `termux-setup-storage`. `bash build.sh <version> <versionCode>` compila para la arquitectura del dispositivo. El script intenta instalar herramientas faltantes y usa por defecto 0.3.0-test1 del fork.
-- Entorno de compilación Linux: el workflow usa JDK 17, SDK Android 36, build-tools 36.0.0, NDK r29, CMake, herramientas C++ y zip. Compila ARM64, ARMv7 y x86_64 con objetivo Android API 29. No equivale a ejecutar `build.sh` directamente en PowerShell.
+The preview and the tests don't run hooks or check root behavior. Test on a phone before saying a system-level change works.
 
-La base de compilación y los metadatos del fork se alinearon a API 29 (Android 10). Esto debe validarse en un teléfono. Las declaraciones de Android 9 del README upstream archivado no son una promesa de este fork.
+## Building
 
-## Cómo hacer cambios
+Releases are built by GitHub Actions (`json.yml`, run by hand): JDK 17, Android SDK 36, build-tools 36.0.0, NDK r29, CMake and Ninja. It builds the module for arm64-v8a, armeabi-v7a and x86_64, the Java runtime and the arm64 hook engine, packages the ZIP, creates the release and updates `update.json` on the `JSON` branch so root managers offer the update.
 
-1. Crear una rama desde `JSON`, por ejemplo `git switch -c feat/mi-cambio`.
-2. Para interfaz, editar `webroot/`; para perfiles, editar `module/COPG.json`, `module/list.json` y los manifiestos correspondientes. Actualizar traducciones cuando cambie texto traducible.
-3. Copiar de nuevo los archivos a la carpeta de vista previa y revisar el flujo en navegador. Validar sintaxis de JavaScript con `node --check <archivo>` y JSON con `python -m json.tool <archivo>`.
-4. Probar la integración en Android antes de afirmar que los cambios de sistema funcionan. La vista previa no ejecuta hooks ni comprueba capacidades de root.
-5. Revisar `git diff`, hacer commit y publicar en el fork cuando el cambio esté preparado.
+To build pieces locally:
 
-## Nombre, compatibilidad y publicación
+```sh
+python tools/fetch-engine.py            # download pinned LSPlant / ShadowHook sources (SHA-256 checked)
+python tools/build-engine.py --ndk <ndk> --out .build/engine
+python runtime/build.py --sdk <sdk> --jdk <jdk17> --output build/runtime
+python tools/package-module.py --native-dir <libs> --runtime-dex build/runtime/classes.dex \
+  --strip-tool <llvm-strip> --engine-dir .build/engine --output COPG-Next.zip \
+  --version 0.0.1 --version-code 41
+```
 
-El nombre visible es **COPG Next** y el repositorio remoto es **COPG-Next**. Se conserva el identificador interno `COPG`, las rutas `/data/adb/modules/COPG`, el objeto JavaScript `COPG`, los nombres JSON y los nombres de ZIP por compatibilidad. No permite instalar este fork y el original como módulos independientes; eso requeriría migrar el identificador y todas sus referencias, incluidos los componentes nativos.
+The Zygisk module itself is built with CMake from `src/` (see [NATIVE-SOURCES.md](NATIVE-SOURCES.md) for provenance and commands). `build.sh` is the original Termux build script for on-device builds.
 
-Se mantienen la licencia Apache-2.0 y la atribución original. El banner e icono siguen siendo los del proyecto de origen.
+## Making changes
 
-La sincronización de perfiles apunta a `kevxngg/COPG-Next`, rama `JSON`. Los cambios locales nuevos deben subirse antes de que se sirvan desde GitHub. La propiedad `updateJson` se ha retirado de ambos generadores hasta publicar una release propia; los datos de actualización del original se archivaron en `docs/upstream-update.json`. El workflow de notificación del mirror original queda restringido al repositorio del autor y no se ejecuta en el fork.
+1. Branch from `JSON`, e.g. `git switch -c feat/my-change`.
+2. UI: edit `webroot/` and update both `lang/en.js` and `lang/es.js` when text changes. Profiles: edit `module/COPG.json`, `module/list.json` and the manifests.
+3. Check the flow in the preview and run the tests.
+4. Test on a phone anything that touches the native module, the runtime or the engine.
+5. Review `git diff`, commit, and open a pull request against `JSON`.
 
-El workflow de compilación selecciona `JSON` por defecto y nombra los ZIP `COPG-Next-*`. No se ha publicado ninguna release. Telegram requiere secretos propios si se activa; no hace falta para desarrollar la WebUI.
+## Releasing
 
-## Verificación de COPG Next ligero
+Run the `json` workflow on `JSON` with `upload_to_release=true`, `custom_version` (e.g. `0.0.2`) and a `custom_version_code` higher than the last one. The workflow names the release `COPG Next v<version>`, uploads `COPG-Next-v<version>.zip` and commits the new `update.json`. Add the release notes to `changelog.md` first; the workflow copies that version's section.
 
-`node --test tests/*.test.cjs` ejecuta las regresiones de enumeración compartida, iconos, refresco y conservación de etiquetas. `tests/native-profile-tests.cpp` contiene pruebas estáticas de claves CPU y derivación/opt-in de Android ID; se comprueba con Clang del NDK usando `-std=c++17 -fsyntax-only -I src/include`.
+## Name and compatibility
 
-La vista previa usa superficies opacas en todos los temas y claro como predeterminado. Conserva preferencias guardadas. No reconstruye filas al volver a una lista sin cambios. Se probaron búsqueda, edición, cambio CPU y guardado de sesión en navegador a 390px, con un repaso a 320px. Esto no mide los FPS o la GPU del teléfono.
+The visible name is **COPG Next**, but the module ID stays `COPG`: paths (`/data/adb/modules/COPG`), the JavaScript `COPG` object, JSON names and ZIP layout are kept so existing configs keep working. That means COPG Next replaces the original module instead of installing next to it.
 
-## Fotos automáticas del teléfono
+The code is Apache-2.0 with attribution to the original author. Don't copy GPL/AGPL code into the repo, and don't copy, decrypt or unlock the original's closed binaries or PRO features.
 
-`device-photo-cache.js` identifica el modelo a partir del snapshot de propiedades ya leído. `device-art.js` usa primero las fotos incluidas y consulta el servicio únicamente cuando el avatar de «Este dispositivo» entra en pantalla. Un índice local de Google Play convierte códigos de modelo a nombres comerciales: 53.722 registros repartidos en 64 archivos; se carga solo el fragmento necesario. Regeneración: `python tools/build-device-models.py --source <supported_devices.csv> --snapshot-date YYYY-MM-DD`.
+## Device photos
 
-La consulta externa envía marca/modelo a las APIs de Wikipedia y Wikimedia Commons. Exige coincidencia del modelo y una fotografía libre con autor/licencia. No envía identificadores, aplicaciones ni ubicación. Si falta una foto exacta, conserva el icono. La descarga HTTPS ocurre en segundo plano (curl o fetch con límite/timeout) y valida un raster de hasta 256 KiB y su decodificación. Se guardan una imagen y metadatos en `webroot/device-cache`, que el instalador conserva al actualizar. Los accesos concurrentes comparten trabajo y se serializan los reemplazos. Reutiliza el archivo sin red tras reabrir; los fallos esperan una hora y los modelos sin foto siete días. Los créditos se abren al tocar la foto descargada. No requiere reiniciar ni modificar perfiles por aplicación.
+`device-photo-cache.js` identifies the model from the property snapshot the WebUI already read. `device-art.js` uses bundled photos first and only queries the network when the "This device" avatar scrolls into view. A local Google Play index (53,722 records in 64 files, loaded one shard at a time) maps model codes to marketing names; regenerate it with `python tools/build-device-models.py --source <supported_devices.csv> --snapshot-date YYYY-MM-DD`.
 
-## Motor de entorno por aplicación
+The lookup sends only brand and model to the Wikipedia and Wikimedia Commons APIs, requires a model match and a freely licensed photo with author and license, and never sends identifiers, apps or location. Downloads are validated (raster up to 256 KiB that decodes) and cached in `webroot/device-cache`, which the installer keeps on update. Failures are retried after an hour, models without a photo after seven days.
 
-`runtime/java/com/kevxngg/copg/runtime` contiene los proxies locales de telefonía, LocationManager y región. `runtime/build.py` usa JDK 17 y SDK/build-tools 36 para generar classes.dex (API mínima 31). Las salidas Java anteriores se limpian para impedir clases obsoletas. `src/include/environment_profile.hpp` valida paquetes y valores; `environment_bridge.hpp` carga el helper en memoria y comunica la instalación diferida al nativo. No se modifica system_server.
+## Per-app environment runtime
 
-El arranque difiere la instalación hasta H.BIND_APPLICATION: el caché de servicios del framework debe inicializarse primero. Las propiedades privadas se confirman por grupo y se restauran si falla su instalación. La biblioteca permanece cargada en procesos con entorno habilitado para mantener válidos los callbacks JNI; no se carga el helper en aplicaciones sin perfil.
+`runtime/build.py` produces `classes.dex` (min API 31) from `runtime/java`. `src/include/environment_profile.hpp` validates packages and values; `environment_bridge.hpp` loads the runtime in memory and hands off the deferred install to native code. System services are not modified.
 
-### Motor de hooks (`engine/`)
+Install is deferred until `BIND_APPLICATION`, because framework service caches must exist first. `AppBootstrap` matches any `attachApplication*` call (HyperOS uses `attachApplicationExt`). Private properties are committed per group and restored if a group fails. The runtime is never loaded into apps without a profile.
 
-`python tools/fetch-engine.py` descarga LSPlant, DexBuilder, parallel-hashmap y ShadowHook en los commits de `engine/sources.json` y comprueba el SHA-256 de cada tarball (`--record` solo al fijar un commit nuevo). `python tools/build-engine.py` compila `liblsplant.so` y `libcopghook.so` para arm64-v8a con el NDK (CMake 3.28+ y Ninja); `tools/package-module.py --engine-dir .build/engine` los añade al ZIP con `engine/NOTICE.md` y `engine/licenses/`. Solo las apps con una función de motor (hoy `drm`) los cargan; `HookEngine` (Java) expone `install(miembro, Hook, cambios)` y cada instalación se deshace si su grupo falla. La clase `HookEngine.Hook` debe seguir siendo pública: la clase que genera LSPlant vive en otro DEX.
+## Hook engine (`engine/`)
 
-`tests/environment.test.cjs` cubre independencia, validación, persistencia sin pérdida, colisiones al renombrar y caché de zona horaria. `tests/environment-native-tests.cpp` puede compilarse para ARM64 y ejecutarse sin root en Android para verificar validación y ranuras. El diagnóstico físico lee APIs públicas en proceso principal/secundario, junto a un control sin perfil; no usa banderas internas del runtime como prueba de funcionamiento.
+`tools/fetch-engine.py` downloads LSPlant, DexBuilder, parallel-hashmap and ShadowHook at the commits in `engine/sources.json` and checks each tarball's SHA-256 (`--record` only when pinning a new commit). `tools/build-engine.py` builds `liblsplant.so` and `libcopghook.so` for arm64-v8a. Only apps that use an engine feature load them. `HookEngine` (Java) exposes `install(member, Hook, changes)`, and each group is rolled back if one of its hooks fails. `HookEngine.Hook` must stay public: the class LSPlant generates lives in another DEX.
+
+If another framework (LSPosed, Vector) has already patched ART's `RegisterNative` in the app, `copg_hook_attach` returns `-7` and Java hooks are skipped for that app instead of hanging it.
+
+`tests/environment.test.cjs` covers validation, persistence, rename collisions and the time-zone cache. `tests/environment-native-tests.cpp` can be built for ARM64 and run without root on Android. On-device checks read public APIs from the app's main and secondary processes against a control app without a profile; internal runtime flags are never used as proof that something works.
