@@ -2,10 +2,15 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi.
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
-## Unreleased
-### GPU
-*   The GPU spoof now covers every known read path: `glGetString` in the vendor driver itself, in `libGLESv1_CM` and from `eglGetProcAddress`, on top of `libGLESv2/v3`, EGL and Vulkan.
-*   The engine logs which hook points it installed and the first read through each one (`adb logcat -s COPGEngine`), so you can see where a game reads the GPU. The list lives in `docs/GPU-HOOKS.md`.
+## v0.0.2
+*GPU spoof fix: the chosen GPU now reaches apps that read it straight from the graphics driver.*
+
+### Fixes
+*   **GPU spoof:** some apps still saw the real GPU because they read it from the vendor graphics driver or through `eglGetProcAddress`, which skipped the spoof. Both paths now return the chosen GPU, and so does `libGLESv1_CM`.
+
+### New
+*   **GPU hook point list:** every known way an app reads the GPU (OpenGL ES, EGL and Vulkan) is hooked from one list. See [docs/GPU-HOOKS.md](docs/GPU-HOOKS.md).
+*   **See where an app reads the GPU:** the engine logs which hook points it installed and the first read through each one (`adb logcat -s COPGEngine`).
 
 ## v0.0.1
 *First main release of COPG Next: GPU spoof with driver versions, per-app display, telephony IDs, MAC, proxy and VPN hiding, plus fixes that make the Java hook engine work on HyperOS / Android 16.*

@@ -21,15 +21,15 @@
 | `vkGetPhysicalDeviceProperties[2][KHR]` from `vkGetInstanceProcAddr` | ✅ | Also when the app asks `vkGetInstanceProcAddr` for itself. |
 | `ro.hardware.egl`, `ro.hardware.vulkan` | ⚠️ | The system uses them to load the GPU driver. Faking them in the app can break OpenGL/Vulkan, so they stay real. |
 | `ro.board.platform`, `ro.hardware`, `ro.soc.*` | ⚠️ | These reveal the chip, not the GPU. Set them per device in the profile's `PROPS` with the `cow` tag if a game needs them. |
-| `/sys/class/misc/mali0/device/gpuinfo`, `/sys/class/kgsl/kgsl-3d0/gpu_model` | ⚠️ | Apps get "permission denied" on Android 10+ (checked on HyperOS / Android 16), so there is nothing to hide. |
-| Values a game cached before the profile existed | ⚠️ | Some SDKs save the GPU on first launch (for example NetEase UniSDK in `shared_prefs/unisdk_deviceinfo_devicedata_file.xml`). Clear that file or the app's data after turning the spoof on. |
+| `/sys/class/misc/mali0/device/gpuinfo`, `/sys/class/kgsl/kgsl-3d0/gpu_model` | ⚠️ | Apps get "permission denied" on Android 10+, so there is nothing to hide. |
+| Values a game cached before the profile existed | ⚠️ | Some app SDKs save the GPU in their own files on first launch. Clear the app's data (or that cache file) after turning the spoof on. |
 
 ## Finding where a game reads the GPU
 
 On every launch with `gpu=<model>`, the engine logs which rows it hooked, and logs each row the first time the app reads the GPU through it:
 
 ```text
-COPGEngine: gpu: hook points: libGLESv2 glGetString=hooked, ..., libGLES_mali.so=hooked, libEGL eglGetProcAddress=hooked
+COPGEngine: gpu: hook points: libGLESv2 glGetString=hooked, ..., libGLES_<vendor>.so=hooked, libEGL eglGetProcAddress=hooked
 COPGEngine: gpu: identity read via GL driver glGetString
 ```
 
