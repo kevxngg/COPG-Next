@@ -11,6 +11,9 @@ namespace copg {
 struct GpuIdentity {
     std::string vendor, renderer;
     uint32_t vk_vendor = 0, vk_device = 0;  // 0 = keep the real value
+    // Optional driver strings and Vulkan versions (empty / 0 = keep the real value).
+    std::string gl_version, glsl_version, egl_version;
+    uint32_t vk_api = 0, vk_driver = 0;
 };
 
 constexpr bool validGpuKey(std::string_view key) {
@@ -41,6 +44,20 @@ constexpr bool parseGpuId(std::string_view text, uint32_t& out) {
     return true;
 }
 
+// "1.3.284" → VK_MAKE_API_VERSION(0, 1, 3, 284); major 1..3, minor < 1024, patch < 4096.
+constexpr bool parseVkVersion(std::string_view text, uint32_t& out) {
+    uint32_t part[3] = {0, 0, 0}; int idx = 0; bool digit = false;
+    for (char c : text) {
+        if (c == '.') { if (!digit || ++idx > 2) return false; digit = false; continue; }
+        if (c < '0' || c > '9') return false;
+        part[idx] = part[idx] * 10 + static_cast<uint32_t>(c - '0'); digit = true;
+        if (part[idx] > 4095) return false;
+    }
+    if (!digit || idx != 2 || part[0] < 1 || part[0] > 3 || part[1] > 1023) return false;
+    out = (part[0] << 22) | (part[1] << 12) | part[2];
+    return true;
+}
+
 inline bool findGpuModel(const std::string& manifest, std::string_view key, GpuIdentity& out) {
     if (!validGpuKey(key)) return false;
     const auto parsed = nlohmann::json::parse(manifest, nullptr, false);
@@ -61,6 +78,9 @@ inline bool findGpuModel(const std::string& manifest, std::string_view key, GpuI
         GpuIdentity g;
         if (!text("vendor", g.vendor, 63) || !text("renderer", g.renderer, 127) ||
             !id("vendor_id", g.vk_vendor) || !id("device_id", g.vk_device)) return false;
+        if (!text("gl_version", g.gl_version, 127) || !text("glsl_version", g.glsl_version, 63) ||
+            !text("egl_version", g.egl_version, 63) || !id("vk_driver_version", g.vk_driver)) return false;
+        if (row.contains("vk_api_version") && !(row["vk_api_version"].is_string() && parseVkVersion(row["vk_api_version"].get<std::string>(), g.vk_api))) return false;
         if (g.renderer.empty() && g.vendor.empty()) return false;
         out = g;
         return true;

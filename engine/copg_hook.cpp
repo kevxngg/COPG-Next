@@ -4,7 +4,10 @@
 #include <jni.h>
 #include <android/log.h>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -102,6 +105,41 @@ jboolean JNICALL Deoptimize(JNIEnv* env, jclass, jobject method) {
     return Clean(env) && done ? JNI_TRUE : JNI_FALSE;
 }
 
+// Another ART hooking framework (LSPosed/Vector, both on LSPlant) may already run in this app.
+// Hooking ClassLinker::RegisterNative a second time leaves its jump looping, which hangs the app
+// in zygote specialization. If the function's first bytes in memory differ from libart.so on disk,
+// someone patched it: stay out (no Java hooks for this app) instead of hanging it.
+bool PatchedInMemory(const void* address) {
+    FILE* maps = fopen("/proc/self/maps", "re");
+    if (!maps) return false;
+    char line[512], path[256];
+    uintptr_t at = reinterpret_cast<uintptr_t>(address);
+    bool patched = false;
+    while (fgets(line, sizeof line, maps)) {
+        unsigned long start = 0, end = 0, offset = 0;
+        path[0] = 0;
+        if (sscanf(line, "%lx-%lx %*s %lx %*s %*s %255s", &start, &end, &offset, path) < 3) continue;
+        if (at < start || at + 16 > end || path[0] != '/') continue;
+        int fd = open(path, O_RDONLY | O_CLOEXEC);
+        unsigned char disk[16];
+        if (fd >= 0 && pread(fd, disk, sizeof disk, static_cast<off_t>(offset + (at - start))) == sizeof disk)
+            patched = memcmp(disk, address, sizeof disk) != 0;
+        if (fd >= 0) close(fd);
+        break;
+    }
+    fclose(maps);
+    return patched;
+}
+
+bool ArtHookedByOther() {
+    for (const char* name : {"_ZN3art11ClassLinker14RegisterNativeEPNS_6ThreadEPNS_9ArtMethodEPKv",
+                             "_ZN3art9ArtMethod14RegisterNativeEPKvb", "_ZN3art9ArtMethod14RegisterNativeEPKv"}) {
+        void* address = ResolveArt(name);
+        if (address && PatchedInMemory(address)) return true;
+    }
+    return false;
+}
+
 int Attach(JNIEnv* env, jclass engine) {
     if (!engine) return -1;
     if (!ExemptHiddenApis(env)) return -2;
@@ -112,6 +150,10 @@ int Attach(JNIEnv* env, jclass engine) {
     }
     g_art = xdl_open("libart.so", XDL_DEFAULT);
     if (!g_art) return -4;
+    if (ArtHookedByOther()) {
+        LOGW("ART already hooked by another framework (LSPosed/Vector?); Java hooks skipped for this app");
+        return -7;
+    }
     lsplant::InitInfo info{};
     info.inline_hooker = InlineHook;
     info.inline_unhooker = InlineUnhook;
@@ -140,9 +182,10 @@ int Attach(JNIEnv* env, jclass engine) {
 // Android hands out the loader's internal trampolines. The real driver, extensions and limits are
 // untouched: only the identity strings/IDs change.
 namespace gpu {
-constexpr unsigned kGlVendor = 0x1F00, kGlRenderer = 0x1F01;
-char vendor[64], renderer[128], vk_name[256];
-uint32_t vk_vendor = 0, vk_device = 0;
+constexpr unsigned kGlVendor = 0x1F00, kGlRenderer = 0x1F01, kGlVersion = 0x1F02, kGlslVersion = 0x8B8C;
+constexpr int kEglVersion = 0x3054;
+char vendor[64], renderer[128], vk_name[256], gl_version[128], glsl_version[64], egl_version[64];
+uint32_t vk_vendor = 0, vk_device = 0, vk_api = 0, vk_driver = 0;
 bool vk_ids = false;
 
 using GetString = const unsigned char* (*)(unsigned);
@@ -150,10 +193,18 @@ GetString gl_v2 = nullptr, gl_v3 = nullptr;
 const unsigned char* Pick(unsigned name, GetString next) {
     if (name == kGlVendor && vendor[0]) return reinterpret_cast<const unsigned char*>(vendor);
     if (name == kGlRenderer && renderer[0]) return reinterpret_cast<const unsigned char*>(renderer);
+    if (name == kGlVersion && gl_version[0]) return reinterpret_cast<const unsigned char*>(gl_version);
+    if (name == kGlslVersion && glsl_version[0]) return reinterpret_cast<const unsigned char*>(glsl_version);
     return next ? next(name) : nullptr;
 }
 const unsigned char* GlV2(unsigned name) { return Pick(name, gl_v2); }
 const unsigned char* GlV3(unsigned name) { return Pick(name, gl_v3); }
+using EglQuery = const char* (*)(void*, int);
+EglQuery egl_query = nullptr;
+const char* EglQueryHook(void* display, int name) {
+    if (name == kEglVersion && egl_version[0]) return egl_version;
+    return egl_query ? egl_query(display, name) : nullptr;
+}
 
 // Minimal Vulkan ABI (no SDK headers needed): VkPhysicalDeviceProperties starts with
 // apiVersion, driverVersion, vendorID, deviceID, deviceType, deviceName[256].
@@ -171,6 +222,8 @@ void Patch(VkProps* p) {
     if (!p) return;
     if (renderer[0]) { size_t n = strnlen(vk_name, sizeof(vk_name) - 1); memcpy(p->name, vk_name, n); p->name[n] = 0; }
     if (vk_ids) { p->vendor_id = vk_vendor; if (vk_device) p->device_id = vk_device; }
+    if (vk_api) p->api = vk_api;
+    if (vk_driver) p->driver = vk_driver;
 }
 void PropsHook(void* dev, VkProps* p) { if (vk_props) vk_props(dev, p); Patch(p); }
 void PropsGipa(void* dev, VkProps* p) { if (vk_props_gipa) vk_props_gipa(dev, p); Patch(p); }
@@ -204,7 +257,7 @@ int hooked = 0;
 //             starts after the pad, and the function's epilogue authenticates LR before returning).
 //   pacibsp or anything unexpected after a pad → not hooked.
 constexpr uint32_t kBtiC = 0xd503245f, kBtiJc = 0xd50324df, kPaciasp = 0xd503233f, kPacibsp = 0xd503237f;
-constexpr int kSlots = 6;
+constexpr int kSlots = 7;
 }  // namespace gpu
 // slot[2*i] = C hooker, slot[2*i+1] = ShadowHook trampoline (original after the pad).
 extern "C" { __attribute__((visibility("hidden"), used)) void* copg_gpu_slots[2 * gpu::kSlots] = {}; }
@@ -219,14 +272,16 @@ extern "C" { __attribute__((visibility("hidden"), used)) void* copg_gpu_slots[2 
             "  ldr x16, [x16, #(16*" #N "+8)]\n  br x16\n");                                                \
     extern "C" void copg_pac_enter_##N();                                                                  \
     extern "C" void copg_pac_orig_##N();
-COPG_PAC_SHIMS(0) COPG_PAC_SHIMS(1) COPG_PAC_SHIMS(2) COPG_PAC_SHIMS(3) COPG_PAC_SHIMS(4) COPG_PAC_SHIMS(5)
+COPG_PAC_SHIMS(0) COPG_PAC_SHIMS(1) COPG_PAC_SHIMS(2) COPG_PAC_SHIMS(3) COPG_PAC_SHIMS(4) COPG_PAC_SHIMS(5) COPG_PAC_SHIMS(6)
 namespace gpu {
 void* const kEnter[kSlots] = {reinterpret_cast<void*>(copg_pac_enter_0), reinterpret_cast<void*>(copg_pac_enter_1),
                               reinterpret_cast<void*>(copg_pac_enter_2), reinterpret_cast<void*>(copg_pac_enter_3),
-                              reinterpret_cast<void*>(copg_pac_enter_4), reinterpret_cast<void*>(copg_pac_enter_5)};
+                              reinterpret_cast<void*>(copg_pac_enter_4), reinterpret_cast<void*>(copg_pac_enter_5),
+                              reinterpret_cast<void*>(copg_pac_enter_6)};
 void* const kOrig[kSlots] = {reinterpret_cast<void*>(copg_pac_orig_0), reinterpret_cast<void*>(copg_pac_orig_1),
                              reinterpret_cast<void*>(copg_pac_orig_2), reinterpret_cast<void*>(copg_pac_orig_3),
-                             reinterpret_cast<void*>(copg_pac_orig_4), reinterpret_cast<void*>(copg_pac_orig_5)};
+                             reinterpret_cast<void*>(copg_pac_orig_4), reinterpret_cast<void*>(copg_pac_orig_5),
+                             reinterpret_cast<void*>(copg_pac_orig_6)};
 
 // Hooks `sym` of `lib` (loaded now if needed; these are public NDK libraries). `orig` receives the
 // callable original. Each call site uses its own slot index for the PAC shims.
@@ -280,6 +335,7 @@ extern "C" __attribute__((visibility("default"))) int copg_gpu_install(const cha
         gpu::Copy(gpu::vk_name, sizeof(gpu::vk_name), renderer);
         gpu::vk_vendor = vkVendorId; gpu::vk_device = vkDeviceId; gpu::vk_ids = vkVendorId != 0;
         if (!gpu::vendor[0] && !gpu::renderer[0] && !gpu::vk_ids) { result = 0; return; }
+        if (gpu::egl_version[0]) gpu::HookSym(6, "libEGL.so", "eglQueryString", reinterpret_cast<void*>(gpu::EglQueryHook), gpu::egl_query);
         gpu::HookSym(0, "libGLESv2.so", "glGetString", reinterpret_cast<void*>(gpu::GlV2), gpu::gl_v2);
         // libGLESv3.so is a separate file on most ROMs; when it is the same object the second hook fails harmlessly.
         gpu::HookSym(1, "libGLESv3.so", "glGetString", reinterpret_cast<void*>(gpu::GlV3), gpu::gl_v3);
@@ -292,6 +348,16 @@ extern "C" __attribute__((visibility("default"))) int copg_gpu_install(const cha
         result = gpu::hooked;
     });
     return result;
+}
+
+// Optional driver strings/versions for the GPU spoof; call before copg_gpu_install. Empty/0 keeps the real value.
+extern "C" __attribute__((visibility("default"))) void copg_gpu_versions(const char* glVersion, const char* glslVersion,
+                                                                          const char* eglVersion, uint32_t vkApi,
+                                                                          uint32_t vkDriver) {
+    gpu::Copy(gpu::gl_version, sizeof(gpu::gl_version), glVersion);
+    gpu::Copy(gpu::glsl_version, sizeof(gpu::glsl_version), glslVersion);
+    gpu::Copy(gpu::egl_version, sizeof(gpu::egl_version), eglVersion);
+    gpu::vk_api = vkApi; gpu::vk_driver = vkDriver;
 }
 
 // Called once per process, after the COPG runtime class loader exists and before RuntimeInit.install.

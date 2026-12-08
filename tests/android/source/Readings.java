@@ -18,6 +18,19 @@ final class Readings {
  static JSONObject location(Location l)throws Exception {
   if(l==null)return null;JSONObject j=new JSONObject();j.put("latitude",l.getLatitude());j.put("longitude",l.getLongitude());j.put("accuracy",l.getAccuracy());j.put("has_altitude",l.hasAltitude());if(l.hasAltitude())j.put("altitude",l.getAltitude());j.put("time",l.getTime());j.put("elapsed",l.getElapsedRealtimeNanos());j.put("provider",l.getProvider());return j;
  }
+ static JSONObject tweaks(android.app.Activity a) {
+  JSONObject j=new JSONObject();
+  android.view.Display d=a.getWindowManager().getDefaultDisplay();
+  put(j,"refresh",()->d.getRefreshRate());put(j,"mode_refresh",()->d.getMode().getRefreshRate());
+  put(j,"dpi",()->{android.util.DisplayMetrics m=new android.util.DisplayMetrics();d.getRealMetrics(m);return m.densityDpi;});
+  android.telephony.TelephonyManager t=a.getSystemService(android.telephony.TelephonyManager.class);
+  put(j,"imei",()->t.getImei());put(j,"imsi",()->t.getSubscriberId());put(j,"iccid",()->t.getSimSerialNumber());
+  put(j,"wifi_mac",()->{for(java.net.NetworkInterface i:java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))if(i.getName().startsWith("wlan")&&i.getHardwareAddress()!=null){byte[] b=i.getHardwareAddress();StringBuilder s2=new StringBuilder();for(byte x:b)s2.append(String.format("%02X:",x));return s2.substring(0,s2.length()-1);}return null;});
+  put(j,"bt_mac",()->android.bluetooth.BluetoothAdapter.getDefaultAdapter().getAddress());
+  put(j,"vpn_transport",()->{android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);android.net.NetworkCapabilities nc=cm.getNetworkCapabilities(cm.getActiveNetwork());return nc==null?null:nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN);});
+  put(j,"proxy",()->System.getProperty("http.proxyHost")+":"+System.getProperty("http.proxyPort"));
+  return j;
+ }
  static JSONObject get(Context c) {
   JSONObject j=new JSONObject();
   put(j,"process",Application::getProcessName);put(j,"model",()->Build.MODEL);put(j,"brand",()->Build.BRAND);put(j,"android_id",()->Settings.Secure.getString(c.getContentResolver(),Settings.Secure.ANDROID_ID));

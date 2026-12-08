@@ -47,7 +47,7 @@
   transform:translateX(-50%) scaleX(0);
   width:22px;height:3px;border-radius:2px;
   background:var(--accent-primary);
-  box-shadow:0 0 10px rgba(129,140,248,.7);
+  box-shadow:0 0 10px color-mix(in srgb, var(--accent-primary) 70%, transparent);
   transition:transform var(--dur-med) var(--spring);
 }
 .nav-item.active .nav-item__pill { transform:translateX(-50%) scaleX(1); }

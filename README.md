@@ -92,16 +92,17 @@ El identificador del módulo es `COPG`, así que **reemplaza al COPG original** 
 
 ## Funciones
 
-✅ disponible · ⏳ pendiente (todavía no implementado, aunque el editor conserve la etiqueta al importar perfiles del original)
+✅ disponible · 🧪 implementado, todavía sin verificar en un teléfono real · ⏳ pendiente (todavía no implementado, aunque el editor conserve la etiqueta al importar perfiles del original)
 
 <details open>
 <summary><b>Dispositivo y hardware</b></summary>
 
 - ✅ **Perfil de dispositivo**: marca, modelo, fabricante, huella, SDK y 16 campos Build avanzados. Los perfiles parciales conservan los valores reales que no indican.
 - ✅ **CPU** (`cpu=<modelo>`): `/proc/cpuinfo` falso solo para la app, con modelos como Snapdragon 8 Elite y 8 Elite Gen 5. También el modo **Bloquear CPU**.
-- ✅ **GPU** (`gpu=<modelo>`): la app lee el nombre, el fabricante y los IDs de la GPU elegida en OpenGL ES y en Vulkan. Incluye Adreno 650 a 840 e Immortalis G720/G925. La GPU real, el driver y el rendimiento no cambian; con `novk` solo se cambia OpenGL.
+- ✅ **GPU** (`gpu=<modelo>`): la app lee el nombre, el fabricante y los IDs de la GPU elegida en OpenGL ES y en Vulkan. Incluye Adreno 650 a 840 e Immortalis G720/G925. Si el modelo trae versiones de driver, también cambian `GL_VERSION`, la versión de GLSL, la de EGL y la versión de API de Vulkan. La GPU real, las extensiones y el rendimiento no cambian; con `novk` solo se cambia OpenGL.
 - ✅ **Propiedades COW**: editor de propiedades del sistema, privado para cada proceso.
-- ⏳ Versión de OpenGL/Vulkan del driver, frecuencia de pantalla, DPI por app y sensores.
+- 🧪 **Pantalla** (`refresh=<hz>`, `dpi=<n>`): frecuencia de refresco y densidad que lee la app.
+- ⏳ Sensores.
 
 </details>
 
@@ -112,7 +113,9 @@ El identificador del módulo es `COPG`, así que **reemplaza al COPG original** 
 - ✅ **Boot ID**: estable por app, nuevo en cada arranque o fijo.
 - ✅ **GSF ID** e **ID de publicidad**: derivados o fijos.
 - ✅ **Widevine / DRM**: nivel L1/L2/L3, deviceUniqueId y systemId. El servidor de licencias sigue viendo el nivel real.
-- ⏳ IMEI/IMSI/ICCID, OAID, MAC Wi-Fi/Bluetooth y uptime falso.
+- 🧪 **IMEI, IMSI e ICCID** (`imei=`, `imsi=`, `iccid=`) y **MAC Wi‑Fi/Bluetooth** (`wifimac=`, `btmac=`).
+- ⏳ OAID.
+- ❌ Uptime falso: no se hará. Mover el reloj de arranque rompe los temporizadores internos de la app.
 
 </details>
 
@@ -123,7 +126,8 @@ El identificador del módulo es `COPG`, así que **reemplaza al COPG original** 
 - ✅ **Ubicación**: país, ciudad (sin conexión) o un punto en el mapa.
 - ✅ **Región**: idioma y zona horaria por app, enlazados al país.
 - ✅ **Torre de telefonía** (`cell=<lac>,<ci>`): solo la celda registrada.
-- ⏳ Proxy por app y ocultar VPN.
+- 🧪 **Proxy por app** (`proxy=<host>-<puerto>`): lo respetan HttpURLConnection y OkHttp; las apps con red propia lo ignoran.
+- 🧪 **Ocultar VPN** (`hidevpn`): la app no ve el transporte VPN ni las interfaces tun/ppp. El tráfico sigue por la VPN.
 
 </details>
 
@@ -134,7 +138,9 @@ El identificador del módulo es `COPG`, así que **reemplaza al COPG original** 
 - ✅ **Ocultar ubicación simulada** (`mock`).
 - ✅ **Origen de instalación Play** (`playsrc`). No supera PairIP.
 - ✅ Etiquetas del original para **No molestar**, **brillo automático**, **pantalla encendida** y **detener logging** mientras juegas.
-- ⏳ FLAG_SECURE, WebView (canvas y User-Agent) y micrófono simultáneo.
+- 🧪 **Permitir capturas** (`allowss`): se ignora FLAG_SECURE en la app.
+- ⏳ Huella de canvas en WebView. El User-Agent ya sale del modelo falso.
+- ❌ Micrófono simultáneo: lo decide el sistema, no la app.
 
 </details>
 
@@ -159,7 +165,10 @@ Los FPS o gráficos extra dependen de cada juego y de su servidor. COPG Next no 
 No. Cierra y vuelve a abrir la app, o usa ⋮ → Relanzar con el perfil. Solo hace falta reiniciar al instalar o actualizar el módulo.
 
 **¿Es indetectable para los anti-trampas?**
-No se promete. El motor de hooks solo se carga en las apps que usan GPU, identificadores o DRM. Si un juego tiene un anti-trampas estricto, úsalo bajo tu propio riesgo.
+No se promete. El motor de hooks solo se carga en las apps que usan GPU, identificadores o DRM.
+
+**¿Funciona junto a LSPosed o Vector?**
+La GPU y todo lo que no usa hooks Java, sí. Si LSPosed/Vector ya engancha ART en la misma app, el motor Java de COPG se retira para no colgarla: en esa app no se aplican DRM, pantalla, IMEI/MAC, proxy, VPN ni capturas. Quita la app del ámbito de tus módulos Xposed si necesitas esas funciones. Si un juego tiene un anti-trampas estricto, úsalo bajo tu propio riesgo.
 
 **Activé la GPU y el juego falla o se ve raro.**
 El juego puede estar activando funciones de la otra GPU que tu driver no tiene. Desactiva la opción o prueba otro modelo.

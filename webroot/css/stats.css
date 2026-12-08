@@ -35,7 +35,7 @@
 }
 .stat-card__glow {
   position:absolute;inset:-1px;border-radius:inherit;
-  background:radial-gradient(circle at 0% 0%,rgba(129,140,248,.06),transparent 60%);
+  background:radial-gradient(circle at 0% 0%,color-mix(in srgb, var(--accent-primary) 6%, transparent),transparent 60%);
   pointer-events:none;
 }
 
@@ -45,5 +45,5 @@
 }
 /* Card accent: packages */
 .stat-card[data-card="packages"] .stat-card__icon {
-  background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.2);color:var(--accent-secondary);
+  background:color-mix(in srgb, var(--accent-primary) 10%, transparent);border:1px solid color-mix(in srgb, var(--accent-primary) 20%, transparent);color:var(--accent-secondary);
 }

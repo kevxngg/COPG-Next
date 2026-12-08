@@ -42,6 +42,14 @@ int main() {
     assert(!findGpuModel(R"([{"key":"x"}])", "x", out));
     assert(!findGpuModel("not json", "x", out));
     assert(!findGpuModel("", "x", out));
+    // Driver strings and Vulkan versions (optional, validated like the rest).
+    uint32_t api = 0;
+    assert(parseVkVersion("1.3.284", api) && api == ((1u << 22) | (3u << 12) | 284u));
+    assert(!parseVkVersion("1.3", api) && !parseVkVersion("4.0.0", api) && !parseVkVersion("1..2", api) && !parseVkVersion("1.3.x", api));
+    assert(findGpuModel(R"([{"key":"v","renderer":"R","gl_version":"OpenGL ES 3.2 V@0800.0","glsl_version":"OpenGL ES GLSL ES 3.20","egl_version":"1.5","vk_api_version":"1.3.295"}])", "v", g));
+    assert(g.gl_version == "OpenGL ES 3.2 V@0800.0" && g.egl_version == "1.5" && g.vk_api == ((1u << 22) | (3u << 12) | 295u) && g.vk_driver == 0);
+    assert(!findGpuModel(R"([{"key":"v","renderer":"R","vk_api_version":"9.9"}])", "v", out));
+    assert(!findGpuModel(R"([{"key":"v","renderer":"R","gl_version":"bad\nversion"}])", "v", out));
     std::puts("gpu profile tests passed");
     return 0;
 }

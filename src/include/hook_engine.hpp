@@ -68,6 +68,12 @@ public:
         return handle;
     }
     // GPU identity hooks (ShadowHook only; LSPlant is mapped but not initialised). >0 = functions hooked.
+    // Optional; an older engine without the symbol just keeps the real driver strings.
+    void gpuVersions(const char* gl,const char* glsl,const char* egl,uint32_t vkApi,uint32_t vkDriver){
+        void* h=open();if(!h)return;
+        using Set=void(*)(const char*,const char*,const char*,uint32_t,uint32_t);
+        if(auto fn=reinterpret_cast<Set>(dlsym(h,"copg_gpu_versions")))fn(gl,glsl,egl,vkApi,vkDriver);
+    }
     int installGpu(const char* vendor,const char* renderer,uint32_t vkVendor,uint32_t vkDevice,uint32_t options){
         void* h=open();if(!h)return -12;
         using Install=int(*)(const char*,const char*,uint32_t,uint32_t,uint32_t);

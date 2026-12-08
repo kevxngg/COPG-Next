@@ -15,6 +15,29 @@
   const WARN_SVG =
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
 
+  /* Per-app device tweak rows (refresh/DPI, telephony IDs, MACs, proxy, VPN, screenshots). */
+  const TW_ROW = (id, label, info) =>
+    `<label class="trow" id="pf${id}Row">
+            <span class="trow__label"><span data-i18n="${label}"></span>
+              <span class="trow__info" role="button" tabindex="0" data-info="${info}" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
+            <span class="toggle"><input type="checkbox" id="pf${id}"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>`;
+  const TW_FIELD = (id, label, attrs, gen) =>
+    `<label class="field"><span class="field__head"><span class="field__label" data-i18n="${label}"></span>${gen ? `<span class="field__gen" id="${id}Gen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span>` : ''}</span>
+              <input class="field__input field__input--mono" id="${id}" type="text" autocapitalize="off" spellcheck="false" ${attrs} /></label>`;
+  const TW_SUB = (id, fields) => `<div class="trow-sub trow-sub--stack" id="pf${id}Sub" style="display:none">${fields.join('')}</div>`;
+  const TWEAK_ROWS = [
+    TW_ROW('Screen', 'pkg_t_screen', 'screen'),
+    TW_SUB('Screen', [TW_FIELD('pfTwRefresh', 'tw_refresh', 'inputmode="numeric" maxlength="3" placeholder="120"'), TW_FIELD('pfTwDpi', 'tw_dpi', 'inputmode="numeric" maxlength="3" placeholder="480"')]),
+    TW_ROW('Tel', 'pkg_t_tel', 'tel'),
+    TW_SUB('Tel', [TW_FIELD('pfTwImei', 'tw_imei', 'inputmode="numeric" maxlength="17" placeholder="356938035643809"', true), TW_FIELD('pfTwImsi', 'tw_imsi', 'inputmode="numeric" maxlength="15" placeholder="214070123456789"'), TW_FIELD('pfTwIccid', 'tw_iccid', 'inputmode="numeric" maxlength="22" placeholder="8934071234567890123"')]),
+    TW_ROW('Mac', 'pkg_t_mac', 'mac'),
+    TW_SUB('Mac', [TW_FIELD('pfTwWifimac', 'tw_wifimac', 'maxlength="17" placeholder="02:1A:7D:3C:9E:41"', true), TW_FIELD('pfTwBtmac', 'tw_btmac', 'maxlength="17" placeholder="02:5B:C2:18:6F:A0"', true)]),
+    TW_ROW('Proxy', 'pkg_t_proxy', 'proxy'),
+    TW_SUB('Proxy', [TW_FIELD('pfTwProxy', 'tw_proxy', 'maxlength="259" placeholder="192.168.1.10:8080"')]),
+    TW_ROW('Hidevpn', 'pkg_t_hidevpn', 'hidevpn'),
+    TW_ROW('Allowss', 'pkg_t_allowss', 'allowss'),
+  ].join('\n          ');
+
   /* One card per environment group (SIM / location / region): state chip,
      one-line summary and a chevron. Tapping opens only that group. */
   const ENV_CARD = (key, title, icon) =>
@@ -176,8 +199,12 @@
             <span class="toggle"><input type="checkbox" id="pfGpu"><span class="toggle__track"><span class="toggle__thumb"></span></span></span></label>
           <div class="trow-sub" id="pfGpuSub" style="display:none">
             <span class="trow-sub__label" data-i18n="pkg_gpu_model">GPU model</span>
-            <select class="field__input field__select" id="pfGpuModel" data-i18n-attr="aria-label:pkg_gpu_model" aria-label="GPU model"></select>
+            <button type="button" class="field__input field__picker" id="pfGpuModel" data-i18n-attr="aria-label:pkg_gpu_model" aria-label="GPU model">
+              <span class="field__picker-text" id="pfGpuModelText"></span>
+              <svg class="field__picker-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
             <span class="trow-sub__hint" id="pfGpuHint"></span></div>
+          ${TWEAK_ROWS}
           <label class="trow" id="pfBlockRow">
             <span class="trow__label"><span data-i18n="pkg_t_block">Block CPU</span>
               <span class="trow__info" role="button" tabindex="0" data-info="block" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
@@ -630,8 +657,8 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow'];
-  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm', 'pfGpu'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow', 'pfScreenRow', 'pfTelRow', 'pfMacRow', 'pfProxyRow', 'pfHidevpnRow', 'pfAllowssRow'];
+  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm', 'pfGpu', 'pfScreen', 'pfTel', 'pfMac', 'pfProxy', 'pfHidevpn', 'pfAllowss'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
   function setType(type) {
@@ -650,7 +677,7 @@
     if (showSpoof) syncAidAvail();              // re-evaluate the AID toggle's seed gate
     syncCpuPick();                              // CPU model row visibility (device + with_cpu)
     syncBootid();
-    syncValueId('Gsf'); syncValueId('Gaid'); syncCell(); syncDrm();
+    syncValueId('Gsf'); syncValueId('Gaid'); syncCell(); syncDrm(); syncTweaks();
   }
   function currentType() {
     return ($m('#pfType .seg__opt.active') || {}).dataset?.type || 'device';
@@ -713,6 +740,12 @@
     playsrc:  ['info_playsrc_title',  'info_playsrc_msg'],
     drm:      ['info_drm_title',      'info_drm_msg'],
     gpu:      ['info_gpu_title',      'info_gpu_msg'],
+    screen:   ['pkg_t_screen',        'info_screen_msg'],
+    tel:      ['pkg_t_tel',           'info_tel_msg'],
+    mac:      ['pkg_t_mac',           'info_mac_msg'],
+    proxy:    ['pkg_t_proxy',         'info_proxy_msg'],
+    hidevpn:  ['pkg_t_hidevpn',       'info_hidevpn_msg'],
+    allowss:  ['pkg_t_allowss',       'info_allowss_msg'],
   };
   function openInfo(el, e) {
     e.preventDefault(); e.stopPropagation();    // don't let the row's label toggle the checkbox
@@ -777,6 +810,7 @@
       setBootid(pkg.bootid);
       setCpuSelection(pkg.cpuModel || '');
       setGpu(pkg.gpuModel || '');
+      setTweaks(pkg.tweaks);
     } else {
       form.reset();
       setBootid(null);
@@ -788,6 +822,7 @@
       populateDeviceSelect(null);
       setCpuSelection('');
       setGpu('');
+      setTweaks(null);
     }
     if (COPG.getCpuModels) COPG.getCpuModels();  // warm the model-name cache for display
     syncAidAvail();                             // final gate after checkboxes are set
@@ -882,18 +917,63 @@
   $m('#pfDrm').addEventListener('change', syncDrm);
   /* GPU identity: toggle + model list from GPU/manifest.json (gpu=<key>). */
   function syncGpu() { $m('#pfGpuSub').style.display = currentType() === 'device' && $m('#pfGpu').checked ? '' : 'none'; }
-  /* Option shows the GPU ("Adreno 840"); the chip it ships in goes below so a narrow sheet never clips it. */
+  /* The button shows the GPU ("Adreno 840"); the chip it ships in goes below so a narrow sheet never clips it.
+     The key lives on #pfGpuModel.dataset.gpuKey; the list opens in GpuPicker (same sheet as the CPU one). */
   const gpuParts = name => { const m = /^(.*?)\s*\((.+)\)\s*$/.exec(name || ''); return m ? [m[1], m[2]] : [name || '', '']; };
-  function syncGpuHint() { const o = $m('#pfGpuModel').selectedOptions[0]; $m('#pfGpuHint').textContent = o ? gpuParts(o.dataset.full || o.textContent)[1] : ''; }
+  function showGpu(key, models) {
+    const m = models.find(x => x.key === key);
+    const [gpu, soc] = m ? gpuParts(m.name) : [I18N.t('tag_gpu'), key];
+    $m('#pfGpuModel').dataset.gpuKey = key || '';
+    $m('#pfGpuModelText').textContent = gpu;
+    $m('#pfGpuHint').textContent = soc;
+  }
   async function setGpu(key) {
-    const sel = $m('#pfGpuModel'); const models = await COPG.getGpuModels();
-    sel.replaceChildren(...models.map(m => { const o = document.createElement('option'); o.value = m.key; o.textContent = gpuParts(m.name)[0]; o.dataset.full = m.name; return o; }));
-    if (key && !models.some(m => m.key === key)) { const o = document.createElement('option'); o.value = key; o.textContent = I18N.t('tag_gpu'); o.dataset.full = `GPU (${key})`; sel.appendChild(o); }
-    sel.value = key || (models[0] ? models[0].key : '');
-    $m('#pfGpu').checked = !!key; syncGpu(); syncGpuHint();
+    const models = await COPG.getGpuModels();
+    showGpu(key || (models[0] ? models[0].key : ''), models);
+    $m('#pfGpu').checked = !!key; syncGpu();
   }
   $m('#pfGpu').addEventListener('change', syncGpu);
-  $m('#pfGpuModel').addEventListener('change', syncGpuHint);
+  $m('#pfGpuModel').addEventListener('click', () => {
+    if (!w.GpuPicker) return;
+    GpuPicker.open($m('#pfGpuModel').dataset.gpuKey || '', async sel => showGpu(sel.key, await COPG.getGpuModels()));
+  });
+  /* Per-app tweaks: a row's toggle reveals its fields; saving reads only rows that are on. */
+  const TW_FIELDS = { Screen: { refresh: 'pfTwRefresh', dpi: 'pfTwDpi' }, Tel: { imei: 'pfTwImei', imsi: 'pfTwImsi', iccid: 'pfTwIccid' },
+    Mac: { wifimac: 'pfTwWifimac', btmac: 'pfTwBtmac' }, Proxy: { proxy: 'pfTwProxy' } };
+  const TW_FLAGS = { Hidevpn: 'hidevpn', Allowss: 'allowss' };
+  const TW_ID = Object.assign({}, ...Object.values(TW_FIELDS));
+  function syncTweaks() {
+    for (const row of Object.keys(TW_FIELDS)) $m('#pf' + row + 'Sub').style.display = currentType() === 'device' && $m('#pf' + row).checked ? '' : 'none';
+  }
+  function setTweaks(tw) {
+    for (const [row, fields] of Object.entries(TW_FIELDS)) {
+      let on = false;
+      for (const [k, id] of Object.entries(fields)) { const v = (tw && tw[k]) || ''; $m('#' + id).value = v; if (v) on = true; }
+      $m('#pf' + row).checked = on;
+    }
+    for (const [row, k] of Object.entries(TW_FLAGS)) $m('#pf' + row).checked = !!(tw && tw[k]);
+    syncTweaks();
+  }
+  function tweaksForm() {
+    const out = {};
+    for (const [row, fields] of Object.entries(TW_FIELDS)) for (const [k, id] of Object.entries(fields)) out[k] = $m('#pf' + row).checked ? $m('#' + id).value.trim() : '';
+    for (const [row, k] of Object.entries(TW_FLAGS)) out[k] = $m('#pf' + row).checked;
+    return out;
+  }
+  Object.keys(TW_FIELDS).forEach(row => $m('#pf' + row).addEventListener('change', syncTweaks));
+  /* IMEI: 15 digits with a Luhn check digit. MAC: random, locally administered unicast (like Android's randomized MACs). */
+  function genImei() {
+    const d = [3, 5]; const b = new Uint8Array(12); crypto.getRandomValues(b); for (const x of b) d.push(x % 10);
+    let sum = 0; for (let i = 0; i < 14; i++) { let v = d[i]; if (i % 2) { v *= 2; if (v > 9) v -= 9; } sum += v; }
+    return d.join('') + ((10 - sum % 10) % 10);
+  }
+  function genMac() {
+    const b = new Uint8Array(6); crypto.getRandomValues(b); b[0] = (b[0] & 0xfc) | 0x02;
+    return Array.from(b, x => x.toString(16).padStart(2, '0').toUpperCase()).join(':');
+  }
+  wireGen('pfTwImeiGen', 'pfTwImei', genImei);
+  wireGen('pfTwWifimacGen', 'pfTwWifimac', genMac);
+  wireGen('pfTwBtmacGen', 'pfTwBtmac', genMac);
   wireGen('pfDrmIdGen', 'pfDrmId', genDrmId);
   wireGen('pfDrmSysGen', 'pfDrmSys', genDrmSys);
   wireGen('pfBootidGen', 'pfBootidValue', genBootId);
@@ -960,6 +1040,11 @@
     if($m('#pfCell').checked&&!COPG.validCell(cellForm())){markError($m('#pfCellLac'),I18N.t('cell_invalid'));return;}
     if($m('#pfDrm').checked&&$m('#pfDrmId').value.trim()&&!COPG.validDrmId($m('#pfDrmId').value)){markError($m('#pfDrmId'),I18N.t('drm_invalid'));return;}
     if($m('#pfDrm').checked&&$m('#pfDrmSys').value.trim()&&!COPG.validDrmSys($m('#pfDrmSys').value)){markError($m('#pfDrmSys'),I18N.t('drm_invalid'));return;}
+    const tweaks = tweaksForm();
+    if (type === 'device') {
+      try { COPG.tweakTags(tweaks); }
+      catch (err) { const k = String(err.message).split(':')[1]; if (TW_ID[k]) { markError($m('#' + TW_ID[k]), I18N.t('tweak_invalid')); return; } throw err; }
+    }
     COPG.upsertPackage({
       pkg: raw, name: $m('#pfName').value, type, deviceKey,
       with_cpu: $m('#pfWithCpu').checked,
@@ -980,7 +1065,8 @@
       cell: cellForm(),
       drm: drmForm(),
       playsrc: $m('#pfPlaysrc').checked,
-      gpuModel: $m('#pfGpu').checked ? $m('#pfGpuModel').value : '',
+      gpuModel: $m('#pfGpu').checked ? ($m('#pfGpuModel').dataset.gpuKey || '') : '',
+      tweaks,
     }, editingPkg);
 
     closeAll();

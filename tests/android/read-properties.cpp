@@ -23,14 +23,14 @@ static std::string glReadings(){
   const EGLint ctxAttr[]={EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE},pb[]={EGL_WIDTH,1,EGL_HEIGHT,1,EGL_NONE};
   EGLContext c=eglCreateContext(d,cfg,EGL_NO_CONTEXT,ctxAttr);EGLSurface s=eglCreatePbufferSurface(d,cfg,pb);
   if(c!=EGL_NO_CONTEXT&&s!=EGL_NO_SURFACE&&eglMakeCurrent(d,s,s,c)){
-   out="{\"vendor\":"+jsonText((const char*)glGetString(GL_VENDOR))+",\"renderer\":"+jsonText((const char*)glGetString(GL_RENDERER))+",\"version\":"+jsonText((const char*)glGetString(GL_VERSION))+"}";
+   out="{\"vendor\":"+jsonText((const char*)glGetString(GL_VENDOR))+",\"renderer\":"+jsonText((const char*)glGetString(GL_RENDERER))+",\"version\":"+jsonText((const char*)glGetString(GL_VERSION))+",\"glsl\":"+jsonText((const char*)glGetString(GL_SHADING_LANGUAGE_VERSION))+",\"egl\":"+jsonText(eglQueryString(d,EGL_VERSION))+"}";
    eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
   }else out="{\"error\":\"context\"}";
   if(s!=EGL_NO_SURFACE)eglDestroySurface(d,s);if(c!=EGL_NO_CONTEXT)eglDestroyContext(d,c);
  }
  eglTerminate(d);return out;
 }
-static std::string vkOne(const VkPhysicalDeviceProperties& p){char ids[64];snprintf(ids,sizeof(ids),"\"vendor_id\":\"0x%x\",\"device_id\":\"0x%x\"",p.vendorID,p.deviceID);return "{\"name\":"+jsonText(p.deviceName)+","+ids+"}";}
+static std::string vkOne(const VkPhysicalDeviceProperties& p){char ids[128];snprintf(ids,sizeof(ids),"\"vendor_id\":\"0x%x\",\"device_id\":\"0x%x\",\"api\":\"%u.%u.%u\"",p.vendorID,p.deviceID,p.apiVersion>>22,(p.apiVersion>>12)&0x3ff,p.apiVersion&0xfff);return "{\"name\":"+jsonText(p.deviceName)+","+ids+"}";}
 static std::string vkReadings(){
  void* lib=dlopen("libvulkan.so",RTLD_NOW|RTLD_LOCAL);if(!lib)return "{\"error\":\"no libvulkan\"}";
  auto gipa=(PFN_vkGetInstanceProcAddr)dlsym(lib,"vkGetInstanceProcAddr");auto create=(PFN_vkCreateInstance)dlsym(lib,"vkCreateInstance");

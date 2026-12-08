@@ -9,11 +9,11 @@
 (function (w) {
   /* Each entry: [toggle row id, ...ids of the sub-rows that belong to it] */
   const GROUPS = [
-    { key: 'ids', label: 'grp_ids', rows: [['pfAidRow', 'pfAidExactField'], ['pfBootidRow', 'pfBootidSub'], ['pfGsfRow', 'pfGsfSub'], ['pfGaidRow', 'pfGaidSub'], ['pfDrmRow', 'pfDrmSub']] },
-    { key: 'hw', label: 'grp_hw', rows: [['pfWithCpuRow', 'pfCpuRow'], ['pfGpuRow', 'pfGpuSub'], ['pfBlockRow']] },
-    { key: 'net', label: 'grp_net', rows: [['pfCellRow', 'pfCellSub']] },
+    { key: 'ids', label: 'grp_ids', rows: [['pfAidRow', 'pfAidExactField'], ['pfBootidRow', 'pfBootidSub'], ['pfGsfRow', 'pfGsfSub'], ['pfGaidRow', 'pfGaidSub'], ['pfDrmRow', 'pfDrmSub'], ['pfTelRow', 'pfTelSub'], ['pfMacRow', 'pfMacSub']] },
+    { key: 'hw', label: 'grp_hw', rows: [['pfWithCpuRow', 'pfCpuRow'], ['pfGpuRow', 'pfGpuSub'], ['pfScreenRow', 'pfScreenSub'], ['pfBlockRow']] },
+    { key: 'net', label: 'grp_net', rows: [['pfCellRow', 'pfCellSub'], ['pfProxyRow', 'pfProxySub'], ['pfHidevpnRow']] },
     { key: 'sys', label: 'grp_sys', rows: [['pfCowRow'], ['pfHidedevRow'], ['pfMockRow']] },
-    { key: 'app', label: 'grp_app', rows: [['pfPlaysrcRow']] },
+    { key: 'app', label: 'grp_app', rows: [['pfPlaysrcRow'], ['pfAllowssRow']] },
     { key: 'tweaks', label: 'pkg_sec_tweaks', rows: [['pfDndRow'], ['pfDabRow'], ['pfKsoRow'], ['pfNologRow']] },
   ];
   const CHEVRON = '<svg class="tgroup__chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';

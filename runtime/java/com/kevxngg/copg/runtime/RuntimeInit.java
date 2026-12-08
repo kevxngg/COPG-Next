@@ -12,6 +12,7 @@ public final class RuntimeInit {
     private static GoogleIds google;
     private static DeviceSignals signals;
     private static WidevineSpoof widevine;
+    private static AppTweaks tweaks;
     private static AppBootstrap bootstrap;
     private static int requested;
     private static volatile int installed;
@@ -39,6 +40,8 @@ public final class RuntimeInit {
                 // Engine features: native attaches HookEngine between prepare and install.
                 if(ids!=null&&ids.has("drm"))
                     try{widevine=new WidevineSpoof(pkg,ids.getJSONObject("drm"));mask|=8;}catch(Throwable e){error("widevine preflight",e);}
+                if(ids!=null&&ids.has("tweaks"))
+                    try{AppTweaks t=new AppTweaks(ids.getJSONObject("tweaks"));if(!t.empty()){tweaks=t;mask|=8;}}catch(Throwable e){error("tweaks preflight",e);}
             }
         }catch(Throwable e){error("runtime profile",e);return 0;}
         return mask;
@@ -65,7 +68,8 @@ public final class RuntimeInit {
             if(google!=null&&!group("google",google::install))google=null;
             if(signals!=null&&!group("signals",signals::install))signals=null;
             if(widevine!=null&&!group("widevine",widevine::install))widevine=null;
-            if(identifier!=null||google!=null||signals!=null||widevine!=null)mask|=8;
+            if(tweaks!=null&&!group("tweaks",tweaks::install))tweaks=null;
+            if(identifier!=null||google!=null||signals!=null||widevine!=null||tweaks!=null)mask|=8;
         }
         installed=mask;setPropertyMask(mask);
     }

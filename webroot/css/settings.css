@@ -36,7 +36,7 @@
 }
 .toggle input:checked + .toggle__track {
   background:var(--accent-primary);border-color:var(--accent-primary);
-  box-shadow:0 0 12px rgba(129,140,248,.4);
+  box-shadow:0 0 12px color-mix(in srgb, var(--accent-primary) 40%, transparent);
 }
 .toggle__thumb {
   position:absolute;top:3px;left:3px;width:18px;height:18px;
@@ -108,7 +108,7 @@
 .sheet-option__check  { display:none;color:var(--accent-primary); }
 .sheet-option.selected .sheet-option__check { display:flex; }
 .sheet-option.selected .sheet-option__label { color:var(--accent-primary); }
-.sheet-option.selected .sheet-option__icon  { background:rgba(129,140,248,.12);border-color:rgba(129,140,248,.25); }
+.sheet-option.selected .sheet-option__icon  { background:color-mix(in srgb, var(--accent-primary) 12%, transparent);border-color:color-mix(in srgb, var(--accent-primary) 25%, transparent); }
 
 /* ── Accent colours (settings-extra.js) — light, then dark/AMOLED ── */
 [data-accent="indigo"] { --accent-primary:#4f46e5; --accent-glow:#4f46e5; --accent-success:#4f46e5; }
@@ -117,14 +117,16 @@
 [data-accent="pink"]   { --accent-primary:#c0306f; --accent-glow:#c0306f; --accent-success:#c0306f; }
 [data-accent="orange"] { --accent-primary:#b8540f; --accent-glow:#b8540f; --accent-success:#b8540f; }
 [data-accent="purple"] { --accent-primary:#7c3aed; --accent-glow:#7c3aed; --accent-success:#7c3aed; }
+[data-accent="graphite"] { --accent-primary:#45454d; --accent-glow:#45454d; --accent-success:#45454d; }
 :is([data-theme="dark"],[data-theme="amoled"])[data-accent="indigo"] { --accent-primary:#a5b4fc; --accent-glow:#a5b4fc; --accent-success:#a5b4fc; }
 :is([data-theme="dark"],[data-theme="amoled"])[data-accent="blue"]   { --accent-primary:#93c5fd; --accent-glow:#93c5fd; --accent-success:#93c5fd; }
 :is([data-theme="dark"],[data-theme="amoled"])[data-accent="teal"]   { --accent-primary:#7dd3dc; --accent-glow:#7dd3dc; --accent-success:#7dd3dc; }
 :is([data-theme="dark"],[data-theme="amoled"])[data-accent="pink"]   { --accent-primary:#f9a8d4; --accent-glow:#f9a8d4; --accent-success:#f9a8d4; }
 :is([data-theme="dark"],[data-theme="amoled"])[data-accent="orange"] { --accent-primary:#fdba74; --accent-glow:#fdba74; --accent-success:#fdba74; }
 :is([data-theme="dark"],[data-theme="amoled"])[data-accent="purple"] { --accent-primary:#c4b5fd; --accent-glow:#c4b5fd; --accent-success:#c4b5fd; }
+:is([data-theme="dark"],[data-theme="amoled"])[data-accent="graphite"] { --accent-primary:#d4d4d8; --accent-glow:#d4d4d8; --accent-success:#d4d4d8; }
 .accent-dot { display:block; width:18px; height:18px; border-radius:50%; }
-.accent-dot--green{background:#176b5b}.accent-dot--indigo{background:#4f46e5}.accent-dot--blue{background:#1d63c9}.accent-dot--teal{background:#0f7c86}.accent-dot--pink{background:#c0306f}.accent-dot--orange{background:#b8540f}.accent-dot--purple{background:#7c3aed}
+.accent-dot--green{background:#176b5b}.accent-dot--indigo{background:#4f46e5}.accent-dot--blue{background:#1d63c9}.accent-dot--teal{background:#0f7c86}.accent-dot--pink{background:#c0306f}.accent-dot--orange{background:#b8540f}.accent-dot--purple{background:#7c3aed}.accent-dot--graphite{background:#71717a}
 
 /* ── Integrations sheet ── */
 .integr__intro { margin:0 4px 12px; font-size:.82rem; line-height:1.45; color:var(--text-secondary); }

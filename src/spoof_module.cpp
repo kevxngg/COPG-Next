@@ -119,6 +119,8 @@ struct PackageFlags {
     bool play_source = false;        // playsrc → own installer reads as com.android.vending
     bool drm = false;                // drm / drm=L1|L2|L3 / drmid=<hex> / drmsys=<int> → Widevine (hook engine)
     std::string drm_level = "L1", drm_id, drm_system;
+    // Original-style device tweaks (engine): validated again by the runtime; empty means off.
+    json tweaks = json::object();
     std::string gpu_model;           // gpu=<key> → GPU/manifest.json identity (hook engine)
     bool gpu_gl_only = false;        // novk → OpenGL ES only, Vulkan stays real (original tag)
 };
@@ -513,7 +515,7 @@ public:
             do_android_id=flags.needs_android_id&&(!flags.android_id_exact.empty()||current_info.should_spoof_android_id);
             if(do_android_id)current_info.android_id=flags.android_id_exact.empty()?copg::deriveAndroidId(current_info.android_id,package_name):flags.android_id_exact;
             if(flags.hide_dev)hideDeveloperProperties();
-            const bool google_ids=flags.hide_mock||flags.gsf||flags.gaid||flags.cell||flags.play_source||flags.drm;
+            const bool google_ids=flags.hide_mock||flags.gsf||flags.gaid||flags.cell||flags.play_source||flags.drm||!flags.tweaks.empty();
             if(do_android_id||flags.hide_dev||google_ids){
                 char sdk[PROP_VALUE_MAX]{};__system_property_get("ro.build.version.sdk",sdk);
                 if(std::atoi(sdk)>=31){
@@ -535,6 +537,12 @@ public:
                             if(module>=0){engine=hook_engine.read(module);close(module);}
                             if(engine){hook_engine.requestJava();identifier["drm"]={{"level",flags.drm_level},{"id",flags.drm_id},{"system",flags.drm_system}};}
                             else LOGW("[DRM] hook engine files unavailable");
+                        }
+                        if(!flags.tweaks.empty()){
+                            int module=api->getModuleDir();bool engine=false;
+                            if(module>=0){engine=hook_engine.read(module);close(module);}
+                            if(engine){hook_engine.requestJava();identifier["tweaks"]=flags.tweaks;}
+                            else LOGW("[TWEAK] hook engine files unavailable");
                         }
                         environment_profile["identifier"]=identifier;
                         environment_package=actual_package;environment_mask|=8;do_environment=true;do_android_id=false;
@@ -626,6 +634,7 @@ public:
         }
         if(do_gpu){
             // Strings are copied into libcopghook.so, so this module can still unload.
+            hook_engine.gpuVersions(gpu_identity.gl_version.c_str(),gpu_identity.glsl_version.c_str(),gpu_identity.egl_version.c_str(),gpu_identity.vk_api,gpu_identity.vk_driver);
             int hooked=hook_engine.installGpu(gpu_identity.vendor.c_str(),gpu_identity.renderer.c_str(),gpu_identity.vk_vendor,gpu_identity.vk_device,gpu_options);
             LOGI("[GPU] %s hooked=%d",gpu_identity.renderer.c_str(),hooked);
         }
@@ -849,6 +858,23 @@ private:
             break;
         }
         flags.gpu_gl_only = tags.count("novk") != 0;
+        // refresh=<hz> dpi=<n> imei= imsi= iccid= wifimac=AA-BB-.. btmac=AA-BB-.. hidevpn proxy=<host>-<port> allowss
+        // (':' separates tags, so MACs and the proxy port use '-'; the runtime checks each value again).
+        for (const auto& tag : tags) {
+            auto value = [&](const char* key) -> std::string { size_t n = strlen(key); return tag.size() > n && tag.compare(0, n, key) == 0 ? tag.substr(n) : std::string(); };
+            auto num = [](const std::string& v, long lo, long hi) { if (v.empty() || v.size() > 4 || !std::all_of(v.begin(), v.end(), ::isdigit)) return 0L; long n = atol(v.c_str()); return n >= lo && n <= hi ? n : 0L; };
+            std::string v;
+            if (!(v = value("refresh=")).empty()) { if (long n = num(v, 24, 240)) flags.tweaks["refresh"] = n; else LOGW("[TWEAK] invalid refresh"); }
+            else if (!(v = value("dpi=")).empty()) { if (long n = num(v, 120, 800)) flags.tweaks["dpi"] = n; else LOGW("[TWEAK] invalid dpi"); }
+            else if (!(v = value("imei=")).empty()) flags.tweaks["imei"] = v;
+            else if (!(v = value("imsi=")).empty()) flags.tweaks["imsi"] = v;
+            else if (!(v = value("iccid=")).empty()) flags.tweaks["iccid"] = v;
+            else if (!(v = value("wifimac=")).empty()) { std::replace(v.begin(), v.end(), '-', ':'); flags.tweaks["wifi_mac"] = v; }
+            else if (!(v = value("btmac=")).empty()) { std::replace(v.begin(), v.end(), '-', ':'); flags.tweaks["bt_mac"] = v; }
+            else if (!(v = value("proxy=")).empty()) { size_t d = v.rfind('-'); if (d != std::string::npos) v[d] = ':'; flags.tweaks["proxy"] = v; }
+            else if (tag == "hidevpn") flags.tweaks["hide_vpn"] = true;
+            else if (tag == "allowss") flags.tweaks["allow_screenshots"] = true;
+        }
 
         return flags;
     }

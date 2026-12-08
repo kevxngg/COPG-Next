@@ -147,6 +147,44 @@
   /* GPU identity value-tag (gpu=<key>) → GPU/manifest.json; the hook engine applies it. */
   const gpuModelOf = pkg => { const t = tagsOf(pkg).find(x => x.indexOf('gpu=') === 0); const k = t ? t.slice(4) : ''; return /^[a-z0-9_]{1,32}$/.test(k) ? k : ''; };
   const BUILTIN_GPU_MODELS = [{ key: 'adreno830', name: 'Adreno 830 (Snapdragon 8 Elite)', renderer: 'Adreno (TM) 830' }, { key: 'adreno840', name: 'Adreno 840 (Snapdragon 8 Elite Gen 5)', renderer: 'Adreno (TM) 840' }];
+  /* Per-app device tweaks (engine runtime, AppTweaks.java). Tags use '-' where the value
+     needs ':' (the tag separator): wifimac=AA-BB-.., proxy=<host>-<port>. Same limits as the runtime. */
+  const TWEAK_VALUE = ['refresh=', 'dpi=', 'imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'proxy='];
+  const TWEAK_FLAG = ['hidevpn', 'allowss'];
+  const TWEAK_RULES = {
+    refresh: v => /^\d{2,3}$/.test(v) && +v >= 24 && +v <= 240,
+    dpi: v => /^\d{3}$/.test(v) && +v >= 120 && +v <= 800,
+    imei: v => /^\d{14,17}$/.test(v), imsi: v => /^\d{6,15}$/.test(v), iccid: v => /^\d{18,22}$/.test(v),
+    wifimac: v => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v), btmac: v => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v),
+    proxy: v => { const m = /^([A-Za-z0-9.-]{1,253}):(\d{1,5})$/.exec(v); return !!m && +m[2] >= 1 && +m[2] <= 65535; },
+  };
+  function tweaksOf(pkg) {
+    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', hidevpn: false, allowss: false };
+    for (const t of tagsOf(pkg)) {
+      const i = t.indexOf('='); const k = i > 0 ? t.slice(0, i) : t; let v = i > 0 ? t.slice(i + 1) : '';
+      if (k === 'hidevpn' || k === 'allowss') { out[k] = true; continue; }
+      if (!(k in TWEAK_RULES) || !v) continue;
+      if (k === 'wifimac' || k === 'btmac') v = v.replace(/-/g, ':').toUpperCase();
+      if (k === 'proxy') { const d = v.lastIndexOf('-'); if (d > 0) v = v.slice(0, d) + ':' + v.slice(d + 1); }
+      if (TWEAK_RULES[k](v)) out[k] = v;
+    }
+    return out;
+  }
+  /* Validated tags for a tweaks form; throws 'invalid_tweak:<field>' so the editor can point at it. */
+  function tweakTags(tw) {
+    const tags = [];
+    for (const k of Object.keys(TWEAK_RULES)) {
+      let v = String(tw?.[k] ?? '').trim();
+      if (!v) continue;
+      if (k === 'wifimac' || k === 'btmac') v = v.toUpperCase().replace(/-/g, ':');
+      if (!TWEAK_RULES[k](v)) throw Error('invalid_tweak:' + k);
+      if (k === 'wifimac' || k === 'btmac') v = v.replace(/:/g, '-');
+      if (k === 'proxy') { const c = v.lastIndexOf(':'); v = v.slice(0, c) + '-' + v.slice(c + 1); }
+      tags.push(k + '=' + v);
+    }
+    for (const f of TWEAK_FLAG) if (tw?.[f]) tags.push(f);
+    return tags;
+  }
   let gpuModelsCache = null;
   async function getGpuModels() {
     if (gpuModelsCache) return gpuModelsCache;
@@ -428,6 +466,7 @@
         androidId:exactAndroidIdOf(raw),
         cpuModel: cpuModelOf(raw),
         gpuModel: gpuModelOf(raw),
+        tweaks: tweaksOf(raw),
         dnd: hasTag(raw, 'dnd'),
         dab: hasTag(raw, 'dab'),
         kso: hasTag(raw, 'kso'),
@@ -643,7 +682,11 @@
     const managedValue = ['cpu=', 'gpu=', 'aid=', 'bootid=', 'gsf=', 'gaid=', 'cell=', 'drm=', 'drmid=', 'drmsys='];
     // gpu=<key> is managed only when the caller passes gpuModel (older callers keep the tag as it was).
     const ownsGpu = form.gpuModel !== undefined;
-    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !managedValue.some(p => t.startsWith(p) && (ownsGpu || p !== 'gpu='))));
+    // Tweak tags likewise belong to the editor only when it passes form.tweaks.
+    const ownsTweaks = form.tweaks !== undefined;
+    const tweakTagList = ownsTweaks && type === 'device' ? tweakTags(form.tweaks) : [];
+    const isTweak = t => TWEAK_FLAG.includes(t) || TWEAK_VALUE.some(p => t.startsWith(p));
+    let finalPkg = join(cleanName, tagsOf(original).filter(t => !managed.has(t) && !(ownsTweaks && isTweak(t)) && !managedValue.some(p => t.startsWith(p) && (ownsGpu || p !== 'gpu='))));
     if (type === 'device') {
       // CPU spoof writes a single cpu=<key> tag (no redundant 'with_cpu'); the key
       // both enables the mount and picks the profile. Default pick = sd8elite
@@ -662,6 +705,7 @@
       for (const t of drmTagValues) finalPkg = addTag(finalPkg, t);
       if (form.playsrc)        finalPkg = addTag(finalPkg, 'playsrc');
       if (/^[a-z0-9_]{1,32}$/.test(form.gpuModel || '')) finalPkg = addTag(finalPkg, 'gpu=' + form.gpuModel);
+      for (const t of tweakTagList) finalPkg = addTag(finalPkg, t);
     }
     // cpu_only entries always mount (they're the global cpu-only list), so they
     // carry a cpu=<key> too — the picker chooses which profile, default sd8elite.
@@ -1558,7 +1602,7 @@
     // helpers exposed for modals/UI
     clean, tagsOf, hasTag, deviceKeyFromName, pkgKeyOf,
     sdkFromAndroid, androidFromSdk, deriveAndroidId,
-    cpuModelOf, setCpuModel, getCpuModels, cpuModelName, importCpuModel, gpuModelOf, getGpuModels, gpuModelName,
+    cpuModelOf, setCpuModel, getCpuModels, cpuModelName, importCpuModel, gpuModelOf, getGpuModels, gpuModelName, tweaksOf, tweakTags,
     // flags / raw access
     get config()    { return config; },
     get keyOrder()  { return keyOrder; },
