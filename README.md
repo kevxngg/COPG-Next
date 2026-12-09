@@ -1,18 +1,25 @@
 <div align="center">
 
-<img src="module/banner.png" width="560" alt="COPG Next" />
+<img src="module/banner.png" width="560" alt="COPG Next banner" />
 
-# COPG Next
+# 🎮 COPG Next — Open-Source Per-App Device Spoofing
 
-**Per-app device, CPU, GPU, identifier and region profiles for rooted Android.**
-Everything is configured from a WebUI inside your root manager.
+**Give every game and app its own phone: device, CPU, GPU, identifiers, SIM and region.<br/>
+Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 
-[![Release](https://img.shields.io/github/v/release/kevxngg/COPG-Next?style=for-the-badge&color=1b6b5a&label=release)](https://github.com/kevxngg/COPG-Next/releases/latest)
-[![Zygisk](https://img.shields.io/badge/Zygisk-Next%20%7C%20ReZygisk-34d399?style=for-the-badge)](#requirements)
-[![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](#requirements)
+<br>
+
+[![Release](https://img.shields.io/github/v/release/kevxngg/COPG-Next?style=for-the-badge&color=818cf8&label=version)](https://github.com/kevxngg/COPG-Next/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/kevxngg/COPG-Next/total?style=for-the-badge&color=f59e0b)](https://github.com/kevxngg/COPG-Next/releases)
+[![Zygisk](https://img.shields.io/badge/Zygisk-Next%20%7C%20ReZygisk-34d399?style=for-the-badge)](#-requirements)
+[![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](#-requirements)
 [![License](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=for-the-badge)](LICENSE)
 
-[How it works](#how-it-works) · [Requirements](#requirements) · [Install](#install) · [Features](#features) · [WebUI](#webui) · [FAQ](#faq) · [Credits](#credits-and-license)
+<a href="#-install"><img src="https://img.shields.io/badge/⬇_Install-818cf8?style=for-the-badge" alt="Install" /></a>
+<a href="#-features"><img src="https://img.shields.io/badge/🧰_Features-1f2937?style=for-the-badge" alt="Features" /></a>
+<a href="#-webui"><img src="https://img.shields.io/badge/🖥_WebUI-1f2937?style=for-the-badge" alt="WebUI" /></a>
+<a href="#-faq"><img src="https://img.shields.io/badge/❓_FAQ-1f2937?style=for-the-badge" alt="FAQ" /></a>
+<a href="https://github.com/kevxngg/COPG-Next/issues"><img src="https://img.shields.io/badge/🐞_Report_a_bug-1f2937?style=for-the-badge" alt="Issues" /></a>
 
 </div>
 
@@ -20,15 +27,41 @@ Everything is configured from a WebUI inside your root manager.
 > **COPG Next is a fork of [COPG](https://github.com/AlirezaParsi/COPG), the original module by Alireza Parsi.**
 > The idea, the config format, the game catalog and much of the WebUI come from his work. COPG Next rewrites the native engine as open source (Apache-2.0) and adds new features. It does not include, copy or unlock the original's closed binaries or PRO features. For the official module, see [Alireza Parsi's repository](https://github.com/AlirezaParsi/COPG).
 
-## What it does
+> [!TIP]
+> **Want every original feature?** We recommend the original COPG with an official **COPG PRO** license from **[vendors.copg.my](https://vendors.copg.my)**. It unlocks the full original feature set (the license works with the original module, not with COPG Next) and directly supports Alireza Parsi, the developer who created COPG. 💜
 
-When you open an app from your list, COPG Next makes it believe it runs on a different phone: model, CPU, GPU, identifiers, SIM, location and region. The rest of the system and every other app keep seeing your real phone.
+---
 
-- **Per app.** Each game gets its own device and its own options.
-- **No reboot.** A change applies the next time the app starts.
-- **Off by default.** A fresh install touches no app until you add it.
+## ✨ Why COPG Next?
 
-## How it works
+When you open an app from your list, COPG Next makes it believe it runs on a different phone. Games that keep high-FPS modes, HD graphics or premium tiers for specific flagships can see one of those flagships instead. The rest of the system and every other app keep seeing your real phone.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**🔓 Fully open source**<br/>
+The native engine, the Java hook engine and the WebUI are all in this repo under Apache-2.0. No closed binaries.
+
+**🎯 Per app, nothing else**<br/>
+Each app gets its own device and options. Nothing is written to system partitions and no system service is patched.
+
+</td>
+<td width="50%" valign="top">
+
+**⚡ No reboot**<br/>
+A change applies the next time the app starts. Use **⋮ → Relaunch with profile** to apply it right away.
+
+**🧩 Driver-level GPU spoof**<br/>
+OpenGL ES, Vulkan, EGL and the vendor driver itself, with a [list of every read path](docs/GPU-HOOKS.md) and a log that shows which one each app used.
+
+</td>
+</tr>
+</table>
+
+---
+
+## ⚙️ How it works
 
 ```mermaid
 flowchart TD
@@ -41,133 +74,265 @@ flowchart TD
     F --> G
 ```
 
+<details>
+<summary><b>Step by step</b></summary>
+
+<br>
+
 1. **Zygote** is the Android process every app is forked from. **Zygisk** (Zygisk Next or ReZygisk) lets a module run code at the moment zygote creates a new app.
 2. COPG Next loads there. If the app is listed in `COPG.json`, it applies that app's profile **only inside that process**, before the app runs any of its own code.
 3. System properties are changed through private per-process copies (copy-on-write), and the fake `/proc/cpuinfo` is mounted only in the app's mount namespace.
 4. GPU strings are rewritten in the app's OpenGL ES and Vulkan calls. Identifiers, DRM, display, network and screenshot options go through a hook engine (LSPlant + ShadowHook) that is loaded **only** into apps that use them.
-5. Nothing is written to system partitions and no system service is patched. Remove an app from the list and it starts clean on its next launch.
+5. Remove an app from the list and it starts clean on its next launch.
 
-## Requirements
+</details>
+
+---
+
+## 🧰 Features
+
+> **Legend** — ✅ available and verified on a real phone · 🧪 implemented, not yet verified on a real phone · ⏳ planned (the editor keeps the tag when you import profiles from the original) · ❌ won't be done (reason given)
+
+<details open>
+<summary><b>🎯 Device &amp; hardware</b></summary>
+
+<br>
+
+| | Feature | Tag | Notes |
+|:---:|---|---|---|
+| ✅ | **Device profile** | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. |
+| ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Elite, 8 Elite Gen 5). Also **Lock CPU** mode. |
+| ✅ | **GPU** | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
+| ✅ | **System properties** | — | Property editor, private to each process (copy-on-write). |
+| ✅ | **Display** | `refresh=<hz>` `dpi=<n>` | Refresh rate and density the app reads. |
+| ⏳ | Sensors | — | |
+
+> The GPU spoof changes what the app *reads*. Your real GPU, its extensions and its performance stay the same.
+
+</details>
+
+<details>
+<summary><b>🧬 Identity</b></summary>
+
+<br>
+
+| | Feature | Tag | Notes |
+|:---:|---|---|---|
+| ✅ | **Android ID** | `aid=<16 hex>` | Derived from the profile, or an exact value. |
+| ✅ | **Boot ID** | — | Stable per app, new on each boot, or fixed. |
+| ✅ | **GSF ID and advertising ID** | — | Derived or fixed. |
+| ✅ | **Widevine / DRM** | `drm` | L1/L2/L3 level, deviceUniqueId and systemId. License servers still see the real level. |
+| ✅ | **IMEI, IMSI, ICCID** | `imei=` `imsi=` `iccid=` | With generators in the editor (valid Luhn IMEI). |
+| ✅ | **Wi‑Fi and Bluetooth MAC** | `wifimac=` `btmac=` | Locally administered random MACs from the editor. |
+| ⏳ | OAID | — | |
+| ❌ | Fake uptime | — | Moving the boot clock breaks the app's internal timers. |
+
+</details>
+
+<details>
+<summary><b>📡 Network, location &amp; region</b></summary>
+
+<br>
+
+| | Feature | Tag | Notes |
+|:---:|---|---|---|
+| ✅ | **SIM / carrier** | — | Country, carrier (MCC/MNC) and name, with a virtual SIM if you have none. |
+| ✅ | **Location** | — | Country, city (offline) or a point on the map. |
+| ✅ | **Region** | — | Language and time zone per app, linked to the country. |
+| ✅ | **Cell tower** | `cell=<lac>,<ci>` | Registered cell only. |
+| ✅ | **Per-app proxy** | `proxy=<host>-<port>` | Used by HttpURLConnection and OkHttp. Apps with their own network stack ignore it. |
+| ✅ | **Hide VPN** | `hidevpn` | The app sees no VPN transport and no tun/ppp interfaces. Traffic still goes through the VPN. |
+
+</details>
+
+<details>
+<summary><b>🔒 Privacy &amp; app behavior</b></summary>
+
+<br>
+
+| | Feature | Tag | Notes |
+|:---:|---|---|---|
+| ✅ | **Hide developer options and USB debugging** | `hidedev` | |
+| ✅ | **Hide mock location** | `mock` | |
+| ✅ | **Play Store install source** | `playsrc` | Does not get past PairIP. |
+| 🧪 | Allow screenshots | `allowss` | FLAG_SECURE is ignored inside the app. |
+| ⏳ | WebView canvas fingerprint | — | The User-Agent already follows the spoofed model. |
+| ❌ | Concurrent microphone | — | The system decides this, not the app. |
+
+</details>
+
+<details>
+<summary><b>🎛️ Comfort tweaks</b></summary>
+
+<br>
+
+| | Feature | Tag | Notes |
+|:---:|---|---|---|
+| ✅ | **Do Not Disturb, auto-brightness, keep screen on, stop logging** while a tagged game is open | original tags | Restored when you leave the game. |
+
+</details>
+
+---
+
+## 🎮 Included games &amp; devices
+
+<div align="center">
+
+| 📱 **29 device profiles** | 🕹️ **75-game catalog** |
+|---|---|
+| REDMAGIC 9 Pro and 11 Pro · Black Shark 4 and 5 Pro · ROG Phone 6D Ultimate and 8 · Xiaomi 11T Pro, 13, 13 Pro and 14 · OnePlus 8 Pro and 13 · Galaxy Z Fold5 and Tab S9 Ultra · Xperia 1 III · Legion Y700 · realme 15 Pro · Infinix GT 50 Pro · Mate 80 Pro Max · Pixel 9 and 10 lineup · **This phone** · **Random profile** | Call of Duty: Mobile · PUBG Mobile · Free Fire · Mobile Legends · Honor of Kings · Arena of Valor · Wild Rift · Delta Force · Arena Breakout · Fortnite · Brawl Stars · EA Sports FC Mobile · _and many more_. All off until you enable them. |
+
+</div>
+
+> Extra FPS or graphics options depend on each game and its servers. COPG Next does not guarantee them.
+
+---
+
+## 🖼️ Screenshots
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/devices.jpg" alt="Device library" />
+      <br><sub><b>Library</b> · Devices</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/editor.jpg" alt="Package editor" />
+      <br><sub><b>Editor</b> · Per-app profile</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/hardware.jpg" alt="CPU and GPU spoof" />
+      <br><sub><b>Hardware</b> · CPU &amp; GPU</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/settings.jpg" alt="Settings" />
+      <br><sub><b>Settings</b> · Theme &amp; tools</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## 📦 Install
+
+### 📋 Requirements
 
 | | You need |
 |---|---|
 | **Android** | 10 or newer. Identifiers and region need Android 12+. |
 | **Architecture** | ARM64 (`arm64-v8a`). The GPU and identifier engine is 64-bit only. |
-| **Root** | KernelSU, APatch or Magisk. Only one of them installed. |
-| **Zygisk** | [Zygisk Next](https://github.com/Dr-TSNG/ZygiskNext) or [ReZygisk](https://github.com/PerformanC/ReZygisk). On Magisk, the built-in Zygisk must be **off**. |
-| **WebUI** | A manager with WebUI support: KernelSU, APatch, or [KsuWebUI](https://github.com/5ec1cff/KsuWebUIStandalone) / [MMRL](https://github.com/MMRLApp/MMRL) on Magisk. |
+| **Root** | ![KernelSU](https://img.shields.io/badge/KernelSU-7D4698?style=flat) ![APatch](https://img.shields.io/badge/APatch-4285F4?style=flat) ![Magisk](https://img.shields.io/badge/Magisk-00B39B?style=flat) — only one of them installed. |
+| **Zygisk** | [Zygisk Next](https://github.com/Dr-TSNG/ZygiskNext) or [ReZygisk](https://github.com/PerformanC/ReZygisk). |
+| **WebUI** | KernelSU or APatch manager, or [KsuWebUI](https://github.com/5ec1cff/KsuWebUIStandalone) / [MMRL](https://github.com/MMRLApp/MMRL) on Magisk. |
 
-## Install
+> [!IMPORTANT]
+> On Magisk, the built-in Zygisk must be **off**. Use Zygisk Next or ReZygisk instead.
+
+### 🚀 Steps
 
 1. Download the ZIP from the [latest release](https://github.com/kevxngg/COPG-Next/releases/latest).
-2. Flash it from your root manager (not from recovery).
-3. Reboot.
+2. Flash it from your root manager → **Modules → Install from storage** (not from recovery).
+3. **Reboot.**
 4. Open the module's WebUI, go to **Library → Packages → Add**, pick the app and assign it a device.
 5. Tap **⋮ → Relaunch with profile** to apply it.
 
-The installer checks your setup and **stops with a clear message** if something is missing: recovery mode, Android older than 10, more than one root solution, Zygisk Next / ReZygisk not active (or Magisk's built-in Zygisk still on). It also detects the CPU architecture to install the right controller.
+<details>
+<summary><b>What the installer checks</b></summary>
 
-**Updates** show up in your root manager (KernelSU, APatch or Magisk) like any other module update, so you don't need to download the ZIP by hand.
+<br>
 
-The module ID is `COPG`, so it **replaces the original COPG** instead of installing next to it. Updating keeps your config, your custom CPUs and the photo cache.
+The installer **stops with a clear message** if something is missing: recovery mode, Android older than 10, more than one root solution, Zygisk Next / ReZygisk not active, or Magisk's built-in Zygisk still on. It also detects the CPU architecture to install the right controller.
 
-## Features
+</details>
 
-| Status | Meaning |
-|:---:|---|
-| ✅ | Available and verified on a real phone |
-| 🧪 | Implemented, not yet verified on a real phone |
-| ⏳ | Planned. The editor keeps the tag when you import profiles from the original |
-| ❌ | Won't be done (reason given) |
+> 🔄 **Updates** show up in your root manager like any other module update. The module ID is `COPG`, so it **replaces the original COPG** instead of installing next to it, and updating keeps your config, your custom CPUs and the photo cache.
 
-### Device and hardware
+---
 
-| | Feature | Tag | Notes |
-|:---:|---|---|---|
-| ✅ | Device profile | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. |
-| ✅ | CPU | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Elite, 8 Elite Gen 5). Also **Lock CPU** mode. |
-| ✅ | GPU | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver itself ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
-| ✅ | System properties | — | Property editor, private to each process (copy-on-write). |
-| ✅ | Display | `refresh=<hz>` `dpi=<n>` | Refresh rate and density the app reads. |
-| ⏳ | Sensors | — | |
+## 🖥️ WebUI
 
-> The GPU spoof changes what the app *reads*. Your real GPU, its extensions and its performance stay the same.
+A no-reboot control panel built into the module. On **KernelSU** and **APatch** it opens straight from the manager.
 
-### Identity
+- 🏠 **Home** — module, Zygisk, root and kernel status, and profile count.
+- 📋 **Library** — devices and packages with search, brand filters and sorting. **Share** a device as a JSON file and **import** it on another phone (serials and Android ID are left out).
+- ⋮ **Per-app actions** — edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
+- 🎨 **Settings** — light, dark or AMOLED theme, accent color (including a neutral Graphite), 8 languages, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
 
-| | Feature | Tag | Notes |
-|:---:|---|---|---|
-| ✅ | Android ID | `aid=<16 hex>` | Derived from the profile, or an exact value. |
-| ✅ | Boot ID | — | Stable per app, new on each boot, or fixed. |
-| ✅ | GSF ID and advertising ID | — | Derived or fixed. |
-| ✅ | Widevine / DRM | `drm` | L1/L2/L3 level, deviceUniqueId and systemId. License servers still see the real level. |
-| ✅ | IMEI, IMSI, ICCID | `imei=` `imsi=` `iccid=` | With generators in the editor (valid Luhn IMEI). |
-| ✅ | Wi‑Fi and Bluetooth MAC | `wifimac=` `btmac=` | Locally administered random MACs from the editor. |
-| ⏳ | OAID | — | |
-| ❌ | Fake uptime | — | Moving the boot clock breaks the app's internal timers. |
+<details>
+<summary><b>⚙️ Advanced — edit profiles by hand</b></summary>
 
-### Network, location and region
+<br>
 
-| | Feature | Tag | Notes |
-|:---:|---|---|---|
-| ✅ | SIM / carrier | — | Country, carrier (MCC/MNC) and name, with a virtual SIM if you have none. |
-| ✅ | Location | — | Country, city (offline) or a point on the map. |
-| ✅ | Region | — | Language and time zone per app, linked to the country. |
-| ✅ | Cell tower | `cell=<lac>,<ci>` | Registered cell only. |
-| ✅ | Per-app proxy | `proxy=<host>-<port>` | Used by HttpURLConnection and OkHttp. Apps with their own network stack ignore it. |
-| ✅ | Hide VPN | `hidevpn` | The app sees no VPN transport and no tun/ppp interfaces. Traffic still goes through the VPN. |
+The WebUI is the recommended way, but you can also edit `/data/adb/modules/COPG/COPG.json` directly:
 
-### Privacy and app behavior
+```json
+{
+  "PACKAGES_REDMAGIC_11_PRO": [
+    "com.example.game:cpu=sd8elite_g5:gpu=adreno840"
+  ],
+  "PACKAGES_REDMAGIC_11_PRO_DEVICE": {
+    "BRAND": "REDMAGIC",
+    "MODEL": "NX809J",
+    "FINGERPRINT": "REDMAGIC/NX809J-UN/NX809J:16/..."
+  }
+}
+```
 
-| | Feature | Tag | Notes |
-|:---:|---|---|---|
-| ✅ | Hide developer options and USB debugging | `hidedev` | |
-| ✅ | Hide mock location | `mock` | |
-| ✅ | Play Store install source | `playsrc` | Does not get past PairIP. |
-| ✅ | Do Not Disturb, auto-brightness, keep screen on, stop logging while playing | original tags | |
-| 🧪 | Allow screenshots | `allowss` | FLAG_SECURE is ignored inside the app. |
-| ⏳ | WebView canvas fingerprint | — | The User-Agent already follows the spoofed model. |
-| ❌ | Concurrent microphone | — | The system decides this, not the app. |
+Package **tags** are colon suffixes; each one is listed in the [features](#-features) tables above.
 
-## Included games and devices
+</details>
 
-**29 device profiles**: REDMAGIC 9 Pro and 11 Pro, Black Shark 4 and 5 Pro, ASUS ROG Phone 6D Ultimate and 8, Xiaomi 11T Pro, 13, 13 Pro and 14, OnePlus 8 Pro and 13, Samsung Galaxy Z Fold5 and Tab S9 Ultra, Sony Xperia 1 III, Lenovo Legion Y700, realme 15 Pro, Infinix GT 50 Pro, Huawei Mate 80 Pro Max and the Google Pixel 9 and 10 lineup, plus **This phone** and **Random profile**.
+---
 
-**75-game catalog** from the original, all off until you enable them: Call of Duty: Mobile, PUBG Mobile and New State, Free Fire, Mobile Legends, Honor of Kings, Arena of Valor, Wild Rift, Delta Force, Arena Breakout, Fortnite, Wuthering Waves, Brawl Stars, EA Sports FC Mobile and many more.
+## ❓ FAQ
 
-Extra FPS or graphics options depend on each game and its servers. COPG Next does not guarantee them.
-
-## WebUI
-
-- **Home**: module, Zygisk, root and kernel status, and profile count.
-- **Library**: devices and packages with search, brand filters and sorting. **Share** a device as a JSON file and **import** it on another phone (serials and Android ID are left out).
-- **Per-app actions** (⋮): edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
-- **Settings**: light, dark or AMOLED theme, accent color (including a neutral Graphite), 8 languages, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
-
-## FAQ
-
-**Do I need to reboot after changing a profile?**
+<details>
+<summary><b>🔁 Do I need to reboot after changing a profile?</b></summary>
+<br>
 No. Close and reopen the app, or use ⋮ → Relaunch with profile. A reboot is only needed after installing or updating the module.
+</details>
 
-**Is it undetectable by anti-cheats?**
-No promise. The hook engine only loads into apps that use GPU, identifier, DRM or network options.
+<details>
+<summary><b>🛡️ Is it undetectable by anti-cheats?</b></summary>
+<br>
+No promise. The hook engine only loads into apps that use GPU, identifier, DRM or network options. Games with strict anti-cheats are at your own risk.
+</details>
 
-**Does it work alongside LSPosed or Vector?**
-GPU spoofing and everything that doesn't need Java hooks, yes. If LSPosed/Vector already hooks ART in the same app, COPG's Java engine steps aside so the app doesn't hang: DRM, display, IMEI/MAC, proxy, Hide VPN and screenshots won't apply in that app. Remove the app from your Xposed modules' scope if you need them. Games with strict anti-cheats are at your own risk.
+<details>
+<summary><b>🧩 Does it work alongside LSPosed or Vector?</b></summary>
+<br>
+GPU spoofing and everything that doesn't need Java hooks, yes. If LSPosed/Vector already hooks ART in the same app, COPG's Java engine steps aside so the app doesn't hang: DRM, display, IMEI/MAC, proxy, Hide VPN and screenshots won't apply in that app. Remove the app from your Xposed modules' scope if you need them.
+</details>
 
-**I enabled GPU spoofing but the game still shows my real GPU.**
-Some games save the GPU the first time they run. Clear the game's data (or just its device-info cache) after turning the spoof on. To see where a game reads the GPU, run `adb logcat -s COPGEngine` while it starts; see the [GPU hook point list](docs/GPU-HOOKS.md).
+<details>
+<summary><b>🎨 I enabled GPU spoofing but the game still shows my real GPU.</b></summary>
+<br>
+Some games save the GPU the first time they run. Clear the game's data (or just its device-info cache) after turning the spoof on. To see where a game reads the GPU, run <code>adb logcat -s COPGEngine</code> while it starts; see the <a href="docs/GPU-HOOKS.md">GPU hook point list</a>.
+</details>
 
-**I enabled GPU spoofing and the game crashes or looks wrong.**
+<details>
+<summary><b>💥 I enabled GPU spoofing and the game crashes or looks wrong.</b></summary>
+<br>
 The game may be enabling features of the other GPU that your driver lacks. Turn the option off or try another model.
+</details>
 
-**Does it include the original's PRO features?**
-No. COPG Next has its own engine. What's still missing is marked above and in the [comparison with the original](docs/UPSTREAM-COMPATIBILITY.md).
+<details>
+<summary><b>💎 Does it include the original's PRO features?</b></summary>
+<br>
+No. COPG Next has its own engine. What's still missing is marked above and in the <a href="docs/UPSTREAM-COMPATIBILITY.md">comparison with the original</a>. If you want the original PRO features, get the official <b>COPG PRO</b> license at <a href="https://vendors.copg.my">vendors.copg.my</a>; it also supports the original developer.
+</details>
 
-**Will it work on my ROM?**
+<details>
+<summary><b>📱 Will it work on my ROM?</b></summary>
+<br>
 It's tested on ARM64 with Android 13 and 16, KernelSU and Zygisk Next. Other setups may work but aren't certified.
+</details>
 
-## Building from source
+---
+
+## 🛠️ Building from source
 
 Releases are built by GitHub Actions. To build or work on it yourself, see the [development guide](DEVELOPMENT.md) and [native sources](NATIVE-SOURCES.md) (Android NDK, CMake 3.28+, JDK 17 and SDK 36). The WebUI and its tests need no npm packages:
 
@@ -175,13 +340,35 @@ Releases are built by GitHub Actions. To build or work on it yourself, see the [
 node --test tests/*.test.cjs
 ```
 
-## Credits and license
+---
 
-- **[Alireza Parsi](https://github.com/AlirezaParsi)**: author of COPG, the original module this project comes from.
-- **[kevxngg](https://github.com/kevxngg)**: COPG Next maintainer, open engine and new features.
+## 🙏 Credits &amp; license
+
+| | |
+|---|---|
+| **[Alireza Parsi](https://github.com/AlirezaParsi)** | Author of COPG, the original module this project comes from. Support him with a [COPG PRO license](https://vendors.copg.my). |
+| **[kevxngg](https://github.com/kevxngg)** | COPG Next maintainer, open engine and new features. |
 
 Code is licensed under [Apache-2.0](LICENSE). The hook engine bundles LSPlant (LGPL-3.0, as a separate library), ShadowHook (MIT) and xDL (MIT); full notices are in [engine/NOTICE.md](engine/NOTICE.md) and [NOTICE.txt](NOTICE.txt). Phone photos and app icons belong to their owners ([sources](webroot/images/phones/SOURCES.md)).
 
 The [archived documentation of the original](docs/UPSTREAM.md) describes a different version and its services; it is not a promise of COPG Next.
 
-Bugs and ideas: [open an issue](https://github.com/kevxngg/COPG-Next/issues).
+---
+
+## 📈 Star history
+
+<div align="center">
+
+[![Star History Chart](https://api.star-history.com/svg?repos=kevxngg/COPG-Next&type=Date)](https://star-history.com/#kevxngg/COPG-Next&Date)
+
+</div>
+
+---
+
+<div align="center">
+
+**If COPG Next helped your games or apps, drop a ⭐ — it really helps!**
+
+[🐞 Report a bug](https://github.com/kevxngg/COPG-Next/issues) · [📦 Releases](https://github.com/kevxngg/COPG-Next/releases) · [📝 Changelog](changelog.md)
+
+</div>
