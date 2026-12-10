@@ -524,4 +524,13 @@ I18N.register('es', {
   upd_group_photos: "Fotos de teléfonos",
   upd_group_cpus: "CPU",
   upd_group_gpus: "GPU",
+  upd_updates_one: "1 perfil corregido",
+  upd_updates_other: "{n} perfiles corregidos",
+  upd_removals_one: "1 perfil retirado",
+  upd_removals_other: "{n} perfiles retirados",
+  upd_group_updates: "Perfiles corregidos",
+  upd_group_removals: "Perfiles retirados (se quitarán)",
+  upd_group_updates_done: "Perfiles actualizados",
+  upd_group_removals_done: "Perfiles quitados",
+  upd_optional_hint: "Desmarca lo que quieras dejar como está.",
 });

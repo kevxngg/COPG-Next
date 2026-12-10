@@ -357,4 +357,13 @@ I18N.register('th', {
   upd_group_photos: "รูปโทรศัพท์",
   upd_group_cpus: "CPU",
   upd_group_gpus: "GPU",
+  upd_updates_one: "แก้ไขโปรไฟล์ 1 รายการ",
+  upd_updates_other: "แก้ไขโปรไฟล์ {n} รายการ",
+  upd_removals_one: "เลิกใช้โปรไฟล์ 1 รายการ",
+  upd_removals_other: "เลิกใช้โปรไฟล์ {n} รายการ",
+  upd_group_updates: "โปรไฟล์ที่แก้ไข",
+  upd_group_removals: "โปรไฟล์ที่เลิกใช้ (จะถูกลบ)",
+  upd_group_updates_done: "โปรไฟล์ที่อัปเดตแล้ว",
+  upd_group_removals_done: "โปรไฟล์ที่ลบแล้ว",
+  upd_optional_hint: "ยกเลิกเครื่องหมายรายการที่ต้องการคงไว้",
 });

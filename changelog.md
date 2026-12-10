@@ -2,6 +2,16 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## v0.0.5
+*Corrected and retired profiles reach phones online, with the user's say on each one.*
+
+### New
+*   **Corrected and retired profiles:** online content can now also fix a profile with a wrong value, or retire one. The list shows them under **Corrected profiles** (with the fields that change) and **Retired profiles**, each with a checkbox. A correction is only offered when the phone's profile is still exactly a version the repo published, so your own edits are never overwritten; a retired profile is only offered when you never edited it and no app is assigned to it. Untick anything you want to keep as it is and it won't be offered again.
+
+### Fixes
+*   **Library search bar:** while scrolling, cards no longer show through the gaps around the search bar and the brand filters.
+*   **Settings → Check now** fits on one line on phone screens.
+
 ## v0.0.4
 *Online content now reaches every phone, with or without curl; a Check now button; and four new flagship profiles.*
 

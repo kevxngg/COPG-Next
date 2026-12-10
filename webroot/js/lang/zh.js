@@ -357,4 +357,13 @@ I18N.register('zh', {
   upd_group_photos: "手机照片",
   upd_group_cpus: "CPU",
   upd_group_gpus: "GPU",
+  upd_updates_one: "1 个已修正的配置",
+  upd_updates_other: "{n} 个已修正的配置",
+  upd_removals_one: "1 个已停用的配置",
+  upd_removals_other: "{n} 个已停用的配置",
+  upd_group_updates: "已修正的配置",
+  upd_group_removals: "已停用的配置（将被删除）",
+  upd_group_updates_done: "已更新的配置",
+  upd_group_removals_done: "已删除的配置",
+  upd_optional_hint: "取消勾选想保持不变的项目。",
 });

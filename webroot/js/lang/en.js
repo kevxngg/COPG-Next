@@ -525,4 +525,13 @@ I18N.register('en', {
   upd_group_photos: "Phone photos",
   upd_group_cpus: "CPUs",
   upd_group_gpus: "GPUs",
+  upd_updates_one: "1 corrected profile",
+  upd_updates_other: "{n} corrected profiles",
+  upd_removals_one: "1 retired profile",
+  upd_removals_other: "{n} retired profiles",
+  upd_group_updates: "Corrected profiles",
+  upd_group_removals: "Retired profiles (will be removed)",
+  upd_group_updates_done: "Updated profiles",
+  upd_group_removals_done: "Removed profiles",
+  upd_optional_hint: "Uncheck anything you want to keep as it is.",
 });

@@ -94,16 +94,16 @@ test('every content check asks GitHub for fresh files, not its 5-minute CDN cach
   assert.notEqual(urls.find(u=>u.split('?')[0]===a.split('?')[0]),a,'each check uses a new cache key');
 });
 
-function settingsHarness(remote){
+function settingsHarness(remote,opts={}){
   const nodes={},toasts=[],opened=[],store={'copg-content-last':String(Date.now()),'copg-content-auto':'0'};
-  const node=id=>nodes[id]||(nodes[id]={id,textContent:'',hidden:false,attrs:{},handlers:{},checked:false,disabled:false,innerHTML:'',
+  const node=id=>nodes[id]||(nodes[id]={id,textContent:'',hidden:false,attrs:{},handlers:{},checked:false,disabled:false,innerHTML:'',dataset:{},
     setAttribute(k,v){this.attrs[k]=String(v);},getAttribute(k){return Object.hasOwn(this.attrs,k)?this.attrs[k]:null;},removeAttribute(k){delete this.attrs[k];},
     addEventListener(e,f){this.handlers[e]=f;},appendChild(){},append(){},prepend(){},replaceChildren(){},insertAdjacentHTML(){},querySelector(){return null;},classList:{toggle(){},add(){},remove(){}}});
   const c={console,setTimeout:()=>0,clearTimeout(){},
     localStorage:{getItem:k=>Object.hasOwn(store,k)?store[k]:null,setItem:(k,v)=>{store[k]=String(v);}},
-    document:{getElementById:node,createElement:()=>node('x'+Math.random()),body:{insertAdjacentHTML(){}}},
+    document:{getElementById:node,createElement:()=>node('x'+Math.random()),body:{insertAdjacentHTML(){}},querySelectorAll:sel=>(opts.checks||[]).filter(cb=>sel.includes('"'+cb.dataset.kind+'"'))},
     I18N:{t:k=>k},showToast:m=>toasts.push(m),openSheet:id=>opened.push(id),closeSheet(){},
-    COPG:{checkRemoteContent:remote}};
+    COPG:{checkRemoteContent:remote,applyRemoteContent:opts.apply}};
   c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('webroot/js/content-updates.js','utf8'),c);
   return {c,node,toasts,opened,store};
 }
@@ -146,3 +146,49 @@ test('the Java fetcher only accepts https and checks the final URL',()=>{
   assert.match(src,/CREATE_NEW/);assert.match(src,/deleteIfExists\(part\)/);
   assert.match(fs.readFileSync('.github/workflows/json.yml','utf8'),/cp build\/runtime\/fetch\.dex module\/runtime\/fetch\.dex/);
 });
+
+const OLD={NAME:'Phone',MODEL:'M1',DEVICE:'old'},NEW={NAME:'Phone',MODEL:'M1',DEVICE:'new'};
+test('a corrected profile is offered only when the phone still has a published version',()=>{
+  const COPG=setup();
+  const remote={config:{PACKAGES_P_DEVICE:NEW,PACKAGES_Q_DEVICE:NEW,PACKAGES_R_DEVICE:NEW},history:{updates:{PACKAGES_P_DEVICE:[OLD],PACKAGES_Q_DEVICE:[OLD],PACKAGES_R_DEVICE:[OLD],PACKAGES_GONE_DEVICE:[OLD]}}};
+  const local={config:{PACKAGES_P_DEVICE:{DEVICE:'old',MODEL:'M1',NAME:'Phone'},PACKAGES_P:['com.game'],   // same version, other key order
+    PACKAGES_Q_DEVICE:{...OLD,DEVICE:'mine'},                                                             // edited by the user
+    PACKAGES_R_DEVICE:{...NEW}},games:[],photos:[],cpus:[],gpus:[]};                                      // already current
+  const d=JSON.parse(JSON.stringify(COPG.contentDiff(local,remote)));
+  assert.deepEqual(d.updates.map(x=>[x.key,x.fields]),[['PACKAGES_P_DEVICE',['DEVICE']]]);
+  assert.equal(d.total,1);assert.match(d.signature,/v:PACKAGES_P_DEVICE:/);
+});
+test('a retired profile is offered for removal only unedited and with no apps assigned',()=>{
+  const COPG=setup();
+  const history={retired:{PACKAGES_A_DEVICE:{versions:[OLD]},PACKAGES_B_DEVICE:{versions:[OLD]},PACKAGES_C_DEVICE:{versions:[OLD]},PACKAGES_D_DEVICE:{versions:[OLD]},PACKAGES_THISDEVICE_DEVICE:{versions:[OLD]}}};
+  const local={config:{PACKAGES_A_DEVICE:{...OLD},PACKAGES_A:[],
+    PACKAGES_B_DEVICE:{...OLD},PACKAGES_B:['com.game'],      // apps assigned
+    PACKAGES_C_DEVICE:{...OLD,NAME:'Renamed'},               // edited
+    PACKAGES_D_DEVICE:{...OLD},PACKAGES_THISDEVICE_DEVICE:{...OLD}},games:[],photos:[],cpus:[],gpus:[]};
+  const d=JSON.parse(JSON.stringify(COPG.contentDiff(local,{config:{PACKAGES_D_DEVICE:OLD},history})));   // D is still published
+  assert.deepEqual(d.removals.map(x=>x.key),['PACKAGES_A_DEVICE']);
+  const none=JSON.parse(JSON.stringify(COPG.contentDiff(local,{config:null,history})));                 // repo config unreadable
+  assert.deepEqual(none.removals,[]);
+});
+test('only ticked corrections and removals are applied; unticked ones are not offered again',async()=>{
+  const diff=()=>({devices:[],games:[],photos:[],cpus:[],gpus:[],updates:[{key:'PACKAGES_A_DEVICE',name:'A',version:'1'},{key:'PACKAGES_B_DEVICE',name:'B',version:'2'}],removals:[{key:'PACKAGES_C_DEVICE',name:'C'}],total:3,signature:'s'});
+  const checks=[{checked:true,dataset:{kind:'updates',key:'PACKAGES_A_DEVICE'}},{checked:false,dataset:{kind:'updates',key:'PACKAGES_B_DEVICE'}},{checked:false,dataset:{kind:'removals',key:'PACKAGES_C_DEVICE'}}];
+  const applied=[];
+  const h=settingsHarness(async()=>({remote:{},diff:diff()}),{checks,apply:async p=>{applied.push(p.diff);return {updates:p.diff.updates.map(x=>x.name),removals:[],total:1};}});
+  await h.c.ContentUpdates.check(true);h.c.ContentUpdates.show();
+  await h.node('updatesAction').onclick();
+  assert.deepEqual(applied[0].updates.map(x=>x.key),['PACKAGES_A_DEVICE']);
+  assert.deepEqual(applied[0].removals,[]);
+  assert.deepEqual(JSON.parse(h.store['copg-content-declined']).sort(),['r:PACKAGES_C_DEVICE','v:PACKAGES_B_DEVICE:2']);
+  checks[0].checked=false;   // the next check no longer lists B or C
+  await h.c.ContentUpdates.check(true);h.c.ContentUpdates.show();
+  await h.node('updatesAction').onclick();
+  assert.equal(applied.length,1,'nothing left ticked: nothing applied');
+});
+test('the published profile history matches COPG.json',()=>{
+  const cfg=JSON.parse(fs.readFileSync('module/COPG.json','utf8')),hist=JSON.parse(fs.readFileSync('module/profile-history.json','utf8'));
+  const canon=v=>JSON.stringify(v,Object.keys(v).sort());
+  for(const [k,prev] of Object.entries(hist.updates)){assert.ok(cfg[k],k+' must still be published');for(const p of prev)assert.notEqual(canon(p),canon(cfg[k]),k+' lists its current version');}
+  for(const [k,e] of Object.entries(hist.retired)){assert.ok(!cfg[k],k+' is retired but still published');assert.ok(e.versions.length,k);}
+});
+test('every language has the corrected / retired profile texts',()=>{for(const f of fs.readdirSync('webroot/js/lang')){const s=fs.readFileSync('webroot/js/lang/'+f,'utf8');for(const k of ['upd_updates_one','upd_updates_other','upd_removals_one','upd_removals_other','upd_group_updates','upd_group_removals','upd_group_updates_done','upd_group_removals_done','upd_optional_hint'])assert.match(s,new RegExp('\\b'+k+': "[^"]+"'),f+' '+k);}});

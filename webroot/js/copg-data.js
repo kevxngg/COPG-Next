@@ -1088,10 +1088,11 @@
   /* ─── Online content updates ───
      When the WebUI opens, compare the published repo with this phone and offer
      what's new: device profiles, catalog games, phone photos, CPU and GPU models.
-     Only additions are applied; local profiles, tags and custom models are kept.
+     Additions are applied as they are; a corrected or retired profile only with the
+     user's tick (see profileUpdates/profileRemovals). Tags and custom models are kept.
      Every remote value is validated before it reaches a path or a file. */
   const REMOTE_BASE='https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/';
-  const REMOTE_FILES={config:'module/COPG.json',list:'module/list.json',catalog:'webroot/data/package-presets.json',photos:'webroot/data/phone-photos.json',cpu:'module/CPU/manifest.json',gpu:'module/GPU/manifest.json'};
+  const REMOTE_FILES={config:'module/COPG.json',list:'module/list.json',catalog:'webroot/data/package-presets.json',photos:'webroot/data/phone-photos.json',cpu:'module/CPU/manifest.json',gpu:'module/GPU/manifest.json',history:'module/profile-history.json'};
   const CONTENT_LIMITS={photoBytes:307200,cpuBytes:262144,photos:60,cpus:20,gpus:20};
   const PHOTO_SRC=/^images\/phones\/[a-z0-9][a-z0-9-]{0,80}\.webp$/;
   const MODEL_KEY=/^[a-z0-9_]{1,32}$/;
@@ -1110,9 +1111,40 @@
     return out;
   }
   function validCpuinfo(text){const s=String(text||'');return s.length>0&&s.length<=CONTENT_LIMITS.cpuBytes&&!/\u0000/.test(s)&&/(^|\n)\s*processor\s*:/i.test(s)&&/(^|\n)Hardware\s*:/i.test(s);}
+  /* Corrected and retired profiles (module/profile-history.json). The repo keeps every
+     earlier published version of a profile it corrects or retires. A phone's profile
+     is only touched when it is exactly one of those versions, so a profile the user
+     edited is never overwritten, and a retired one is only offered for removal when
+     no app is assigned to it. */
+  const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':isPlainObject(v)?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
+  const sameProfile=(a,b)=>isPlainObject(a)&&isPlainObject(b)&&canon(a)===canon(b);
+  const isDeviceKey=k=>typeof k==='string'&&/^PACKAGES_[A-Z0-9_().-]{1,60}_DEVICE$/.test(k)&&k!=='PACKAGES_THISDEVICE_DEVICE';
+  const hashText=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36);};
+  function profileUpdates(local,remote){
+    const out=[],hist=isPlainObject(remote.history)?remote.history:{},cfg=isPlainObject(remote.config)?remote.config:{},mine=isPlainObject(local.config)?local.config:{};
+    for(const [key,prev] of Object.entries(isPlainObject(hist.updates)?hist.updates:{})){
+      if(!isDeviceKey(key)||!Array.isArray(prev)||!validCatalogDevice(cfg[key])||!isPlainObject(mine[key]))continue;
+      if(sameProfile(mine[key],cfg[key])||!prev.some(p=>sameProfile(mine[key],p)))continue;
+      const fields=[...new Set([...Object.keys(mine[key]),...Object.keys(cfg[key])])].filter(f=>canon(mine[key][f])!==canon(cfg[key][f])).sort();
+      out.push({key,name:String(cfg[key].NAME||cfg[key].MODEL||key.slice(9,-7)).slice(0,80),fields,version:hashText(canon(cfg[key]))});
+    }
+    return out;
+  }
+  function profileRemovals(local,remote){
+    const out=[],hist=isPlainObject(remote.history)?remote.history:{},cfg=isPlainObject(remote.config)?remote.config:{},mine=isPlainObject(local.config)?local.config:{};
+    if(!isPlainObject(remote.config))return out;                     // can't tell it's really gone
+    for(const [key,entry] of Object.entries(isPlainObject(hist.retired)?hist.retired:{})){
+      if(!isDeviceKey(key)||!isPlainObject(entry)||!Array.isArray(entry.versions)||Object.hasOwn(cfg,key)||!isPlainObject(mine[key]))continue;
+      const group=mine[key.slice(0,-7)];
+      if(Array.isArray(group)&&group.length)continue;                 // apps assigned: keep it
+      if(!entry.versions.some(p=>sameProfile(mine[key],p)))continue;   // edited by the user: keep it
+      out.push({key,name:String(mine[key].NAME||mine[key].MODEL||key.slice(9,-7)).slice(0,80)});
+    }
+    return out;
+  }
   /* What the remote repo has that this phone doesn't (pure; tested). */
   function contentDiff(local,remote){
-    const out={devices:[],games:[],photos:[],cpus:[],gpus:[]};
+    const out={devices:[],games:[],photos:[],cpus:[],gpus:[],updates:profileUpdates(local,remote),removals:profileRemovals(local,remote)};
     for(const [key,value] of Object.entries(isPlainObject(remote.config)?remote.config:{}))
       if(key.startsWith('PACKAGES_')&&key.endsWith('_DEVICE')&&validCatalogDevice(value)&&!Object.hasOwn(local.config||{},key))out.devices.push({key,name:String(value.NAME||value.MODEL||key.slice(9,-7)).slice(0,80)});
     const games=new Set(local.games||[]);
@@ -1126,8 +1158,8 @@
       if(isPlainObject(r)&&MODEL_KEY.test(r.key||'')&&typeof r.name==='string'&&r.name.trim()&&r.name.length<=120&&!cpus.has(r.key)&&out.cpus.length<CONTENT_LIMITS.cpus){cpus.add(r.key);out.cpus.push({key:r.key,name:r.name});}
     const gpus=new Set(local.gpus||[]),gpuRows=Array.isArray(remote.gpu)?remote.gpu:Array.isArray(remote.gpu?.models)?remote.gpu.models:[];
     for(const r of gpuRows){const g=cleanRemoteGpu(r);if(g&&!gpus.has(g.key)&&out.gpus.length<CONTENT_LIMITS.gpus){gpus.add(g.key);out.gpus.push(g);}}
-    out.total=out.devices.length+out.games.length+out.photos.length+out.cpus.length+out.gpus.length;
-    out.signature=[...out.devices.map(x=>'d:'+x.key),...out.games.map(x=>'g:'+x.package),...out.photos.map(x=>'p:'+x.src),...out.cpus.map(x=>'c:'+x.key),...out.gpus.map(x=>'u:'+x.key)].sort().join('|');
+    out.total=out.devices.length+out.games.length+out.photos.length+out.cpus.length+out.gpus.length+out.updates.length+out.removals.length;
+    out.signature=[...out.updates.map(x=>'v:'+x.key+':'+x.version),...out.removals.map(x=>'r:'+x.key),...out.devices.map(x=>'d:'+x.key),...out.games.map(x=>'g:'+x.package),...out.photos.map(x=>'p:'+x.src),...out.cpus.map(x=>'c:'+x.key),...out.gpus.map(x=>'u:'+x.key)].sort().join('|');
     return out;
   }
   /* Only downloaders that verify TLS certificates: the WebView's fetch, then curl
@@ -1165,7 +1197,7 @@
   async function checkRemoteContent(){
     const remote={};
     await Promise.all(Object.entries(REMOTE_FILES).map(async([k,rel])=>{try{remote[k]=await fetchRemoteAny(rel);}catch(e){remote[k]=null;}}));
-    if(!remote.config&&!remote.catalog&&!remote.photos&&!remote.cpu&&!remote.gpu)throw Error('offline');
+    if(!remote.config&&!remote.catalog&&!remote.photos&&!remote.cpu&&!remote.gpu&&!remote.history)throw Error('offline');
     await loadPackageCatalog();
     const local={config,games:[...packageCatalog.keys()],photos:await localPhotoIndex(),cpus:(await getCpuModels()).map(m=>m.key),gpus:(await localGpuRows()).map(r=>r&&r.key)};
     return {remote,diff:contentDiff(local,remote)};
@@ -1195,10 +1227,23 @@
   /* Apply a diff from checkRemoteContent(). Returns what was actually added. */
   async function applyRemoteContent(check){
     if(!hasBridge())return {preview:true};
-    const {remote,diff}=check,done={devices:[],games:[],photos:[],cpus:[],gpus:[]},q=s=>"'"+shq(s)+"'";
+    const {remote,diff}=check,done={devices:[],games:[],photos:[],cpus:[],gpus:[],updates:[],removals:[]},q=s=>"'"+shq(s)+"'";
     if((diff.devices.length||diff.games.length)&&remote.config&&remote.catalog){
       await syncFromGitHub({config:remote.config,list:isPlainObject(remote.list)?remote.list:{},catalog:remote.catalog});
       done.devices=diff.devices.map(x=>x.name);done.games=diff.games.map(x=>x.name);
+    }
+    if((diff.updates.length||diff.removals.length)&&remote.config&&remote.history){
+      // Re-check against the config as it is now: the user may have edited or assigned meanwhile.
+      ensureMutable();
+      const now={config};
+      const ups=profileUpdates(now,remote).filter(u=>diff.updates.some(d=>d.key===u.key));
+      const rms=profileRemovals(now,remote).filter(r=>diff.removals.some(d=>d.key===r.key));
+      for(const u of ups)config[u.key]=JSON.parse(JSON.stringify(remote.config[u.key]));
+      for(const r of rms)deleteDevice(r.key);   // only reached with no apps assigned
+      if(ups.length||rms.length){
+        await save();
+        done.updates=ups.map(x=>x.name);done.removals=rms.map(x=>x.name);
+      }
     }
     if(diff.cpus.length){
       const files=[],added=[];
@@ -1230,7 +1275,7 @@
         done.photos=added.map(x=>x.name);
       }
     }
-    done.total=done.devices.length+done.games.length+done.photos.length+done.cpus.length+done.gpus.length;
+    done.total=done.devices.length+done.games.length+done.photos.length+done.cpus.length+done.gpus.length+done.updates.length+done.removals.length;
     return done;
   }
 

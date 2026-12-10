@@ -71,7 +71,7 @@ The Zygisk module itself is built with CMake from `src/` (see [NATIVE-SOURCES.md
 ## Making changes
 
 1. Branch from `JSON`, e.g. `git switch -c feat/my-change`.
-2. UI: edit `webroot/` and update both `lang/en.js` and `lang/es.js` when text changes. Profiles: edit `module/COPG.json`, `module/list.json` and the manifests.
+2. UI: edit `webroot/` and update both `lang/en.js` and `lang/es.js` when text changes. Profiles: edit `module/COPG.json`, `module/list.json` and the manifests. After changing or removing a device profile, run `python tools/build-profile-history.py` (add `--retire PACKAGES_<NAME>_DEVICE` for a profile you deleted) and commit `module/profile-history.json` too: phones use it to offer the correction or the removal.
 3. Check the flow in the preview and run the tests.
 4. Test on a phone anything that touches the native module, the runtime or the engine.
 5. Review `git diff`, commit, and open a pull request against `JSON`.

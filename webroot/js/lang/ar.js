@@ -357,4 +357,13 @@ I18N.register('ar', {
   upd_group_photos: "صور الهواتف",
   upd_group_cpus: "المعالجات",
   upd_group_gpus: "GPU",
+  upd_updates_one: "ملف معدّل واحد",
+  upd_updates_other: "{n} ملفات معدّلة",
+  upd_removals_one: "ملف متوقف واحد",
+  upd_removals_other: "{n} ملفات متوقفة",
+  upd_group_updates: "ملفات معدّلة",
+  upd_group_removals: "ملفات متوقفة (ستُحذف)",
+  upd_group_updates_done: "ملفات محدّثة",
+  upd_group_removals_done: "ملفات محذوفة",
+  upd_optional_hint: "ألغِ تحديد ما تريد إبقاءه كما هو.",
 });

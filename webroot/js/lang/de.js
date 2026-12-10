@@ -357,4 +357,13 @@ I18N.register('de', {
   upd_group_photos: "Handyfotos",
   upd_group_cpus: "CPUs",
   upd_group_gpus: "GPUs",
+  upd_updates_one: "1 korrigiertes Profil",
+  upd_updates_other: "{n} korrigierte Profile",
+  upd_removals_one: "1 eingestelltes Profil",
+  upd_removals_other: "{n} eingestellte Profile",
+  upd_group_updates: "Korrigierte Profile",
+  upd_group_removals: "Eingestellte Profile (werden entfernt)",
+  upd_group_updates_done: "Aktualisierte Profile",
+  upd_group_removals_done: "Entfernte Profile",
+  upd_optional_hint: "Entferne das Häkchen bei allem, was so bleiben soll.",
 });

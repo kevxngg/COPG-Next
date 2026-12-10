@@ -357,4 +357,13 @@ I18N.register('id', {
   upd_group_photos: "Foto ponsel",
   upd_group_cpus: "CPU",
   upd_group_gpus: "GPU",
+  upd_updates_one: "1 profil diperbaiki",
+  upd_updates_other: "{n} profil diperbaiki",
+  upd_removals_one: "1 profil dihentikan",
+  upd_removals_other: "{n} profil dihentikan",
+  upd_group_updates: "Profil yang diperbaiki",
+  upd_group_removals: "Profil yang dihentikan (akan dihapus)",
+  upd_group_updates_done: "Profil diperbarui",
+  upd_group_removals_done: "Profil dihapus",
+  upd_optional_hint: "Hapus centang pada yang ingin tetap seperti semula.",
 });

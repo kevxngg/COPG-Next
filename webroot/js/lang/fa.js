@@ -358,4 +358,13 @@ I18N.register('fa', {
   upd_group_photos: "عکس گوشی‌ها",
   upd_group_cpus: "پردازنده‌ها",
   upd_group_gpus: "GPU",
+  upd_updates_one: "۱ پروفایل اصلاح‌شده",
+  upd_updates_other: "{n} پروفایل اصلاح‌شده",
+  upd_removals_one: "۱ پروفایل کنارگذاشته",
+  upd_removals_other: "{n} پروفایل کنارگذاشته",
+  upd_group_updates: "پروفایل‌های اصلاح‌شده",
+  upd_group_removals: "پروفایل‌های کنارگذاشته (حذف می‌شوند)",
+  upd_group_updates_done: "پروفایل‌های به‌روزشده",
+  upd_group_removals_done: "پروفایل‌های حذف‌شده",
+  upd_optional_hint: "تیک مواردی را که می‌خواهید بمانند بردارید.",
 });
