@@ -74,3 +74,10 @@ test('every language has the content update strings',()=>{
     for(const k of keys)assert.ok(typeof dict[k]==='string'&&dict[k].length,`${f} ${k}`);
   }
 });
+test('remote downloads only use TLS-verifying tools (fetch, curl over HTTPS), never wget',()=>{
+  const src=fs.readFileSync('webroot/js/copg-data.js','utf8');
+  const code=src.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+  assert.ok(!/\bwget\b/.test(code),'wget is used to download');
+  assert.match(src,/CURL_HTTPS="curl -fsSL --proto '=https' --proto-redir '=https'"/);
+  assert.match(src,/async function fetchRemoteJson\(url\) \{\n\s*const obj = JSON\.parse\(String\(await fetchRemoteText\(url\)\)/);
+});

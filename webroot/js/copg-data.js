@@ -26,8 +26,8 @@
   const LOG_DIR     = '/sdcard/Download/COPG/LOGS';
   // GitHub "Sync" — same source the module's update_config.sh pulls from
   // (AlirezaParsi/COPG, JSON branch). Downloaded straight to stdout, parsed +
-  // applied + saved through the normal path; downloader fallback curl → wget →
-  // busybox wget (each a single, simple command — no compound shell).
+  // applied + saved through the normal path; downloads go through the WebView's
+  // fetch, falling back to curl over HTTPS only (both verify TLS certificates).
   // COPG.json / list.json live under module/ in the repo; branch stays JSON (this
   // repo is PR'd into JSON), so only the path carries the module/ prefix.
   const SYNC_CONFIG_URL = 'https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/module/COPG.json';
@@ -1030,25 +1030,13 @@
     return commitRestore([{kind,obj}],syncRevision);
   }
 
-  // Download one URL to stdout and parse it as JSON. Tries curl, then wget,
-  // then busybox wget — each a SINGLE simple command (no pipes/compound), per
-  // the bridge constraint. A 404/HTML body fails JSON.parse → next downloader.
+  // Download one URL and parse it as JSON. Uses the same TLS-verified path as
+  // content updates (WebView fetch, then curl over HTTPS); wget is never used
+  // because busybox wget does not check certificates.
   async function fetchRemoteJson(url) {
-    const cmds = [
-      `curl -fsSL ${url}`,        // -f: fail on HTTP error, -L: follow redirects
-      `wget -qO- ${url}`,
-      `busybox wget -qO- ${url}`,
-    ];
-    let lastErr = null;
-    for (const cmd of cmds) {
-      try {
-        const out = await execCommand(cmd);
-        const obj = JSON.parse(String(out).trim());   // throws on empty/non-JSON
-        if (!isPlainObject(obj)) throw new Error('remote payload is not a JSON object');
-        return obj;
-      } catch (e) { lastErr = e; }                     // fall through to next downloader
-    }
-    throw lastErr || new Error('no downloader available');
+    const obj = JSON.parse(String(await fetchRemoteText(url)).trim());   // throws on empty/non-JSON
+    if (!isPlainObject(obj)) throw new Error('remote payload is not a JSON object');
+    return obj;
   }
 
   // Save the in-app console buffer to a timestamped .txt under LOG_DIR
@@ -1131,13 +1119,15 @@
     out.signature=[...out.devices.map(x=>'d:'+x.key),...out.games.map(x=>'g:'+x.package),...out.photos.map(x=>'p:'+x.src),...out.cpus.map(x=>'c:'+x.key),...out.gpus.map(x=>'u:'+x.key)].sort().join('|');
     return out;
   }
-  /* The WebView's fetch checks TLS certificates; busybox wget (the only downloader on
-     many rooted phones) does not, so it's only the fallback when fetch is blocked. */
+  /* Only downloaders that verify TLS certificates: the WebView's fetch, then curl
+     restricted to HTTPS. busybox wget (common on rooted phones) skips certificate
+     checks, so a network attacker could serve fake profiles: it is never used. */
+  const CURL_HTTPS="curl -fsSL --proto '=https' --proto-redir '=https'";
   async function fetchRemoteText(url){
     try{const res=await fetch(url,{cache:'no-store'});if(res.ok)return await res.text();if(!hasBridge())throw Error('HTTP '+res.status);}catch(e){if(!hasBridge())throw e;}
-    let lastErr=null;
-    for(const cmd of [`curl -fsSL --max-time 20 ${url}`,`wget -qO- -T 20 ${url}`,`busybox wget -qO- -T 20 ${url}`]){try{const out=String(await execCommand(cmd));if(out.trim())return out;}catch(e){lastErr=e;}}
-    throw lastErr||Error('no downloader available');
+    const out=String(await execCommand(`${CURL_HTTPS} --max-time 20 '${shq(url)}'`));
+    if(!out.trim())throw Error('empty response');
+    return out;
   }
   const fetchRemoteAny=async rel=>JSON.parse(await fetchRemoteText(REMOTE_BASE+rel));
   async function localPhotoIndex(){try{const raw=hasBridge()?await execCommand(`cat ${MODULE_DIR}/webroot/data/phone-photos.json`):await readFilePreview('data/phone-photos.json');const rows=JSON.parse(raw);return Array.isArray(rows)?rows:[];}catch(e){return [];}}
@@ -1167,9 +1157,7 @@
         return size===bytes.length;
       }
     }catch(e){}
-    let ok=false;
-    for(const cmd of [`curl -fsSL --max-time 30 -o ${q(temp)} ${url}`,`wget -q -T 30 -O ${q(temp)} ${url}`,`busybox wget -q -T 30 -O ${q(temp)} ${url}`]){try{await execCommand(cmd);ok=true;break;}catch(e){}}
-    if(!ok)return false;
+    try{await execCommand(`${CURL_HTTPS} --max-time 30 -o ${q(temp)} ${q(url)}`);}catch(e){return false;}
     const size=parseInt(String(await execCommand(`stat -c %s ${q(temp)}`)).trim(),10);
     const head=atob(String(await execCommand(`head -c 12 ${q(temp)} | base64`)).replace(/\s+/g,''));
     return size>0&&size<=CONTENT_LIMITS.photoBytes&&head.slice(0,4)==='RIFF'&&head.slice(8,12)==='WEBP';
