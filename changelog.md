@@ -3,7 +3,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
 ## v0.0.5
-*Corrected and retired profiles reach phones online, with the user's say on each one.*
+*Profiles now carry their chip, so games that set FPS options by chip see the spoofed one; the CPU spoof works with mount-hiding modules; and corrected or retired profiles reach phones online, with your say on each one.*
 
 ### New
 *   **Corrected and retired profiles:** online content can now also fix a profile with a wrong value, or retire one. The list shows them under **Corrected profiles** (with the fields that change) and **Retired profiles**, each with a checkbox. A correction is only offered when the phone's profile is still exactly a version the repo published, so your own edits are never overwritten; a retired profile is only offered when you never edited it and no app is assigned to it. Untick anything you want to keep as it is and it won't be offered again.
