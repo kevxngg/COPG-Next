@@ -81,3 +81,15 @@ test('remote downloads only use TLS-verifying tools (fetch, curl over HTTPS), ne
   assert.match(src,/CURL_HTTPS="curl -fsSL --proto '=https' --proto-redir '=https'"/);
   assert.match(src,/async function fetchRemoteJson\(url\) \{\n\s*const obj = JSON\.parse\(String\(await fetchRemoteText\(url\)\)/);
 });
+
+test('every content check asks GitHub for fresh files, not its 5-minute CDN cache',async()=>{
+  const urls=[];const c={console,setTimeout,clearTimeout,btoa:s=>Buffer.from(s).toString('base64'),
+    fetch:async u=>{urls.push(u);return {ok:true,status:200,text:async()=>'{}',json:async()=>({}),arrayBuffer:async()=>new ArrayBuffer(0)};}};
+  c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('webroot/js/copg-data.js','utf8'),c);
+  await c.COPG.checkRemoteContent().catch(()=>{});
+  const remote=urls.filter(u=>String(u).startsWith('https://raw.githubusercontent.com/'));
+  assert.ok(remote.length>=5,'checked the repo files');
+  for(const u of remote)assert.match(u,/[?&]t=\d{10,}$/,u);
+  const a=remote[0];await new Promise(r=>setTimeout(r,5));urls.length=0;await c.COPG.checkRemoteContent().catch(()=>{});
+  assert.notEqual(urls.find(u=>u.split('?')[0]===a.split('?')[0]),a,'each check uses a new cache key');
+});

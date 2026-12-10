@@ -1134,7 +1134,11 @@
      restricted to HTTPS. busybox wget (common on rooted phones) skips certificate
      checks, so a network attacker could serve fake profiles: it is never used. */
   const CURL_HTTPS="curl -fsSL --proto '=https' --proto-redir '=https'";
-  async function fetchRemoteText(url){
+  /* raw.githubusercontent.com keeps every file in its CDN for 5 minutes. A check right
+     after a push would get the old files and then wait 10 minutes to look again, so
+     each request gets its own cache key (GitHub ignores the query for the content). */
+  const fresh=url=>url.startsWith('https://raw.githubusercontent.com/')?url+(url.includes('?')?'&':'?')+'t='+Date.now():url;
+  async function fetchRemoteText(remote){const url=fresh(remote);
     try{const res=await fetch(url,{cache:'no-store'});if(res.ok)return await res.text();if(!hasBridge())throw Error('HTTP '+res.status);}catch(e){if(!hasBridge())throw e;}
     const out=String(await execCommand(`${CURL_HTTPS} --max-time 20 '${shq(url)}'`));
     if(!out.trim())throw Error('empty response');
@@ -1154,7 +1158,7 @@
   }
   const isWebp=b=>b.length>=12&&String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WEBP';
   async function downloadPhoto(src,temp){
-    const url=REMOTE_BASE+'webroot/'+src,q=s=>"'"+shq(s)+"'";
+    const url=fresh(REMOTE_BASE+'webroot/'+src),q=s=>"'"+shq(s)+"'";
     try{
       const res=await fetch(url,{cache:'no-store'});
       if(res.ok){
