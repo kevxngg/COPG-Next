@@ -2,6 +2,19 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## v0.0.4
+*Online content now reaches every phone, with or without curl; a Check now button; and four new flagship profiles.*
+
+### New
+*   **Four flagship profiles:** Galaxy S25 Ultra, Galaxy S24 Ultra, OnePlus 15 and ROG Phone 9 Pro. Every Build value of each one comes from a single public firmware dump of that phone, so the fingerprint matches the rest of the profile. They come with photos, and phones on v0.0.3 already received them as online content.
+*   **Snapdragon 8 Gen 3 CPU:** a new CPU model with the real per-core layout of the SM8650 (Cortex-X4, A720, A520). The Galaxy S24 Ultra profile uses it.
+*   **Check now:** **Settings → Check now** looks for new content right away, even with automatic checks off or right after an empty check, and opens the list when there is something new.
+*   **Profiles pick their CPU and GPU from their chip:** a profile that carries its chip (`SOC_MODEL`) gets that chip's CPU and GPU even if the model isn't listed, so profiles that arrive online need no module update. Picking one of the new profiles turns on its CPU and GPU (unless you already chose them for that app).
+
+### Fixes
+*   **Downloads on phones without curl:** many phones have no `curl`. When the WebUI's own download failed there, new content could not be downloaded. The module now ships a small downloader (`runtime/fetch.dex`) that uses Android's built-in HTTPS client with the system's trusted certificates: https only, size-limited, and without temporary files in shared folders.
+*   **New content right after it's published:** GitHub keeps files cached for 5 minutes, so a check made right after a publish got the old files and then waited 10 minutes. Every check now asks for fresh files.
+
 ## v0.0.3
 *Online content updates, device profiles that bring their own CPU and GPU, and a fix for catalog games losing their recommended CPU.*
 
