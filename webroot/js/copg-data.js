@@ -477,7 +477,7 @@
     'CPH2747':'sd8elite_g5','SM-S938B':'sd8elite','ASUSAI2501':'sd8elite','SM-S928B':'sd8gen3'};
   const DEVICE_GPU={'NX809J':'adreno840','PJZ110':'adreno830','CPH2747':'adreno840','SM-S938B':'adreno830','ASUSAI2501':'adreno830','SM-S928B':'adreno750',
     'NX769J':'adreno750','23116PN5BC':'adreno750','ASUS_AI2401':'adreno750',
-    '2210132G':'adreno740','2211133G':'adreno740','SM-F9460':'adreno740','SM-X916B':'adreno740',
+    '2210132G':'adreno740','2211133G':'adreno740','SM-F946B':'adreno740','SM-X916B':'adreno740',
     'Shark KTUS-A0':'adreno730','TB-9707F':'adreno730',
     '2107113SG':'adreno660','A101SO':'adreno660',
     'Shark PRS-H0':'adreno650','IN2023':'adreno650'};

@@ -64,6 +64,17 @@
         "DEVICE": "gts9ultra",
         "PRODUCT": "gts9ultraxx",
         "FINGERPRINT": "samsung/gts9ultraxx/gts9ultra:16/BP2A.250605.031/X916BXXU6EZE3:user/release-keys"
+      },
+      {
+        "NAME": "Galaxy Tab S9 Ultra",
+        "BRAND": "samsung",
+        "MANUFACTURER": "samsung",
+        "MODEL": "SM-X916B",
+        "DEVICE": "gts9ultra",
+        "PRODUCT": "gts9ultraxx",
+        "FINGERPRINT": "samsung/gts9ultraxx/gts9ultra:16/BP2A.250605.031/X916BXXU6EZE3:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8550"
       }
     ],
     "PACKAGES_GALAXY_Z_FOLD_5_DEVICE": [
@@ -83,6 +94,17 @@
         "DEVICE": "q2q",
         "PRODUCT": "q2qzh",
         "FINGERPRINT": "samsung/q2qzh/q2q:15/UP1A.231005.007/F946BXXU1BWK4:user/release-keys"
+      },
+      {
+        "NAME": "Galaxy Z Fold 5",
+        "BRAND": "samsung",
+        "MANUFACTURER": "samsung",
+        "MODEL": "SM-F9460",
+        "DEVICE": "q2q",
+        "PRODUCT": "q2qzh",
+        "FINGERPRINT": "samsung/q2qzh/q2q:15/UP1A.231005.007/F946BXXU1BWK4:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8550"
       }
     ],
     "PACKAGES_INFINIX_GT_50_PRO_5G_DEVICE": [

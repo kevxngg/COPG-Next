@@ -10,6 +10,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 
 ### Fixes
 *   **Profiles now carry their chip:** 28 device profiles now set `ro.soc.manufacturer` and `ro.soc.model` (for example `QTI` / `SM8650`, `Google` / `Tensor G4`). Before, only one did, so games that pick their graphics and FPS options by chip (Fortnite, for example) still saw the phone's real processor and could stay capped at 60 FPS. Phones that already have these profiles get them as **corrected profiles**. MediaTek profiles, the Pixel XL (Android 10) and the HUAWEI profile keep the phone's value.
+*   **Galaxy Z Fold5 and Galaxy Tab S9 Ultra profiles:** the Fold5 used the Galaxy Z Fold3's codename (`q2q`) and mixed values from both phones, and the Tab S9 Ultra used a codename (`gts9ultra`) its firmware doesn't have. Both now come entirely from one stock firmware each: Fold5 `SM-F946B` / `q5q`, Tab S9 Ultra `SM-X916B` / `gts9u`, Android 14, with their real build, board and security patch.
 *   **CPU spoof with mount-hiding modules:** with some modules that hide mounts (for example NoMount), the app was not allowed to read its own mount namespace, so the per-app CPU (and boot ID) was never set and games saw the real processor. COPG Next's root helper now reads it instead, and the CPU spoof works with those modules too.
 *   **Library search bar:** while scrolling, cards no longer show through the gaps around the search bar and the brand filters.
 *   **Settings → Check now** fits on one line on phone screens.
