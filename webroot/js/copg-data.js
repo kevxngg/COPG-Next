@@ -437,6 +437,51 @@
     return count;
   }
   const catalogPackages=()=>listPackages().filter(p=>p.type==='catalog'&&p.deviceKey).map(p=>p.clean);
+  /* Editor fields that one config entry's tags turn on. */
+  function tagFieldsOf(raw){
+    return {
+      tags: tagsOf(raw),
+      with_cpu: hasTag(raw, 'with_cpu') || !!cpuModelOf(raw),   // cpu=<key> alone = CPU spoof on
+      blocked: hasTag(raw, 'blocked'),
+      cow: hasTag(raw, 'cow'),
+      bootid: bootidOf(raw),
+      hidedev: hasTag(raw, 'hidedev'),
+      mock: hasTag(raw, 'mock'),
+      gsf: valueTagOf(raw, 'gsf'),
+      gaid: valueTagOf(raw, 'gaid'),
+      playsrc: hasTag(raw, 'playsrc'),
+      cell: cellOf(raw),
+      drm: drmOf(raw),
+      aid: hasTag(raw, 'aid') || validExactAndroidId(exactAndroidIdOf(raw)),
+      androidId:exactAndroidIdOf(raw),
+      cpuModel: cpuModelOf(raw),
+      gpuModel: gpuModelOf(raw),
+      tweaks: tweaksOf(raw),
+      dnd: hasTag(raw, 'dnd'),
+      dab: hasTag(raw, 'dab'),
+      kso: hasTag(raw, 'kso'),
+      nolog: hasTag(raw, 'nolog'),
+    };
+  }
+  /* Opening a catalog game in the editor starts from the same tags that
+     Activate writes, so "Edit profile" doesn't silently drop the recommended CPU. */
+  function catalogEditorDefaults(pkg){
+    if(!pkg||pkg.type!=='catalog'||!Array.isArray(pkg.suggestedTags)||!pkg.suggestedTags.length)return pkg;
+    return {...pkg,...tagFieldsOf(join(pkg.clean,pkg.suggestedTags))};
+  }
+  /* Profiles whose real chip ships as a fake cpuinfo / GPU identity, keyed by
+     Build.MODEL. Picking the device turns on the matching CPU and GPU, so games
+     that pick FPS tiers from /proc/cpuinfo or the GL renderer see one phone. */
+  const DEVICE_CPU={'NX809J':'sd8elite_g5','PJZ110':'sd8elite','SGT-AL10':'9030pro'};
+  const DEVICE_GPU={'NX809J':'adreno840','PJZ110':'adreno830',
+    'NX769J':'adreno750','23116PN5BC':'adreno750','ASUS_AI2401':'adreno750',
+    '2210132G':'adreno740','2211133G':'adreno740','SM-F9460':'adreno740','SM-X916B':'adreno740',
+    'Shark KTUS-A0':'adreno730','TB-9707F':'adreno730',
+    '2107113SG':'adreno660','A101SO':'adreno660',
+    'Shark PRS-H0':'adreno650','IN2023':'adreno650'};
+  const modelOf=pkgKey=>{const m=pkgKey&&config[pkgKey+'_DEVICE']&&config[pkgKey+'_DEVICE'].MODEL;return typeof m==='string'?m:'';};
+  function deviceCpuOf(pkgKey){const model=modelOf(pkgKey);return Object.prototype.hasOwnProperty.call(DEVICE_CPU,model)?DEVICE_CPU[model]:'';}
+  function deviceGpuOf(pkgKey){const model=modelOf(pkgKey);return Object.prototype.hasOwnProperty.call(DEVICE_GPU,model)?DEVICE_GPU[model]:'';}
 
   /* Flat package list across devices + cpu_spoof, deduped by clean name.
      Order mirrors old.js render: blocklist, then cpu_only, then device lists. */
@@ -450,27 +495,7 @@
       out.push({
         clean: c, raw, type, deviceKey: deviceKey || null,
         deviceName: deviceName || null,
-        tags: tagsOf(raw),
-        with_cpu: hasTag(raw, 'with_cpu') || !!cpuModelOf(raw),   // cpu=<key> alone = CPU spoof on
-        blocked: hasTag(raw, 'blocked'),
-        cow: hasTag(raw, 'cow'),
-        bootid: bootidOf(raw),
-        hidedev: hasTag(raw, 'hidedev'),
-        mock: hasTag(raw, 'mock'),
-        gsf: valueTagOf(raw, 'gsf'),
-        gaid: valueTagOf(raw, 'gaid'),
-        playsrc: hasTag(raw, 'playsrc'),
-        cell: cellOf(raw),
-        drm: drmOf(raw),
-        aid: hasTag(raw, 'aid') || validExactAndroidId(exactAndroidIdOf(raw)),
-        androidId:exactAndroidIdOf(raw),
-        cpuModel: cpuModelOf(raw),
-        gpuModel: gpuModelOf(raw),
-        tweaks: tweaksOf(raw),
-        dnd: hasTag(raw, 'dnd'),
-        dab: hasTag(raw, 'dab'),
-        kso: hasTag(raw, 'kso'),
-        nolog: hasTag(raw, 'nolog'),
+        ...tagFieldsOf(raw),
         name: nameFor(c),
         environment: getEnvironment(c),
       });
@@ -1044,13 +1069,13 @@
   function mergeCatalogConfig(current,remote){const next=JSON.parse(JSON.stringify(current));for(const [key,value] of Object.entries(remote)){if(!key.startsWith('PACKAGES_')||!key.endsWith('_DEVICE')||!validCatalogDevice(value)||Object.hasOwn(next,key))continue;next[key]=value;const group=key.slice(0,-7);if(!Object.hasOwn(next,group))next[group]=[];}return next;}
   // Refresh definitions and names, keeping all local scopes, tags and custom profiles.
   // Fetch the complete set before changing any in-memory or persisted settings.
-  async function syncFromGitHub() {
+  async function syncFromGitHub(prefetched) {
     ensureMutable();syncInFlight=true;syncRevision++;
     try{
     if (!hasBridge()) return { saved: false, preview: true, synced: [] };
-    const cfg = await fetchRemoteJson(SYNC_CONFIG_URL);   // throws → caller shows fail toast
-    const lst = await fetchRemoteJson(SYNC_LIST_URL);
-    const cat=await fetchRemoteJson('https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/webroot/data/package-presets.json');
+    const cfg = prefetched?.config || await fetchRemoteJson(SYNC_CONFIG_URL);   // throws → caller shows fail toast
+    const lst = prefetched?.list || await fetchRemoteJson(SYNC_LIST_URL);
+    const cat=prefetched?.catalog || await fetchRemoteJson(REMOTE_BASE+REMOTE_FILES.catalog);
     if(!Array.isArray(cat.packages))throw Error('Invalid package catalog');
     const merged=mergeCatalogConfig(config,cfg);
     const mergedNames={...lst,...names};
@@ -1059,6 +1084,136 @@
     const res={saved:true,preview:false};
     return { ...res, synced: ['config', 'list'] };
     }finally{syncInFlight=false;}
+  }
+
+  /* ─── Online content updates ───
+     When the WebUI opens, compare the published repo with this phone and offer
+     what's new: device profiles, catalog games, phone photos, CPU and GPU models.
+     Only additions are applied; local profiles, tags and custom models are kept.
+     Every remote value is validated before it reaches a path or a file. */
+  const REMOTE_BASE='https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/';
+  const REMOTE_FILES={config:'module/COPG.json',list:'module/list.json',catalog:'webroot/data/package-presets.json',photos:'webroot/data/phone-photos.json',cpu:'module/CPU/manifest.json',gpu:'module/GPU/manifest.json'};
+  const CONTENT_LIMITS={photoBytes:307200,cpuBytes:262144,photos:60,cpus:20,gpus:20};
+  const PHOTO_SRC=/^images\/phones\/[a-z0-9][a-z0-9-]{0,80}\.webp$/;
+  const MODEL_KEY=/^[a-z0-9_]{1,32}$/;
+  const PKG_NAME=/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
+  const GPU_FIELDS=['name','renderer','vendor','vendor_id','device_id','gl_version','glsl_version','egl_version','vk_api_version','vk_driver_version'];
+  function validRemotePhoto(p){
+    if(!isPlainObject(p)||typeof p.name!=='string'||!p.name.trim()||p.name.length>80||!PHOTO_SRC.test(p.src||''))return false;
+    if(!Number.isInteger(p.width)||!Number.isInteger(p.height)||p.width<1||p.height<1||p.width>512||p.height>512)return false;
+    for(const list of [p.models,p.aliases])if(list!==undefined&&(!Array.isArray(list)||list.length>12||list.some(x=>typeof x!=='string'||x.length>60)))return false;
+    return true;
+  }
+  function cleanRemoteGpu(r){
+    if(!isPlainObject(r)||!MODEL_KEY.test(r.key||'')||typeof r.name!=='string'||!r.name.trim()||typeof r.renderer!=='string'||!r.renderer.trim())return null;
+    const out={key:r.key};
+    for(const f of GPU_FIELDS)if(r[f]!==undefined){if(typeof r[f]!=='string'||r[f].length>127||/[\u0000-\u001f\u007f]/.test(r[f]))return null;out[f]=r[f];}
+    return out;
+  }
+  function validCpuinfo(text){const s=String(text||'');return s.length>0&&s.length<=CONTENT_LIMITS.cpuBytes&&!/\u0000/.test(s)&&/(^|\n)\s*processor\s*:/i.test(s)&&/(^|\n)Hardware\s*:/i.test(s);}
+  /* What the remote repo has that this phone doesn't (pure; tested). */
+  function contentDiff(local,remote){
+    const out={devices:[],games:[],photos:[],cpus:[],gpus:[]};
+    for(const [key,value] of Object.entries(isPlainObject(remote.config)?remote.config:{}))
+      if(key.startsWith('PACKAGES_')&&key.endsWith('_DEVICE')&&validCatalogDevice(value)&&!Object.hasOwn(local.config||{},key))out.devices.push({key,name:String(value.NAME||value.MODEL||key.slice(9,-7)).slice(0,80)});
+    const games=new Set(local.games||[]);
+    for(const row of Array.isArray(remote.catalog?.packages)?remote.catalog.packages:[])
+      if(isPlainObject(row)&&PKG_NAME.test(row.package||'')&&!games.has(row.package)){games.add(row.package);out.games.push({package:row.package,name:String(row.name||row.package).slice(0,80)});}
+    const srcs=new Set((local.photos||[]).map(p=>p&&p.src));
+    for(const p of Array.isArray(remote.photos)?remote.photos:[])
+      if(validRemotePhoto(p)&&!srcs.has(p.src)&&out.photos.length<CONTENT_LIMITS.photos){srcs.add(p.src);out.photos.push(p);}
+    const cpus=new Set(local.cpus||[]);
+    for(const r of Array.isArray(remote.cpu?.models)?remote.cpu.models:[])
+      if(isPlainObject(r)&&MODEL_KEY.test(r.key||'')&&typeof r.name==='string'&&r.name.trim()&&r.name.length<=120&&!cpus.has(r.key)&&out.cpus.length<CONTENT_LIMITS.cpus){cpus.add(r.key);out.cpus.push({key:r.key,name:r.name});}
+    const gpus=new Set(local.gpus||[]),gpuRows=Array.isArray(remote.gpu)?remote.gpu:Array.isArray(remote.gpu?.models)?remote.gpu.models:[];
+    for(const r of gpuRows){const g=cleanRemoteGpu(r);if(g&&!gpus.has(g.key)&&out.gpus.length<CONTENT_LIMITS.gpus){gpus.add(g.key);out.gpus.push(g);}}
+    out.total=out.devices.length+out.games.length+out.photos.length+out.cpus.length+out.gpus.length;
+    out.signature=[...out.devices.map(x=>'d:'+x.key),...out.games.map(x=>'g:'+x.package),...out.photos.map(x=>'p:'+x.src),...out.cpus.map(x=>'c:'+x.key),...out.gpus.map(x=>'u:'+x.key)].sort().join('|');
+    return out;
+  }
+  /* The WebView's fetch checks TLS certificates; busybox wget (the only downloader on
+     many rooted phones) does not, so it's only the fallback when fetch is blocked. */
+  async function fetchRemoteText(url){
+    try{const res=await fetch(url,{cache:'no-store'});if(res.ok)return await res.text();if(!hasBridge())throw Error('HTTP '+res.status);}catch(e){if(!hasBridge())throw e;}
+    let lastErr=null;
+    for(const cmd of [`curl -fsSL --max-time 20 ${url}`,`wget -qO- -T 20 ${url}`,`busybox wget -qO- -T 20 ${url}`]){try{const out=String(await execCommand(cmd));if(out.trim())return out;}catch(e){lastErr=e;}}
+    throw lastErr||Error('no downloader available');
+  }
+  const fetchRemoteAny=async rel=>JSON.parse(await fetchRemoteText(REMOTE_BASE+rel));
+  async function localPhotoIndex(){try{const raw=hasBridge()?await execCommand(`cat ${MODULE_DIR}/webroot/data/phone-photos.json`):await readFilePreview('data/phone-photos.json');const rows=JSON.parse(raw);return Array.isArray(rows)?rows:[];}catch(e){return [];}}
+  async function localGpuRows(){try{const raw=hasBridge()?await execCommand(`cat ${MODULE_DIR}/GPU/manifest.json`):await readFilePreview('data/gpu-models.json');const obj=JSON.parse(raw);return Array.isArray(obj)?obj:Array.isArray(obj?.models)?obj.models:[];}catch(e){return [];}}
+  /* Fetch everything once; a file that fails just contributes nothing. */
+  async function checkRemoteContent(){
+    const remote={};
+    await Promise.all(Object.entries(REMOTE_FILES).map(async([k,rel])=>{try{remote[k]=await fetchRemoteAny(rel);}catch(e){remote[k]=null;}}));
+    if(!remote.config&&!remote.catalog&&!remote.photos&&!remote.cpu&&!remote.gpu)throw Error('offline');
+    await loadPackageCatalog();
+    const local={config,games:[...packageCatalog.keys()],photos:await localPhotoIndex(),cpus:(await getCpuModels()).map(m=>m.key),gpus:(await localGpuRows()).map(r=>r&&r.key)};
+    return {remote,diff:contentDiff(local,remote)};
+  }
+  const isWebp=b=>b.length>=12&&String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WEBP';
+  async function downloadPhoto(src,temp){
+    const url=REMOTE_BASE+'webroot/'+src,q=s=>"'"+shq(s)+"'";
+    try{
+      const res=await fetch(url,{cache:'no-store'});
+      if(res.ok){
+        const bytes=new Uint8Array(await res.arrayBuffer());
+        if(!bytes.length||bytes.length>CONTENT_LIMITS.photoBytes||!isWebp(bytes))return false;
+        let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        const data=btoa(bin);
+        await execCommand(`: > ${q(temp)}`);
+        for(let at=0;at<data.length;at+=16384)await execCommand(`printf %s '${data.slice(at,at+16384)}' | base64 -d >> ${q(temp)}`);
+        const size=parseInt(String(await execCommand(`stat -c %s ${q(temp)}`)).trim(),10);
+        return size===bytes.length;
+      }
+    }catch(e){}
+    let ok=false;
+    for(const cmd of [`curl -fsSL --max-time 30 -o ${q(temp)} ${url}`,`wget -q -T 30 -O ${q(temp)} ${url}`,`busybox wget -q -T 30 -O ${q(temp)} ${url}`]){try{await execCommand(cmd);ok=true;break;}catch(e){}}
+    if(!ok)return false;
+    const size=parseInt(String(await execCommand(`stat -c %s ${q(temp)}`)).trim(),10);
+    const head=atob(String(await execCommand(`head -c 12 ${q(temp)} | base64`)).replace(/\s+/g,''));
+    return size>0&&size<=CONTENT_LIMITS.photoBytes&&head.slice(0,4)==='RIFF'&&head.slice(8,12)==='WEBP';
+  }
+  /* Apply a diff from checkRemoteContent(). Returns what was actually added. */
+  async function applyRemoteContent(check){
+    if(!hasBridge())return {preview:true};
+    const {remote,diff}=check,done={devices:[],games:[],photos:[],cpus:[],gpus:[]},q=s=>"'"+shq(s)+"'";
+    if((diff.devices.length||diff.games.length)&&remote.config&&remote.catalog){
+      await syncFromGitHub({config:remote.config,list:isPlainObject(remote.list)?remote.list:{},catalog:remote.catalog});
+      done.devices=diff.devices.map(x=>x.name);done.games=diff.games.map(x=>x.name);
+    }
+    if(diff.cpus.length){
+      const files=[],added=[];
+      for(const c of diff.cpus){try{const body=await fetchRemoteText(REMOTE_BASE+'module/CPU/cpuinfo_'+c.key);if(validCpuinfo(body)){files.push([CPU_DIR+'/cpuinfo_'+c.key,body]);added.push(c);}}catch(e){}}
+      if(added.length){
+        let current=[];try{const obj=JSON.parse(await execCommand(`cat ${CPU_DIR}/manifest.json`));current=Array.isArray(obj.models)?obj.models:[];}catch(e){}
+        files.push([CPU_DIR+'/manifest.json',JSON.stringify({models:current.concat(added.filter(a=>!current.some(r=>r.key===a.key)))},null,2)+'\n']);
+        await persistFiles(files);
+        for(const c of added)try{await execCommand(`chmod 0444 ${q(CPU_DIR+'/cpuinfo_'+c.key)}`);}catch(e){}
+        cpuModelsCache=null;done.cpus=added.map(x=>x.name);
+      }
+    }
+    if(diff.gpus.length){
+      const current=(await localGpuRows()).filter(r=>r&&MODEL_KEY.test(r.key||''));
+      const add=diff.gpus.filter(g=>!current.some(r=>r.key===g.key));
+      if(add.length){await persistFiles([[MODULE_DIR+'/GPU/manifest.json',JSON.stringify(current.concat(add),null,2)+'\n']]);gpuModelsCache=null;done.gpus=add.map(x=>x.name);}
+    }
+    if(diff.photos.length){
+      const dir=MODULE_DIR+'/webroot/images/phones',added=[];
+      await execCommand(`mkdir -p ${q(dir)}`);
+      for(const p of diff.photos){
+        const final=MODULE_DIR+'/webroot/'+p.src,temp=final+'.part';
+        try{if(await downloadPhoto(p.src,temp)){await execCommand(`chmod 644 ${q(temp)}; chcon u:object_r:system_file:s0 ${q(temp)} 2>/dev/null; mv -f ${q(temp)} ${q(final)}`);added.push(p);}else await execCommand(`rm -f ${q(temp)}`);}catch(e){try{await execCommand(`rm -f ${q(temp)}`);}catch(_){}}
+      }
+      if(added.length){
+        const current=await localPhotoIndex();
+        await persistFiles([[MODULE_DIR+'/webroot/data/phone-photos.json',JSON.stringify(current.concat(added.filter(a=>!current.some(r=>r&&r.src===a.src))),null,1)+'\n']]);
+        if(w.DeviceArt&&DeviceArt.reload)DeviceArt.reload();
+        done.photos=added.map(x=>x.name);
+      }
+    }
+    done.total=done.devices.length+done.games.length+done.photos.length+done.cpus.length+done.gpus.length;
+    return done;
   }
 
   /* ─── System info (real device data) ───────────────────────────────────
@@ -1583,7 +1738,7 @@
     loadAll,
     // selectors
     listDevices, listPackages, nameFor, locate, deviceNameExists,
-    setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,
+    setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,catalogEditorDefaults,deviceCpuOf,deviceGpuOf,
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage, exportDevice, parseSharedDevice, importDevice,
@@ -1592,6 +1747,7 @@
     save, exportText,
     // backup / restore
     backupConfig, listBackups, restoreBackup, restoreFromText, inspectBackup, syncFromGitHub, saveLog,
+    contentDiff, checkRemoteContent, applyRemoteContent,
     // system / device-environment info
     getSystemInfo, setFullscreen,
     // installed apps + icons (KSU API with pm fallback)

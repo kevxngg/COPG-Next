@@ -2,6 +2,18 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi.
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## Unreleased
+
+### New
+*   **Online content updates:** when the WebUI opens with internet, it checks the COPG Next repo for new device profiles, catalog games, phone photos, CPU and GPU models. If there are any, Home shows **New content available**; **See what's new** lists each item by name (for example *GPUs: Adreno 840*, *Phone photos: POCO X8 Pro*), and after **Update** the same sheet shows what was added. Only the additions are downloaded and keeps your profiles, tags and custom models. Every downloaded value is checked first (photo size and format, cpuinfo shape, safe file names). You can turn the check off in **Settings → Check for new content**.
+
+### Fixes
+*   **Catalog games keep their recommended CPU:** opening a catalog game with **Edit profile** now starts with the same tags as **Activate** (for example `cpu=sd8elite`). Before, the CPU spoof was left off, so games that choose their FPS tier from the chip still saw the real one.
+*   **Device, CPU and GPU match:** choosing a device profile now turns on the CPU and GPU of its real chip when COPG Next ships them, unless you already set them for the app:
+    *   CPU and GPU: REDMAGIC 11 Pro (Snapdragon 8 Elite Gen 5, Adreno 840), OnePlus 13 (Snapdragon 8 Elite, Adreno 830).
+    *   GPU only: REDMAGIC 9 Pro, Xiaomi 14 and ROG Phone 8 (Adreno 750); Xiaomi 13, Xiaomi 13 Pro, Galaxy Z Fold 5 and Galaxy Tab S9 Ultra (Adreno 740); Black Shark 5 Pro and Legion Y700 (Adreno 730); Xiaomi 11T Pro and Xperia 1 III (Adreno 660); Black Shark 4 and OnePlus 8 Pro (Adreno 650).
+    *   CPU only: HUAWEI Mate 80 Pro Max (Kirin 9030 Pro).
+
 ## v0.0.2
 *GPU spoof fix: the chosen GPU now reaches apps that read it straight from the graphics driver.*
 

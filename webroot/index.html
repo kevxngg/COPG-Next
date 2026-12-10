@@ -55,6 +55,18 @@
           </div>
         </div>
 
+        <!-- Online content updates (content-updates.js fills it when the repo has something new) -->
+        <div class="catalog-banner content-update" id="contentUpdate" role="status" aria-live="polite" hidden>
+          <div class="catalog-banner__text">
+            <strong data-i18n="upd_title">New content available</strong>
+            <span id="contentUpdateList"></span>
+          </div>
+          <div class="content-update__actions">
+            <button type="button" class="btn btn--ghost content-update__later" id="contentUpdateLater" data-i18n="upd_later">Not now</button>
+            <button type="button" class="btn btn--primary catalog-banner__btn" id="contentUpdateBtn" data-i18n="upd_view">See what's new</button>
+          </div>
+        </div>
+
         <!-- Quick Stats — Devices + Packages -->
         <div class="section-label" data-i18n="label_quick_stats">Quick Stats</div>
         <div class="stats-grid">
@@ -335,6 +347,18 @@
             </label>
           </div>
           <div class="sys-divider"></div>
+          <div class="setting-row setting-row--toggle">
+            <span class="setting-row__icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
+            </span>
+            <span class="setting-row__label" data-i18n="set_content_auto">Check for new content</span>
+            <span class="setting-row__value-hint" data-i18n="set_content_auto_hint">Devices, games, photos</span>
+            <label class="toggle" data-i18n-attr="aria-label:set_content_auto" aria-label="Check for new content">
+              <input type="checkbox" id="contentAutoToggle"/>
+              <span class="toggle__track"><span class="toggle__thumb"></span></span>
+            </label>
+          </div>
+          <div class="sys-divider"></div>
           <div class="setting-row" id="integrationsRow" role="button" tabindex="0">
             <span class="setting-row__icon">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/></svg>
@@ -542,6 +566,7 @@
   <script src="js/backup.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/settings-extra.js"></script>
+  <script src="js/content-updates.js"></script>
   <script src="js/boot.js"></script>
 </body>
 </html>

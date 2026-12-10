@@ -1,0 +1,76 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+function setup(){const c={console,setTimeout,clearTimeout,btoa:s=>Buffer.from(s).toString('base64')};c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('webroot/js/copg-data.js','utf8'),c);return c.COPG;}
+const photo=(src,extra={})=>({name:'Phone',models:['M1'],src,width:240,height:240,...extra});
+
+test('only content the phone lacks is offered',()=>{
+  const COPG=setup();
+  const local={config:{PACKAGES_OLD_DEVICE:{MODEL:'Old'}},games:['com.old.game'],photos:[{src:'images/phones/old.webp'}],cpus:['sd8elite'],gpus:['adreno830']};
+  const remote={
+    config:{PACKAGES_OLD_DEVICE:{MODEL:'Old'},PACKAGES_NEW_DEVICE:{NAME:'New phone',MODEL:'New'},PACKAGES_NEW:['x']},
+    catalog:{packages:[{package:'com.old.game'},{package:'com.new.game',name:'New game'}]},
+    photos:[photo('images/phones/old.webp'),photo('images/phones/new-phone.webp')],
+    cpu:{models:[{key:'sd8elite',name:'SD 8 Elite'},{key:'sd8gen3',name:'SD 8 Gen 3'}]},
+    gpu:[{key:'adreno830',name:'A830',renderer:'Adreno (TM) 830'},{key:'adreno750',name:'A750',renderer:'Adreno (TM) 750'}],
+  };
+  const d=JSON.parse(JSON.stringify(COPG.contentDiff(local,remote)));
+  assert.deepEqual(d.devices.map(x=>x.key),['PACKAGES_NEW_DEVICE']);
+  assert.equal(d.devices[0].name,'New phone');
+  assert.deepEqual(d.games.map(x=>x.package),['com.new.game']);
+  assert.deepEqual(d.photos.map(x=>x.src),['images/phones/new-phone.webp']);
+  assert.deepEqual(d.cpus.map(x=>x.key),['sd8gen3']);
+  assert.deepEqual(d.gpus.map(x=>x.key),['adreno750']);
+  assert.equal(d.total,5);
+  assert.ok(d.signature.includes('d:PACKAGES_NEW_DEVICE'));
+});
+
+test('nothing new gives an empty diff with a stable signature',()=>{
+  const COPG=setup();
+  const d=JSON.parse(JSON.stringify(COPG.contentDiff({config:{},games:[],photos:[],cpus:[],gpus:[]},{config:null,catalog:null,photos:null,cpu:null,gpu:null})));
+  assert.equal(d.total,0);assert.equal(d.signature,'');
+});
+
+test('remote values that could reach a path or a file are rejected',()=>{
+  const COPG=setup();
+  const remote={
+    config:{PACKAGES_BAD_DEVICE:{MODEL:42}},
+    catalog:{packages:[{package:'bad;rm -rf'},{package:'../etc'},{package:'com.ok.game'}]},
+    photos:[photo('images/phones/../../evil.webp'),photo('images/phones/x.png'),photo('/data/x.webp'),photo('images/phones/huge.webp',{width:5000}),photo('images/phones/ok.webp')],
+    cpu:{models:[{key:'../x',name:'bad'},{key:'Bad Key',name:'bad'},{key:'ok_cpu',name:'OK'}]},
+    gpu:{models:[{key:'evil;',name:'x',renderer:'x'},{key:'nogl',name:'x'},{key:'ok_gpu',name:'OK',renderer:'R',vendor:'V\n'},{key:'good',name:'G',renderer:'R',extra:'dropped'}]},
+  };
+  const d=JSON.parse(JSON.stringify(COPG.contentDiff({config:{},games:[],photos:[],cpus:[],gpus:[]},remote)));
+  assert.equal(d.devices.length,0);
+  assert.deepEqual(d.games.map(x=>x.package),['com.ok.game']);
+  assert.deepEqual(d.photos.map(x=>x.src),['images/phones/ok.webp']);
+  assert.deepEqual(d.cpus.map(x=>x.key),['ok_cpu']);
+  assert.deepEqual(d.gpus.map(x=>x.key),['good']);
+  assert.equal(d.gpus[0].extra,undefined);
+});
+
+test('the repo photo index and manifests are all accepted as published',()=>{
+  const COPG=setup();
+  const remote={
+    config:JSON.parse(fs.readFileSync('module/COPG.json','utf8')),
+    catalog:JSON.parse(fs.readFileSync('webroot/data/package-presets.json','utf8')),
+    photos:JSON.parse(fs.readFileSync('webroot/data/phone-photos.json','utf8')),
+    cpu:JSON.parse(fs.readFileSync('module/CPU/manifest.json','utf8')),
+    gpu:JSON.parse(fs.readFileSync('module/GPU/manifest.json','utf8')),
+  };
+  const d=JSON.parse(JSON.stringify(COPG.contentDiff({config:{},games:[],photos:[],cpus:[],gpus:[]},remote)));
+  const devices=Object.keys(remote.config).filter(k=>k.startsWith('PACKAGES_')&&k.endsWith('_DEVICE'));
+  assert.equal(d.devices.length,devices.length);
+  assert.equal(d.games.length,remote.catalog.packages.length);
+  assert.equal(d.photos.length,Math.min(remote.photos.length,60));
+  assert.equal(d.cpus.length,remote.cpu.models.length);
+  assert.equal(d.gpus.length,remote.gpu.length);
+  for(const p of remote.photos)assert.ok(fs.existsSync('webroot/'+p.src),p.src);
+});
+
+test('every language has the content update strings',()=>{
+  const keys=['upd_title','upd_view','upd_sheet_intro','upd_done_title','upd_done_intro','upd_ok','upd_group_devices','upd_group_games','upd_group_photos','upd_group_cpus','upd_group_gpus','upd_btn','upd_later','upd_busy','upd_done','upd_none','upd_fail','upd_preview','set_content_auto','set_content_auto_hint'];
+  for(const k of ['devices','games','photos','cpus','gpus'])keys.push(`upd_${k}_one`,`upd_${k}_other`);
+  for(const f of fs.readdirSync('webroot/js/lang')){
+    let dict=null;const I18N={register:(_,d)=>{dict=d;}};vm.runInNewContext(fs.readFileSync('webroot/js/lang/'+f,'utf8'),{I18N});
+    for(const k of keys)assert.ok(typeof dict[k]==='string'&&dict[k].length,`${f} ${k}`);
+  }
+});

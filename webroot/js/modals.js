@@ -690,8 +690,24 @@
   $m('#pfDevice').addEventListener('click', () => {
     if (!w.DevicePicker) return;
     const current = $m('#pfDevice').dataset.deviceKey || null;
-    DevicePicker.open(current, sel => setDeviceSelection(sel.pkgKey));
+    DevicePicker.open(current, sel => { setDeviceSelection(sel.pkgKey); matchDeviceCpu(sel.pkgKey); matchDeviceGpu(sel.pkgKey); });
   });
+  // Picking a device whose real chip has a fake cpuinfo turns CPU spoofing on with
+  // that chip, unless the user already chose CPU or Block CPU for this app.
+  // Games that pick their FPS tier from /proc/cpuinfo otherwise still see the real chip.
+  function matchDeviceCpu(pkgKey) {
+    const cpu = COPG.deviceCpuOf ? COPG.deviceCpuOf(pkgKey) : '';
+    if (!cpu || currentType() !== 'device' || $m('#pfWithCpu').checked || $m('#pfBlock').checked) return;
+    $m('#pfWithCpu').checked = true;
+    setCpuSelection(cpu);
+    syncCpuPick();
+  }
+  // Same for the GPU, unless the user already turned GPU spoofing on for this app.
+  function matchDeviceGpu(pkgKey) {
+    const gpu = COPG.deviceGpuOf ? COPG.deviceGpuOf(pkgKey) : '';
+    if (!gpu || currentType() !== 'device' || $m('#pfGpu').checked) return;
+    setGpu(gpu);
+  }
   // CPU spoof is opt-in (v4.7.3): "With CPU Spoofing" mounts the fake cpuinfo,
   // "Block CPU" unmounts it (forces real cpuinfo even if a global mount leaked).
   // They're opposite actions → mutually exclusive: turning one on clears the other.

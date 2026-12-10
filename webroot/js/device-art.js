@@ -33,5 +33,5 @@ function paint(host,photo){const fallback=host.innerHTML,frame=document.createEl
  img.addEventListener('error',()=>{host.classList.remove('device-avatar--photo');host.innerHTML=fallback;},{once:true});if(photo.author){img.title=photo.name+' — '+photo.author+' · '+photo.license;img.alt=img.title;if(photoOptions.get(host)?.interactiveCredits!==false)host.addEventListener('click',e=>{e.stopPropagation();w.Modals?.info({title:photo.name,message:[photo.author,photo.license,photo.filePage,photo.licenseUrl].join('\n')});});}
  img.src=photo.src;frame.appendChild(img);host.replaceChildren(frame);
 }
-w.DeviceArt={present,attach,release,forModel,lookupBundled};
+w.DeviceArt={present,attach,release,forModel,lookupBundled,reload(){photoIndex=null;}};
 })(window);

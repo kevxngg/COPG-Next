@@ -16,7 +16,7 @@ const LibQuery = {
 
 const installedSet = () => (window.COPG && COPG.installedSet) ? COPG.installedSet : new Set();
 function openPackageEditor(pkg) {
-  if(pkg.type==='catalog')pkg={...pkg,type:'device',catalog:true};
+  if(pkg.type==='catalog')pkg={...COPG.catalogEditorDefaults(pkg),type:'device',catalog:true};
   if(pkg.type==='environment'&&window.AppEnvironment)AppEnvironment.open(pkg.clean,pkg.name);
   else Modals.openPackage(pkg);
 }
