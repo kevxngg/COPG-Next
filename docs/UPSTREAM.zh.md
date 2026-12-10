@@ -12,7 +12,7 @@
 [![Zygisk](https://img.shields.io/badge/Zygisk-Compatible-34d399?style=for-the-badge)](https://github.com/topjohnwu/Magisk)
 [![Android](https://img.shields.io/badge/Android-9.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://www.android.com/)
 [![Downloads](https://img.shields.io/github/downloads/AlirezaParsi/COPG/total?style=for-the-badge&color=f59e0b)](https://github.com/AlirezaParsi/COPG/releases)
-[![License](https://img.shields.io/github/license/AlirezaParsi/COPG?style=for-the-badge&color=a78bfa)](LICENSE)
+[![License](https://img.shields.io/github/license/AlirezaParsi/COPG?style=for-the-badge&color=a78bfa)](../LICENSE)
 
 <a href="#-安装"><img src="https://img.shields.io/badge/⬇_安装-818cf8?style=for-the-badge" alt="安装" /></a>
 <a href="#-webui"><img src="https://img.shields.io/badge/🖥_WebUI-1f2937?style=for-the-badge" alt="WebUI" /></a>
@@ -23,7 +23,7 @@
 
 **🌐 官方网站 —— 免费下载 COPG 并购买 COPG PRO：[vendors.copg.my](https://vendors.copg.my)**
 
-🌐 语言 / Languages：[English](README.md) · **简体中文**
+🌐 语言 / Languages：[English](UPSTREAM.md) · **简体中文**
 
 </div>
 

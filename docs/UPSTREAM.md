@@ -1,5 +1,5 @@
 > **COPG Next** es el fork de [kevxngg](https://github.com/kevxngg/COPG-Next), basado en COPG de Alireza Parsi.
-> Consulta [DEVELOPMENT.md](DEVELOPMENT.md) para revisar la arquitectura, preparar la vista previa y conocer los límites de compilación.
+> Consulta [DEVELOPMENT.md](../DEVELOPMENT.md) para revisar la arquitectura, preparar la vista previa y conocer los límites de compilación.
 > La documentación original se conserva debajo como referencia del proyecto de origen; sus releases, servicios PRO y enlaces externos pertenecen al autor original.
 
 <div align="center">
@@ -16,7 +16,7 @@
 [![Zygisk](https://img.shields.io/badge/Zygisk-Compatible-34d399?style=for-the-badge)](https://github.com/topjohnwu/Magisk)
 [![Android](https://img.shields.io/badge/Android-9.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://www.android.com/)
 [![Downloads](https://img.shields.io/github/downloads/AlirezaParsi/COPG/total?style=for-the-badge&color=f59e0b)](https://github.com/AlirezaParsi/COPG/releases)
-[![License](https://img.shields.io/github/license/AlirezaParsi/COPG?style=for-the-badge&color=a78bfa)](LICENSE)
+[![License](https://img.shields.io/github/license/AlirezaParsi/COPG?style=for-the-badge&color=a78bfa)](../LICENSE)
 
 <a href="#-installation"><img src="https://img.shields.io/badge/⬇_Install-818cf8?style=for-the-badge" alt="Install" /></a>
 <a href="#-webui"><img src="https://img.shields.io/badge/🖥_WebUI-1f2937?style=for-the-badge" alt="WebUI" /></a>
@@ -27,7 +27,7 @@
 
 **🌐 Official website — download COPG free & buy COPG PRO: [vendors.copg.my](https://vendors.copg.my)**
 
-🌐 Languages / 语言：**English** · [简体中文](README.zh.md)
+🌐 Languages / 语言：**English** · [简体中文](UPSTREAM.zh.md)
 
 </div>
 

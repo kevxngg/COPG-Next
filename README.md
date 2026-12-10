@@ -55,6 +55,9 @@ A change applies the next time the app starts. Use **⋮ → Relaunch with profi
 **🧩 Driver-level GPU spoof**<br/>
 OpenGL ES, Vulkan, EGL and the vendor driver itself, with a [list of every read path](docs/GPU-HOOKS.md) and a log that shows which one each app used.
 
+**🆕 New content without updating**<br/>
+New device profiles, games, phone photos, CPUs and GPUs arrive from this repo. The WebUI lists each one by name before you add it.
+
 </td>
 </tr>
 </table>
@@ -100,7 +103,7 @@ flowchart TD
 
 | | Feature | Tag | Notes |
 |:---:|---|---|---|
-| ✅ | **Device profile** | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. |
+| ✅ | **Device profile** | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. Picking a device in the editor also turns on its real chip's CPU and GPU when COPG Next ships them (e.g. REDMAGIC 11 Pro → Snapdragon 8 Elite Gen 5 + Adreno 840). |
 | ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Elite, 8 Elite Gen 5). Also **Lock CPU** mode. |
 | ✅ | **GPU** | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
 | ✅ | **System properties** | — | Property editor, private to each process (copy-on-write). |
@@ -184,6 +187,8 @@ flowchart TD
 
 </div>
 
+New devices and games are added to this repo over time; the WebUI offers them on its own (see [Online content updates](#-online-content-updates)), so you don't have to wait for a module update.
+
 > Extra FPS or graphics options depend on each game and its servers. COPG Next does not guarantee them.
 
 ---
@@ -235,7 +240,7 @@ flowchart TD
 1. Download the ZIP from the [latest release](https://github.com/kevxngg/COPG-Next/releases/latest).
 2. Flash it from your root manager → **Modules → Install from storage** (not from recovery).
 3. **Reboot.**
-4. Open the module's WebUI, go to **Library → Packages → Add**, pick the app and assign it a device.
+4. Open the module's WebUI, go to **Library → Packages → Add**, pick the app and assign it a device. If that device's chip ships with COPG Next, its CPU and GPU turn on by themselves.
 5. Tap **⋮ → Relaunch with profile** to apply it.
 
 <details>
@@ -255,10 +260,20 @@ The installer **stops with a clear message** if something is missing: recovery m
 
 A no-reboot control panel built into the module. On **KernelSU** and **APatch** it opens straight from the manager.
 
-- 🏠 **Home** — module, Zygisk, root and kernel status, and profile count.
+- 🏠 **Home** — module, Zygisk, root and kernel status, profile count, and a **New content available** card when the repo has something new.
 - 📋 **Library** — devices and packages with search, brand filters and sorting. **Share** a device as a JSON file and **import** it on another phone (serials and Android ID are left out).
 - ⋮ **Per-app actions** — edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
-- 🎨 **Settings** — light, dark or AMOLED theme, accent color (including a neutral Graphite), 8 languages, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
+- 🎨 **Settings** — light, dark or AMOLED theme, accent color (including a neutral Graphite), 8 languages, **Check for new content**, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
+
+### 🆕 Online content updates
+
+When the WebUI opens with internet, it compares your phone with this repo (at most every 10 minutes) and looks for new **device profiles**, **catalog games**, **phone photos**, **CPU models** and **GPU models**.
+
+1. Home shows **New content available** with a short count. **Not now** hides it until something else is new.
+2. **See what's new** lists every item by name, grouped by type.
+3. **Update** downloads only those items and then shows what was added.
+
+Your profiles, assigned apps, tags and custom models are never changed. Every file is checked before it's saved (JSON shape, webp photo size, cpuinfo format, safe file names), and downloads only use connections that verify the HTTPS certificate. Turn it off in **Settings → Check for new content**.
 
 <details>
 <summary><b>⚙️ Advanced — edit profiles by hand</b></summary>
@@ -325,6 +340,12 @@ No. COPG Next has its own engine. What's still missing is marked above and in th
 </details>
 
 <details>
+<summary><b>🆕 How do I get new devices and games?</b></summary>
+<br>
+Open the WebUI with internet. If this repo has new profiles, games, photos, CPUs or GPUs, Home shows <b>New content available</b>; tap <b>See what's new</b>, then <b>Update</b>. Bigger changes to the engine still come as module updates in your root manager.
+</details>
+
+<details>
 <summary><b>📱 Will it work on my ROM?</b></summary>
 <br>
 It's tested on ARM64 with Android 13 and 16, KernelSU and Zygisk Next. Other setups may work but aren't certified.
@@ -351,7 +372,7 @@ node --test tests/*.test.cjs
 
 Code is licensed under [Apache-2.0](LICENSE). The hook engine bundles LSPlant (LGPL-3.0, as a separate library), ShadowHook (MIT) and xDL (MIT); full notices are in [engine/NOTICE.md](engine/NOTICE.md) and [NOTICE.txt](NOTICE.txt). Phone photos and app icons belong to their owners ([sources](webroot/images/phones/SOURCES.md)).
 
-The [archived documentation of the original](docs/UPSTREAM.md) describes a different version and its services; it is not a promise of COPG Next.
+The [archived documentation of the original](docs/UPSTREAM.md) ([中文](docs/UPSTREAM.zh.md)) and its [changelog before the fork](docs/UPSTREAM-CHANGELOG.md) describe a different version and its services; they are not a promise of COPG Next.
 
 ---
 
