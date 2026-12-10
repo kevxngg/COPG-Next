@@ -1138,9 +1138,26 @@
      after a push would get the old files and then wait 10 minutes to look again, so
      each request gets its own cache key (GitHub ignores the query for the content). */
   const fresh=url=>url.startsWith('https://raw.githubusercontent.com/')?url+(url.includes('?')?'&':'?')+'t='+Date.now():url;
+  /* Phones without curl (or whose curl has no CA bundle) still get the content:
+     the module's own runtime/fetch.dex runs through app_process and downloads with
+     Android's HttpsURLConnection, which checks certificates against the system CAs
+     like any app. https only, size-capped, written to a temp file first. */
+  const FETCH_DEX=MODULE_DIR+'/runtime/fetch.dex';
+  const TEXT_LIMIT=4194304;
+  const qa=s=>"'"+shq(s)+"'";
+  async function javaFetch(url,dest,max){
+    await execCommand(`[ -s ${qa(FETCH_DEX)} ] && CLASSPATH=${qa(FETCH_DEX)} /system/bin/app_process /system/bin com.kevxngg.copg.fetch.Fetch ${qa(url)} ${qa(dest)} ${max}`);
+  }
+  async function javaFetchText(url){
+    const tmp='/data/local/tmp/copg-fetch-'+Date.now()+'-'+Math.floor(Math.random()*1e6)+'.txt';
+    try{await javaFetch(url,tmp,TEXT_LIMIT);return String(await execCommand(`cat ${qa(tmp)}`));}
+    finally{try{await execCommand(`rm -f ${qa(tmp)} ${qa(tmp+'.part')}`);}catch(e){}}
+  }
   async function fetchRemoteText(remote){const url=fresh(remote);
     try{const res=await fetch(url,{cache:'no-store'});if(res.ok)return await res.text();if(!hasBridge())throw Error('HTTP '+res.status);}catch(e){if(!hasBridge())throw e;}
-    const out=String(await execCommand(`${CURL_HTTPS} --max-time 20 '${shq(url)}'`));
+    let out='';
+    try{out=String(await execCommand(`${CURL_HTTPS} --max-time 20 '${shq(url)}'`));}catch(e){}
+    if(!out.trim())out=await javaFetchText(url);
     if(!out.trim())throw Error('empty response');
     return out;
   }
@@ -1172,7 +1189,8 @@
         return size===bytes.length;
       }
     }catch(e){}
-    try{await execCommand(`${CURL_HTTPS} --max-time 30 -o ${q(temp)} ${q(url)}`);}catch(e){return false;}
+    try{await execCommand(`${CURL_HTTPS} --max-time 30 -o ${q(temp)} ${q(url)}`);}
+    catch(e){try{await javaFetch(url,temp,CONTENT_LIMITS.photoBytes);}catch(_){return false;}}
     const size=parseInt(String(await execCommand(`stat -c %s ${q(temp)}`)).trim(),10);
     const head=atob(String(await execCommand(`head -c 12 ${q(temp)} | base64`)).replace(/\s+/g,''));
     return size>0&&size<=CONTENT_LIMITS.photoBytes&&head.slice(0,4)==='RIFF'&&head.slice(8,12)==='WEBP';
@@ -1750,7 +1768,7 @@
     save, exportText,
     // backup / restore
     backupConfig, listBackups, restoreBackup, restoreFromText, inspectBackup, syncFromGitHub, saveLog,
-    contentDiff, checkRemoteContent, applyRemoteContent,
+    contentDiff, checkRemoteContent, applyRemoteContent, fetchRemoteText,
     // system / device-environment info
     getSystemInfo, setFullscreen,
     // installed apps + icons (KSU API with pm fallback)

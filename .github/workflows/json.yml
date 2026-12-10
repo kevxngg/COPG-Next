@@ -162,6 +162,9 @@ jobs:
           mkdir -p module/zygisk module/webroot module/common
           mkdir -p module/runtime
           cp build/runtime/classes.dex module/runtime/classes.dex
+          # HTTPS downloader for the WebUI's online content on phones without curl.
+          test -s build/runtime/fetch.dex
+          cp build/runtime/fetch.dex module/runtime/fetch.dex
           cp runtime/NOTICE.md module/runtime/NOTICE.md
           cp -r runtime/third_party module/runtime/third_party
 

@@ -122,3 +122,27 @@ test('Settings → Check now looks right away, even in the pause and with auto c
   assert.deepEqual(h.toasts,['upd_fail']);
 });
 test('every language has the Check now texts',()=>{for(const f of fs.readdirSync('webroot/js/lang')){const s=fs.readFileSync('webroot/js/lang/'+f,'utf8');for(const k of ['set_content_now','set_content_now_hint','upd_checking','upd_uptodate'])assert.match(s,new RegExp('\\b'+k+': "[^"]+"'),f+' '+k);}});
+
+test('phones without curl still download, through the module\'s own HTTPS fetcher',async()=>{
+  const cmds=[];const c={console,setTimeout,clearTimeout,btoa:s=>Buffer.from(s).toString('base64'),
+    fetch:async()=>{throw Error('blocked');},
+    ksu:{exec(cmd,_o,cb){cmds.push(cmd);const r=(e,o,er)=>setImmediate(()=>c[cb](e,o,er));
+      if(/^curl /.test(cmd))return r(127,'','/system/bin/sh: curl: inaccessible or not found');
+      if(/app_process/.test(cmd))return r(0,'','');
+      if(/^cat '\/data\/local\/tmp\/copg-fetch-/.test(cmd))return r(0,'{"models":[{"key":"sd8gen3","name":"SD"}]}','');
+      return r(0,'','');}}};
+  c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('webroot/js/copg-data.js','utf8'),c);
+  const out=await c.COPG.fetchRemoteText('https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/module/CPU/manifest.json');
+  assert.match(out,/sd8gen3/);
+  const java=cmds.find(x=>/app_process/.test(x));
+  assert.ok(java,'used the Java fetcher');
+  assert.match(java,/^\[ -s '\/data\/adb\/modules\/COPG\/runtime\/fetch\.dex' \] && CLASSPATH='\/data\/adb\/modules\/COPG\/runtime\/fetch\.dex' \/system\/bin\/app_process \/system\/bin com\.kevxngg\.copg\.fetch\.Fetch 'https:\/\/raw\.githubusercontent\.com\/[^']+\?t=\d+' '\/data\/local\/tmp\/copg-fetch-[\d-]+\.txt' \d+$/);
+  assert.ok(cmds.some(x=>/^rm -f '\/data\/local\/tmp\/copg-fetch-/.test(x)),'temp file removed');
+  assert.ok(!cmds.some(x=>/\bwget\b/.test(x)));
+});
+test('the Java fetcher only accepts https and checks the final URL',()=>{
+  const src=fs.readFileSync('runtime/fetch/com/kevxngg/copg/fetch/Fetch.java','utf8');
+  assert.match(src,/startsWith\("https:\/\/"\)/);assert.match(src,/getURL\(\)\.getProtocol\(\)/);
+  assert.ok(!/TrustManager|HostnameVerifier|setSSLSocketFactory/.test(src),'never relaxes certificate checks');
+  assert.match(fs.readFileSync('.github/workflows/json.yml','utf8'),/cp build\/runtime\/fetch\.dex module\/runtime\/fetch\.dex/);
+});

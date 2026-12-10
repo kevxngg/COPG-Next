@@ -21,3 +21,16 @@ suffix='.exe' if os.name=='nt' else ''
 subprocess.run([str(jdk/('bin/javac'+suffix)),'-encoding','UTF-8','-source','8','-target','8','-classpath',str(android),'-d',str(classes),*[str(s) for s in sources]],check=True)
 subprocess.run([str(jdk/('bin/java'+suffix)),'-Xmx1g','-cp',str(tools/'lib/d8.jar'),'com.android.tools.r8.D8','--release','--min-api','31','--lib',str(android),'--output',str(out),*[str(c) for c in classes.rglob('*.class')]],check=True)
 print(out/'classes.dex')
+
+# WebUI downloader for phones without curl (runs through app_process, Android 10+).
+# Kept out of classes.dex so the per-app runtime stays exactly as it was.
+fetch_classes=(out/'fetch-classes').resolve();fetch_out=(out/'fetch').resolve()
+for d in (fetch_classes,fetch_out):
+    if d.parent != out:raise ValueError('Invalid fetch output directory')
+    if d.exists():shutil.rmtree(d)
+    d.mkdir(parents=True)
+fetch_sources=sorted((Path(__file__).resolve().parent/'fetch').rglob('*.java'))
+subprocess.run([str(jdk/('bin/javac'+suffix)),'-encoding','UTF-8','-source','8','-target','8','-classpath',str(android),'-d',str(fetch_classes),*[str(s) for s in fetch_sources]],check=True)
+subprocess.run([str(jdk/('bin/java'+suffix)),'-Xmx1g','-cp',str(tools/'lib/d8.jar'),'com.android.tools.r8.D8','--release','--min-api','29','--lib',str(android),'--output',str(fetch_out),*[str(c) for c in fetch_classes.rglob('*.class')]],check=True)
+shutil.move(str(fetch_out/'classes.dex'),str(out/'fetch.dex'))
+print(out/'fetch.dex')

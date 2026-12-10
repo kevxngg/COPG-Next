@@ -73,6 +73,10 @@ if [ ! -s "$RUNTIME_DEX" ]; then
 fi
 mkdir -p "$STAGE/runtime"
 cp "$RUNTIME_DEX" "$STAGE/runtime/classes.dex"
+# HTTPS downloader for the WebUI's online content on phones without curl.
+FETCH_DEX="${COPG_FETCH_DEX:-$(dirname "$RUNTIME_DEX")/fetch.dex}"
+[ -s "$FETCH_DEX" ] || die "Missing $FETCH_DEX: build it with runtime/build.py or set COPG_FETCH_DEX"
+cp "$FETCH_DEX" "$STAGE/runtime/fetch.dex"
 cp runtime/NOTICE.md "$STAGE/runtime/NOTICE.md"
 cp -r runtime/third_party "$STAGE/runtime/third_party"
 
