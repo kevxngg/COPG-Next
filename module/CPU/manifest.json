@@ -9,6 +9,10 @@
       "name": "Qualcomm Snapdragon 8 Elite Gen 5"
     },
     {
+      "key": "sd8gen3",
+      "name": "Qualcomm Snapdragon 8 Gen 3"
+    },
+    {
       "key": "9000",
       "name": "HiSilicon Kirin 9000"
     },

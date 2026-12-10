@@ -235,6 +235,7 @@
   const BUILTIN_CPU_MODELS = [
     { key: 'sd8elite',   name: 'Qualcomm Snapdragon 8 Elite' },
     { key: 'sd8elite_g5',name: 'Qualcomm Snapdragon 8 Elite Gen 5' },
+    { key: 'sd8gen3',    name: 'Qualcomm Snapdragon 8 Gen 3' },
     { key: '9000',       name: 'HiSilicon Kirin 9000' },
     { key: '9000s',      name: 'HiSilicon Kirin 9000S' },
     { key: '9020',       name: 'HiSilicon Kirin 9020' },
@@ -472,16 +473,26 @@
   /* Profiles whose real chip ships as a fake cpuinfo / GPU identity, keyed by
      Build.MODEL. Picking the device turns on the matching CPU and GPU, so games
      that pick FPS tiers from /proc/cpuinfo or the GL renderer see one phone. */
-  const DEVICE_CPU={'NX809J':'sd8elite_g5','PJZ110':'sd8elite','SGT-AL10':'9030pro'};
-  const DEVICE_GPU={'NX809J':'adreno840','PJZ110':'adreno830',
+  const DEVICE_CPU={'NX809J':'sd8elite_g5','PJZ110':'sd8elite','SGT-AL10':'9030pro',
+    'CPH2747':'sd8elite_g5','SM-S938B':'sd8elite','ASUSAI2501':'sd8elite','SM-S928B':'sd8gen3'};
+  const DEVICE_GPU={'NX809J':'adreno840','PJZ110':'adreno830','CPH2747':'adreno840','SM-S938B':'adreno830','ASUSAI2501':'adreno830','SM-S928B':'adreno750',
     'NX769J':'adreno750','23116PN5BC':'adreno750','ASUS_AI2401':'adreno750',
     '2210132G':'adreno740','2211133G':'adreno740','SM-F9460':'adreno740','SM-X916B':'adreno740',
     'Shark KTUS-A0':'adreno730','TB-9707F':'adreno730',
     '2107113SG':'adreno660','A101SO':'adreno660',
     'Shark PRS-H0':'adreno650','IN2023':'adreno650'};
-  const modelOf=pkgKey=>{const m=pkgKey&&config[pkgKey+'_DEVICE']&&config[pkgKey+'_DEVICE'].MODEL;return typeof m==='string'?m:'';};
-  function deviceCpuOf(pkgKey){const model=modelOf(pkgKey);return Object.prototype.hasOwnProperty.call(DEVICE_CPU,model)?DEVICE_CPU[model]:'';}
-  function deviceGpuOf(pkgKey){const model=modelOf(pkgKey);return Object.prototype.hasOwnProperty.call(DEVICE_GPU,model)?DEVICE_GPU[model]:'';}
+  /* Profiles that carry their real chip (SOC_MODEL, e.g. "SM8750") get its CPU and
+     GPU even when the model isn't listed above: profiles that arrive online need no
+     module update. Only chips whose CPU/GPU ship with COPG Next are listed. */
+  const SOC_CPU={'SM8850':'sd8elite_g5','SM8750':'sd8elite','SM8650':'sd8gen3'};
+  const SOC_GPU={'SM8850':'adreno840','SM8750':'adreno830','SM8650':'adreno750','SM8550':'adreno740',
+    'SM8475':'adreno730','SM8450':'adreno730','SM8350':'adreno660','SM8250':'adreno650'};
+  const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const profileOf=pkgKey=>(pkgKey&&isPlainObject(config[pkgKey+'_DEVICE']))?config[pkgKey+'_DEVICE']:{};
+  const modelOf=pkgKey=>{const m=profileOf(pkgKey).MODEL;return typeof m==='string'?m:'';};
+  const socOf=pkgKey=>{const s=profileOf(pkgKey).SOC_MODEL;return typeof s==='string'?s.trim().toUpperCase().split('-')[0]:'';};
+  function deviceCpuOf(pkgKey){const model=modelOf(pkgKey),soc=socOf(pkgKey);return has(DEVICE_CPU,model)?DEVICE_CPU[model]:has(SOC_CPU,soc)?SOC_CPU[soc]:'';}
+  function deviceGpuOf(pkgKey){const model=modelOf(pkgKey),soc=socOf(pkgKey);return has(DEVICE_GPU,model)?DEVICE_GPU[model]:has(SOC_GPU,soc)?SOC_GPU[soc]:'';}
 
   /* Flat package list across devices + cpu_spoof, deduped by clean name.
      Order mirrors old.js render: blocklist, then cpu_only, then device lists. */
