@@ -1148,11 +1148,8 @@
   async function javaFetch(url,dest,max){
     await execCommand(`[ -s ${qa(FETCH_DEX)} ] && CLASSPATH=${qa(FETCH_DEX)} /system/bin/app_process /system/bin com.kevxngg.copg.fetch.Fetch ${qa(url)} ${qa(dest)} ${max}`);
   }
-  async function javaFetchText(url){
-    const tmp='/data/local/tmp/copg-fetch-'+Date.now()+'-'+Math.floor(Math.random()*1e6)+'.txt';
-    try{await javaFetch(url,tmp,TEXT_LIMIT);return String(await execCommand(`cat ${qa(tmp)}`));}
-    finally{try{await execCommand(`rm -f ${qa(tmp)} ${qa(tmp+'.part')}`);}catch(e){}}
-  }
+  // Text comes back on stdout ("-"): no temp file, so nothing in a shell-writable dir.
+  const javaFetchText=url=>execCommand(`[ -s ${qa(FETCH_DEX)} ] && CLASSPATH=${qa(FETCH_DEX)} /system/bin/app_process /system/bin com.kevxngg.copg.fetch.Fetch ${qa(url)} - ${TEXT_LIMIT}`).then(String);
   async function fetchRemoteText(remote){const url=fresh(remote);
     try{const res=await fetch(url,{cache:'no-store'});if(res.ok)return await res.text();if(!hasBridge())throw Error('HTTP '+res.status);}catch(e){if(!hasBridge())throw e;}
     let out='';
