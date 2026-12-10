@@ -512,7 +512,7 @@ I18N.register('en', {
   set_content_auto: "Check for new content",
   set_content_auto_hint: "Devices, games, photos",
   set_content_now: "Check now",
-  set_content_now_hint: "Look for new content right away",
+  set_content_now_hint: "Right away",
   upd_checking: "Checking…",
   upd_uptodate: "You already have all the content",
   upd_view: "See what's new",

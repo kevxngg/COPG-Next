@@ -344,7 +344,7 @@ I18N.register('ar', {
   set_content_auto: "البحث عن محتوى جديد",
   set_content_auto_hint: "أجهزة، ألعاب، صور",
   set_content_now: "تحقّق الآن",
-  set_content_now_hint: "ابحث عن محتوى جديد فورًا",
+  set_content_now_hint: "فورًا",
   upd_checking: "جارٍ التحقق…",
   upd_uptodate: "لديك كل المحتوى بالفعل",
   upd_view: "عرض الجديد",

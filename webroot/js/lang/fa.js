@@ -345,7 +345,7 @@ I18N.register('fa', {
   set_content_auto: "بررسی محتوای جدید",
   set_content_auto_hint: "دستگاه‌ها، بازی‌ها، عکس‌ها",
   set_content_now: "الان بررسی کن",
-  set_content_now_hint: "همین حالا محتوای جدید را پیدا کن",
+  set_content_now_hint: "فوراً",
   upd_checking: "در حال بررسی…",
   upd_uptodate: "همهٔ محتوا را دارید",
   upd_view: "دیدن موارد جدید",

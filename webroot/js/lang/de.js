@@ -344,7 +344,7 @@ I18N.register('de', {
   set_content_auto: "Nach neuen Inhalten suchen",
   set_content_auto_hint: "Geräte, Spiele, Fotos",
   set_content_now: "Jetzt suchen",
-  set_content_now_hint: "Sofort nach Neuem suchen",
+  set_content_now_hint: "Sofort",
   upd_checking: "Suche läuft…",
   upd_uptodate: "Du hast bereits alle Inhalte",
   upd_view: "Neuheiten ansehen",

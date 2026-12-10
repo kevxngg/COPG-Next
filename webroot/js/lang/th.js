@@ -344,7 +344,7 @@ I18N.register('th', {
   set_content_auto: "ตรวจหาเนื้อหาใหม่",
   set_content_auto_hint: "อุปกรณ์ เกม รูปภาพ",
   set_content_now: "ตรวจตอนนี้",
-  set_content_now_hint: "ค้นหาเนื้อหาใหม่ทันที",
+  set_content_now_hint: "ทันที",
   upd_checking: "กำลังตรวจ…",
   upd_uptodate: "คุณมีเนื้อหาครบแล้ว",
   upd_view: "ดูของใหม่",

@@ -511,7 +511,7 @@ I18N.register('es', {
   set_content_auto: "Buscar contenido nuevo",
   set_content_auto_hint: "Dispositivos, juegos, fotos",
   set_content_now: "Buscar ahora",
-  set_content_now_hint: "Comprobar el repositorio ya",
+  set_content_now_hint: "Al momento",
   upd_checking: "Buscando…",
   upd_uptodate: "Ya tienes todo el contenido",
   upd_view: "Ver novedades",

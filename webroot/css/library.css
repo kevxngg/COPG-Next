@@ -148,7 +148,9 @@
    it scrolls beneath — exactly the search row's original behaviour. */
 .lib-stickyhead {
   position:sticky; top:0; z-index:20;
-  background:transparent;
+  /* Opaque like the page, so scrolled cards don't show through the gaps
+     between the search row and the filter chips. */
+  background:var(--bg-base);
 }
 .lib-searchrow {
   display:flex; align-items:center; gap:10px;

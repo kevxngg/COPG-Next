@@ -104,7 +104,7 @@ flowchart TD
 | | Feature | Tag | Notes |
 |:---:|---|---|---|
 | ✅ | **Device profile** | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. Picking a device in the editor also turns on its real chip's CPU and GPU when COPG Next ships them (e.g. REDMAGIC 11 Pro → Snapdragon 8 Elite Gen 5 + Adreno 840). |
-| ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Elite, 8 Elite Gen 5). Also **Lock CPU** mode. |
+| ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Gen 3, 8 Elite, 8 Elite Gen 5). Also **Lock CPU** mode. |
 | ✅ | **GPU** | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
 | ✅ | **System properties** | — | Property editor, private to each process (copy-on-write). |
 | ✅ | **Display** | `refresh=<hz>` `dpi=<n>` | Refresh rate and density the app reads. |
@@ -181,9 +181,9 @@ flowchart TD
 
 <div align="center">
 
-| 📱 **29 device profiles** | 🕹️ **75-game catalog** |
+| 📱 **33 device profiles** | 🕹️ **75-game catalog** |
 |---|---|
-| REDMAGIC 9 Pro and 11 Pro · Black Shark 4 and 5 Pro · ROG Phone 6D Ultimate and 8 · Xiaomi 11T Pro, 13, 13 Pro and 14 · OnePlus 8 Pro and 13 · Galaxy Z Fold5 and Tab S9 Ultra · Xperia 1 III · Legion Y700 · realme 15 Pro · Infinix GT 50 Pro · Mate 80 Pro Max · Pixel 9 and 10 lineup · **This phone** · **Random profile** | Call of Duty: Mobile · PUBG Mobile · Free Fire · Mobile Legends · Honor of Kings · Arena of Valor · Wild Rift · Delta Force · Arena Breakout · Fortnite · Brawl Stars · EA Sports FC Mobile · _and many more_. All off until you enable them. |
+| REDMAGIC 9 Pro and 11 Pro · Black Shark 4 and 5 Pro · ROG Phone 6D Ultimate, 8 and 9 Pro · Xiaomi 11T Pro, 13, 13 Pro and 14 · OnePlus 8 Pro, 13 and 15 · Galaxy S25 Ultra, S24 Ultra, Z Fold5 and Tab S9 Ultra · Xperia 1 III · Legion Y700 · realme 15 Pro · Infinix GT 50 Pro · Mate 80 Pro Max · Pixel 9 and 10 lineup · **This phone** · **Random profile** | Call of Duty: Mobile · PUBG Mobile · Free Fire · Mobile Legends · Honor of Kings · Arena of Valor · Wild Rift · Delta Force · Arena Breakout · Fortnite · Brawl Stars · EA Sports FC Mobile · _and many more_. All off until you enable them. |
 
 </div>
 
@@ -263,7 +263,7 @@ A no-reboot control panel built into the module. On **KernelSU** and **APatch** 
 - 🏠 **Home** — module, Zygisk, root and kernel status, profile count, and a **New content available** card when the repo has something new.
 - 📋 **Library** — devices and packages with search, brand filters and sorting. **Share** a device as a JSON file and **import** it on another phone (serials and Android ID are left out).
 - ⋮ **Per-app actions** — edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
-- 🎨 **Settings** — light, dark or AMOLED theme, accent color (including a neutral Graphite), 8 languages, **Check for new content**, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
+- 🎨 **Settings** — light, dark or AMOLED theme, accent color (including a neutral Graphite), 8 languages, **Check for new content** and **Check now**, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
 
 ### 🆕 Online content updates
 
@@ -273,7 +273,7 @@ When the WebUI opens with internet, it compares your phone with this repo (at mo
 2. **See what's new** lists every item by name, grouped by type.
 3. **Update** downloads only those items and then shows what was added.
 
-Your profiles, assigned apps, tags and custom models are never changed. Every file is checked before it's saved (JSON shape, webp photo size, cpuinfo format, safe file names), and downloads only use connections that verify the HTTPS certificate. Turn it off in **Settings → Check for new content**.
+Your profiles, assigned apps, tags and custom models are never changed. Every file is checked before it's saved (JSON shape, webp photo size, cpuinfo format, safe file names), and downloads only use connections that verify the HTTPS certificate. It works on every phone, with or without `curl`: if the WebUI can't download a file itself, COPG Next uses its own small downloader with Android's HTTPS client and the system's trusted certificates. **Settings → Check now** looks right away; **Settings → Check for new content** turns the automatic check off.
 
 <details>
 <summary><b>⚙️ Advanced — edit profiles by hand</b></summary>
@@ -342,7 +342,7 @@ No. COPG Next has its own engine. What's still missing is marked above and in th
 <details>
 <summary><b>🆕 How do I get new devices and games?</b></summary>
 <br>
-Open the WebUI with internet. If this repo has new profiles, games, photos, CPUs or GPUs, Home shows <b>New content available</b>; tap <b>See what's new</b>, then <b>Update</b>. Bigger changes to the engine still come as module updates in your root manager.
+Open the WebUI with internet (or tap <b>Settings → Check now</b>). If this repo has new profiles, games, photos, CPUs or GPUs, Home shows <b>New content available</b>; tap <b>See what's new</b>, then <b>Update</b>. Bigger changes to the engine still come as module updates in your root manager.
 </details>
 
 <details>

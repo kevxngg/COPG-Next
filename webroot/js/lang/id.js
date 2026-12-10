@@ -344,7 +344,7 @@ I18N.register('id', {
   set_content_auto: "Cek konten baru",
   set_content_auto_hint: "Perangkat, game, foto",
   set_content_now: "Cek sekarang",
-  set_content_now_hint: "Cari konten baru sekarang",
+  set_content_now_hint: "Sekarang",
   upd_checking: "Memeriksa…",
   upd_uptodate: "Semua konten sudah ada",
   upd_view: "Lihat yang baru",

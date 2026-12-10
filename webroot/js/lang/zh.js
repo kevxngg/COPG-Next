@@ -344,7 +344,7 @@ I18N.register('zh', {
   set_content_auto: "检查新内容",
   set_content_auto_hint: "设备、游戏、照片",
   set_content_now: "立即检查",
-  set_content_now_hint: "马上查找新内容",
+  set_content_now_hint: "立即",
   upd_checking: "正在检查…",
   upd_uptodate: "已是最新内容",
   upd_view: "查看新内容",
