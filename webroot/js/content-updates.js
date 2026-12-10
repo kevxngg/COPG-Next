@@ -126,21 +126,43 @@
     if (show) el('contentUpdateList').textContent = summary(d);
   }
 
+  /* Returns 'found', 'none', 'fail' or 'skip' (so Settings → Check now can say what happened). */
   async function check(force) {
-    if (busy || !window.COPG || !COPG.checkRemoteContent) return;
-    if (!force && !autoOn()) return;
+    if (busy || !window.COPG || !COPG.checkRemoteContent) return 'skip';
+    if (!force && !autoOn()) return 'skip';
     // A check that found nothing isn't repeated for a few minutes; news keeps showing each open.
     const last = +store.get(KEY_LAST) || 0;
-    if (!force && Date.now() - last < MIN_INTERVAL) return;
+    if (!force && Date.now() - last < MIN_INTERVAL) return 'skip';
     busy = true;
+    let result = 'fail';
     try {
       pending = await COPG.checkRemoteContent();
       store.set(KEY_LAST, pending.diff.total ? '0' : String(Date.now()));
+      result = pending.diff.total ? 'found' : 'none';
       if (window.logEvent) logEvent('Content check: ' + (pending.diff.total ? summary(pending.diff) : 'nothing new'), 'info');
     } catch (e) {
       pending = null;                               // offline or GitHub unreachable: stay quiet
     } finally { busy = false; }
     render();
+    return result;
+  }
+
+  // Settings → Check now: look right away, even inside the 10-minute pause or with
+  // automatic checks off, and open the list when something is new.
+  async function checkNow() {
+    const row = el('contentCheckNowRow'), hint = el('contentCheckNowHint');
+    if (!row || row.getAttribute('aria-busy') === 'true') return;
+    row.setAttribute('aria-busy', 'true');
+    if (hint) hint.textContent = t('upd_checking');
+    let result = 'fail';
+    try { result = await check(true); }
+    finally {
+      row.removeAttribute('aria-busy');
+      if (hint) hint.textContent = t('set_content_now_hint');
+    }
+    if (result === 'found') showPending();
+    else if (result === 'none') showToast(t('upd_uptodate'));
+    else if (result === 'fail') showToast(t('upd_fail'));
   }
 
   function repaint() {
@@ -190,6 +212,12 @@
     });
   }
 
-  window.ContentUpdates = { check, render, show: showPending };
+  const nowRow = el('contentCheckNowRow');
+  if (nowRow) {
+    nowRow.addEventListener('click', checkNow);
+    nowRow.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); checkNow(); } });
+  }
+
+  window.ContentUpdates = { check, checkNow, render, show: showPending };
   setTimeout(() => check(false), START_DELAY);
 })();

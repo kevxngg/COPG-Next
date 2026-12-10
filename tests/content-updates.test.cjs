@@ -93,3 +93,32 @@ test('every content check asks GitHub for fresh files, not its 5-minute CDN cach
   const a=remote[0];await new Promise(r=>setTimeout(r,5));urls.length=0;await c.COPG.checkRemoteContent().catch(()=>{});
   assert.notEqual(urls.find(u=>u.split('?')[0]===a.split('?')[0]),a,'each check uses a new cache key');
 });
+
+function settingsHarness(remote){
+  const nodes={},toasts=[],opened=[],store={'copg-content-last':String(Date.now()),'copg-content-auto':'0'};
+  const node=id=>nodes[id]||(nodes[id]={id,textContent:'',hidden:false,attrs:{},handlers:{},checked:false,disabled:false,innerHTML:'',
+    setAttribute(k,v){this.attrs[k]=String(v);},getAttribute(k){return Object.hasOwn(this.attrs,k)?this.attrs[k]:null;},removeAttribute(k){delete this.attrs[k];},
+    addEventListener(e,f){this.handlers[e]=f;},appendChild(){},append(){},prepend(){},replaceChildren(){},insertAdjacentHTML(){},querySelector(){return null;},classList:{toggle(){},add(){},remove(){}}});
+  const c={console,setTimeout:()=>0,clearTimeout(){},
+    localStorage:{getItem:k=>Object.hasOwn(store,k)?store[k]:null,setItem:(k,v)=>{store[k]=String(v);}},
+    document:{getElementById:node,createElement:()=>node('x'+Math.random()),body:{insertAdjacentHTML(){}}},
+    I18N:{t:k=>k},showToast:m=>toasts.push(m),openSheet:id=>opened.push(id),closeSheet(){},
+    COPG:{checkRemoteContent:remote}};
+  c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('webroot/js/content-updates.js','utf8'),c);
+  return {c,node,toasts,opened,store};
+}
+test('Settings → Check now looks right away, even in the pause and with auto checks off',async()=>{
+  const empty={devices:[],games:[],photos:[],cpus:[],gpus:[],total:0,signature:''};
+  let h=settingsHarness(async()=>({remote:{},diff:{...empty,devices:[{key:'PACKAGES_X_DEVICE',name:'X'}],total:1,signature:'d:X'}}));
+  await h.node('contentCheckNowRow').handlers.click();
+  assert.deepEqual(h.opened,['updatesSheet'],'news opens the list');
+  assert.equal(h.node('contentCheckNowRow').getAttribute('aria-busy'),null);
+  assert.equal(h.node('contentCheckNowHint').textContent,'set_content_now_hint');
+  h=settingsHarness(async()=>({remote:{},diff:empty}));
+  await h.node('contentCheckNowRow').handlers.click();
+  assert.deepEqual(h.toasts,['upd_uptodate']);assert.deepEqual(h.opened,[]);
+  h=settingsHarness(async()=>{throw Error('offline');});
+  await h.node('contentCheckNowRow').handlers.click();
+  assert.deepEqual(h.toasts,['upd_fail']);
+});
+test('every language has the Check now texts',()=>{for(const f of fs.readdirSync('webroot/js/lang')){const s=fs.readFileSync('webroot/js/lang/'+f,'utf8');for(const k of ['set_content_now','set_content_now_hint','upd_checking','upd_uptodate'])assert.match(s,new RegExp('\\b'+k+': "[^"]+"'),f+' '+k);}});
