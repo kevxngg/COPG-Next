@@ -12,7 +12,7 @@ static void requestValidation(){
     r.options=0;assert(!copg::validCpuRequest(r,sender));r.options=8;assert(!copg::validCpuRequest(r,sender));r.options=copg::nsCpu;
     r.boot_mode=copg::bootStable;assert(!copg::validCpuRequest(r,sender));r.boot_mode=0;
     r.target_uid=0;assert(!copg::validCpuRequest(r,sender));r.target_uid=10123;
-    r.inherited_namespace=0;assert(!copg::validCpuRequest(r,sender));r.inherited_namespace=44;
+    r.inherited_namespace=0;assert(copg::validCpuRequest(r,sender));r.inherited_namespace=44;   // resolved by the receiver
     memcpy(r.key,"../bad",7);assert(!copg::validCpuRequest(r,sender));
     memset(r.key,'a',sizeof(r.key));assert(!copg::validCpuRequest(r,sender));
     // Boot ID alone: no CPU key; each mode carries exactly the data it needs.

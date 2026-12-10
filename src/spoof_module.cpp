@@ -573,8 +573,11 @@ public:
             boot_requested=flags.boot_mode!=0;
             if(namespace_options){
                 LOGI("[CPU] private mount requested options=%u",namespace_options);
+                // Some mount-hiding modules deny stat of our own namespace (errno 13): send 0 and
+                // let the root companion read it from /proc/<pid>/ns/mnt while we wait for its reply.
                 struct stat inherited{};
-                if(stat("/proc/self/ns/mnt",&inherited)==0){
+                if(stat("/proc/self/ns/mnt",&inherited)!=0){LOGW("[CPU] own namespace not readable errno=%d; companion resolves it",errno);inherited.st_ino=0;}
+                {
                     int socket=api->connectCompanion();
                     if(socket>=0){
                         timeval timeout{3,0};setsockopt(socket,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
@@ -582,7 +585,7 @@ public:
                         int result=-1;cpu_state=copg::prepareCpuNamespace(socket,namespace_options,flags.cpu_model,flags.boot_mode,flags.boot_id,actual_package,inherited.st_ino,args->uid,result);
                         close(socket);LOGI("[CPU] private namespace queued=%d result=%d",cpu_state!=nullptr,result);
                     }else LOGW("[CPU] companion connection unavailable");
-                }else LOGW("[CPU] inherited namespace inaccessible errno=%d",errno);
+                }
             }
         }
 

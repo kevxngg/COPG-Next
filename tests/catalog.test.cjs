@@ -27,3 +27,17 @@ test('the new flagship profiles bring their real chip',async()=>{const cfg=JSON.
   for(const [k,v] of Object.entries(cfg))if(k.endsWith('_DEVICE')&&v.FINGERPRINT&&v.ID){const f=v.FINGERPRINT;assert.ok(f.startsWith(v.BRAND+'/'+v.PRODUCT+'/'+v.DEVICE+':'),k+' fingerprint brand/product/device');assert.ok(f.includes('/'+v.ID+'/'+v.INCREMENTAL+':'),k+' fingerprint id/incremental');}
 });
 test('the Snapdragon 8 Gen 3 cpuinfo is a valid 8-core SM8650 table',()=>{const s=fs.readFileSync('module/CPU/cpuinfo_sd8gen3','utf8');assert.equal((s.match(/^processor\t: \d+$/gm)||[]).length,8);assert.deepEqual((s.match(/^CPU part\t: (0x\w+)$/gm)||[]).map(x=>x.split(': ')[1]),['0xd80','0xd80','0xd81','0xd81','0xd81','0xd81','0xd81','0xd82']);assert.match(s,/\nHardware : Qualcomm Technologies, Inc SM8650\n$/);});
+
+test('device profiles carry their chip as Android reports it (ro.soc.*)',()=>{
+  const cfg=JSON.parse(require('node:fs').readFileSync('module/COPG.json','utf8'));
+  const devices=Object.entries(cfg).filter(([k,v])=>k.endsWith('_DEVICE')&&v&&v.MODEL);
+  let withChip=0;
+  for(const [k,d] of devices){
+    if(!d.SOC_MODEL&&!d.SOC_MANUFACTURER)continue;
+    withChip++;
+    if(d.SOC_MANUFACTURER==='QTI')assert.match(d.SOC_MODEL,/^SM\d{4}$/,k);
+    else if(d.SOC_MANUFACTURER==='Google')assert.match(d.SOC_MODEL,/^Tensor G\d$/,k);
+    else assert.fail(k+': unexpected SOC_MANUFACTURER '+d.SOC_MANUFACTURER);
+  }
+  assert.ok(withChip>=28,'most profiles must carry their chip, got '+withChip);
+});

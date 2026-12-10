@@ -9,6 +9,8 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 *   **Corrected and retired profiles:** online content can now also fix a profile with a wrong value, or retire one. The list shows them under **Corrected profiles** (with the fields that change) and **Retired profiles**, each with a checkbox. A correction is only offered when the phone's profile is still exactly a version the repo published, so your own edits are never overwritten; a retired profile is only offered when you never edited it and no app is assigned to it. Untick anything you want to keep as it is and it won't be offered again.
 
 ### Fixes
+*   **Profiles now carry their chip:** 28 device profiles now set `ro.soc.manufacturer` and `ro.soc.model` (for example `QTI` / `SM8650`, `Google` / `Tensor G4`). Before, only one did, so games that pick their graphics and FPS options by chip (Fortnite, for example) still saw the phone's real processor and could stay capped at 60 FPS. Phones that already have these profiles get them as **corrected profiles**. MediaTek profiles, the Pixel XL (Android 10) and the HUAWEI profile keep the phone's value.
+*   **CPU spoof with mount-hiding modules:** with some modules that hide mounts (for example NoMount), the app was not allowed to read its own mount namespace, so the per-app CPU (and boot ID) was never set and games saw the real processor. COPG Next's root helper now reads it instead, and the CPU spoof works with those modules too.
 *   **Library search bar:** while scrolling, cards no longer show through the gaps around the search bar and the brand filters.
 *   **Settings → Check now** fits on one line on phone screens.
 

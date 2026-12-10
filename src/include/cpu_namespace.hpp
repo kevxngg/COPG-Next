@@ -81,7 +81,9 @@ inline bool cpuPrivateNamespace(uint64_t target,uint64_t inherited,uint64_t comp
 }
 inline bool validCpuRequest(const CpuNamespaceRequest& request,const ucred& sender){
     const bool cpu=request.options&nsCpu,boot=request.options&nsBoot;
-    if(request.protocol!=cpuProtocol||(request.options&~(nsCpu|nsBoot))||!(cpu||boot)||!request.inherited_namespace||
+    // inherited_namespace 0: the app could not stat its own namespace (e.g. a mount-hiding module
+    // denies it); the receiver then reads it from the verified sender's /proc entry instead.
+    if(request.protocol!=cpuProtocol||(request.options&~(nsCpu|nsBoot))||!(cpu||boot)||
        request.target_pid<=1||request.target_pid!=sender.pid||sender.uid!=0||
        request.target_uid<10000||request.target_uid>0x7fffffff)return false;
     if(!memchr(request.key,0,sizeof(request.key))||!memchr(request.boot_id,0,sizeof(request.boot_id))||!memchr(request.package,0,sizeof(request.package)))return false;
@@ -306,6 +308,12 @@ inline int receiveCpuNamespace(int socket){
         char path[128];snprintf(path,sizeof(path),"/proc/%d",sender.pid);
         task=open(path,O_PATH|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
         if(task<0||!cpuTaskAlive(pidfd)){result=-ESRCH;break;}
+        // The sender blocks on our reply, so it is still in the namespace it inherited from zygote.
+        if(!request.inherited_namespace){
+            struct stat own{};if(fstatat(task,"ns/mnt",&own,0)){result=-errno;break;}
+            if(!own.st_ino||!cpuTaskAlive(pidfd)){result=-ESRCH;break;}
+            request.inherited_namespace=own.st_ino;
+        }
         if(stat("/proc/self/ns/mnt",&current)||stat("/proc/1/ns/mnt",&init)){result=-errno;break;}
         path[0]=0;
         if(request.options&nsCpu){
