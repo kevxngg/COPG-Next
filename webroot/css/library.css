@@ -292,3 +292,22 @@
 .cu-action { width:100%; min-height:46px; margin-top:6px; transition:transform 160ms var(--ease-out); }
 .cu-action:active { transform:scale(0.97); }
 #updatesList { max-height:52vh; overflow-y:auto; overscroll-behavior:contain; }
+/* Spoof report sheet (⋮ → Spoof report) */
+.sheet--report .sheet-body { padding:0 16px 22px; }
+.rep-app { margin:0 2px 4px; font-size:13px; font-weight:600; color:var(--text-primary); overflow-wrap:anywhere; }
+#spoofReportBody { max-height:50vh; overflow-y:auto; overscroll-behavior:contain; }
+.rep-row__mark { display:grid; place-items:center; width:26px; height:26px; flex-shrink:0; border-radius:50%; color:#fff; background:var(--text-secondary); }
+.rep-row--ok .rep-row__mark { background:#16a34a; }
+.rep-row--warn .rep-row__mark { background:#d97706; }
+.rep-row--fail .rep-row__mark { background:#dc2626; }
+.rep-row__state { flex-shrink:0; font-size:12px; font-weight:600; color:var(--text-secondary); white-space:nowrap; }
+.rep-lines { list-style:none; margin:0; padding:0 0 4px 36px; }
+.rep-lines li { padding:3px 0; font-size:13px; line-height:1.4; color:var(--text-secondary); overflow-wrap:anywhere; }
+.rep-raw { margin:4px 0 0; font-size:13px; color:var(--text-secondary); }
+.rep-raw summary { cursor:pointer; padding:6px 2px; }
+.rep-raw pre { max-height:30vh; overflow:auto; margin:4px 0 0; padding:10px; border-radius:12px; background:var(--glass-bg); border:1px solid var(--glass-border); font-size:11px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+.rep-actions { display:flex; gap:8px; align-items:stretch; margin-top:6px; }
+.rep-actions .cu-action { flex:1; margin-top:0; }
+.rep-copy { flex:0 0 auto; min-height:46px; padding:0 16px; transition:transform 160ms var(--ease-out); }
+.rep-copy:active { transform:scale(0.97); }
+.rep-copy[hidden] { display:none; }

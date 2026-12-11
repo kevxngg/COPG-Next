@@ -67,6 +67,7 @@ const AppActions = (() => {
     edit:     '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     relaunch: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/>',
     stop:     '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    report:   '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
     info:     '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/>',
     clear:    '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11l4 4M14 11l-4 4"/>',
     uninstall:'<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
@@ -105,6 +106,7 @@ const AppActions = (() => {
     const group = () => { const g = document.createElement('div'); g.className = 'app-actions__group'; list.appendChild(g); return g; };
     if (pkg.type === 'catalog' && pkg.deviceKey) group().appendChild(button('activate', 'act_activate', 'act_activate_sub'));
     group().appendChild(button('edit', 'act_edit_profile', 'act_edit_profile_sub'));
+    if (opts.installed && pkg.type !== 'catalog' && window.SpoofReport) group().appendChild(button('report', 'act_report', 'act_report_sub'));
     if (opts.installed) {
       group().append(button('relaunch', 'act_relaunch', 'act_relaunch_sub'), button('stop', 'act_force_stop', 'act_force_stop_sub'), button('info', 'act_app_info', 'act_app_info_sub'));
       group().append(button('clear', 'act_clear_data', 'act_clear_data_sub', true), button('uninstall', 'act_uninstall', 'act_uninstall_sub', true));
@@ -139,6 +141,7 @@ const AppActions = (() => {
     if (key === 'activate') return activateCatalogApps([pkg.clean]);
     if (key === 'edit') return h.onEdit && h.onEdit();
     if (key === 'remove') return h.onRemove && h.onRemove();
+    if (key === 'report') return SpoofReport.open(pkg);
     if (!COPG.hasBridge()) { showToast(I18N.t('act_preview')); return; }
     if (key === 'relaunch') return exec(pkg, 'relaunchApp', 'act_relaunch_done');
     if (key === 'stop') return exec(pkg, 'forceStopApp', 'act_force_stop_done');

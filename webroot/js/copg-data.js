@@ -493,6 +493,17 @@
   const socOf=pkgKey=>{const s=profileOf(pkgKey).SOC_MODEL;return typeof s==='string'?s.trim().toUpperCase().split('-')[0]:'';};
   function deviceCpuOf(pkgKey){const model=modelOf(pkgKey),soc=socOf(pkgKey);return has(DEVICE_CPU,model)?DEVICE_CPU[model]:has(SOC_CPU,soc)?SOC_CPU[soc]:'';}
   function deviceGpuOf(pkgKey){const model=modelOf(pkgKey),soc=socOf(pkgKey);return has(DEVICE_GPU,model)?DEVICE_GPU[model]:has(SOC_GPU,soc)?SOC_GPU[soc]:'';}
+  /* Editor: the app's profile changes from prevKey to nextKey. CPU and GPU follow the
+     new device's chip when they are off or still what the previous device set; a choice
+     the user made by hand (or Block CPU) is kept. Returns the keys to set, or null to keep. */
+  function deviceHardwareSwitch(prevKey,nextKey,cur){
+    const follows=(on,key,prev)=>!on||(!!prev&&key===prev);
+    const cpu=deviceCpuOf(nextKey),gpu=deviceGpuOf(nextKey),prevCpu=prevKey?deviceCpuOf(prevKey):'',prevGpu=prevKey?deviceGpuOf(prevKey):'';
+    const out={cpu:null,gpu:null};
+    if(!cur.blocked&&follows(cur.cpuOn,cur.cpuKey,prevCpu))out.cpu=cpu||(cur.cpuOn?'':null);
+    if(follows(cur.gpuOn,cur.gpuKey,prevGpu))out.gpu=gpu||(cur.gpuOn?'':null);
+    return out;
+  }
 
   /* Flat package list across devices + cpu_spoof, deduped by clean name.
      Order mirrors old.js render: blocklist, then cpu_only, then device lists. */
@@ -1801,7 +1812,7 @@
     loadAll,
     // selectors
     listDevices, listPackages, nameFor, locate, deviceNameExists,
-    setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,catalogEditorDefaults,deviceCpuOf,deviceGpuOf,
+    setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,catalogEditorDefaults,deviceCpuOf,deviceGpuOf,deviceHardwareSwitch,
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage, exportDevice, parseSharedDevice, importDevice,

@@ -3,10 +3,15 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
 ## v0.0.6
-*A new 185 Hz gaming profile.*
+*See what each app really gets with the new spoof report, CPU and GPU that follow the device profile, and a new 185 Hz gaming profile.*
 
 ### New
+*   **Spoof report:** **⋮ → Spoof report** on any configured app opens it for a few seconds and then shows, without changing anything, what COPG Next applied inside it and what the app sees: the device it is presented as, the CPU the app reads (next to the phone's real one), how many GPU reads answer with the spoofed GPU, and what the Java runtime turned on (screen Hz, IDs, region…). Each part says **Applied**, **Partly** or **Not applied**, and why. **Copy** puts the whole report and the COPG log on the clipboard, ready to send when asking for help.
+*   **Conflict warnings:** the report also checks what can get in the way, and lists it first: an LSPosed/Vector module that has the app in its scope (COPG then turns off its Java side there, so things like the screen Hz don't apply), COPG Next disabled in the root manager, or no Zygisk at all in the app (Zygisk off, or the app in the DenyList or KernelSU's "umount modules").
 *   **REDMI K100 Pro Max profile:** a 185 Hz gaming phone with the Snapdragon 8 Elite Gen 5 (`M098FE` / `songyuan`, board `canoe`, `QTI` / `SM8850`). Every value comes from its stock Android 16 firmware (`OS3.0.301.0.WGNCNXM`). It uses the Snapdragon 8 Elite Gen 5 CPU and the Adreno 840 GPU that COPG Next already ships. Phones on v0.0.5 get it, with its photo, as online content.
+
+### Improved
+*   **CPU and GPU follow the device profile:** picking a device for an app already turned on the CPU and GPU of its chip, but switching the app to another device kept the first one's, so the app could claim one phone and show another phone's chip. Now they follow the new device when they were the ones the previous device set; a CPU or GPU you picked by hand, and Block CPU, are kept. If the new device's chip has no spoofed CPU, the old one is turned off instead of left mismatched.
 
 ## v0.0.5
 *Profiles now carry their chip, so games that set FPS options by chip see the spoofed one; the CPU spoof works with mount-hiding modules; and corrected or retired profiles reach phones online, with your say on each one.*

@@ -262,7 +262,8 @@ A no-reboot control panel built into the module. On **KernelSU** and **APatch** 
 
 - 🏠 **Home** — module, Zygisk, root and kernel status, profile count, and a **New content available** card when the repo has something new.
 - 📋 **Library** — devices and packages with search, brand filters and sorting. **Share** a device as a JSON file and **import** it on another phone (serials and Android ID are left out).
-- ⋮ **Per-app actions** — edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
+- ⋮ **Per-app actions** — spoof report, edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
+- 🔎 **Spoof report** — opens the app for a few seconds and shows what it really sees (device, CPU, GPU, Java runtime), what isn't applied and why, and modules that get in the way, such as an LSPosed/Vector module scoping the same app.
 - 🎨 **Settings** — light, dark or AMOLED theme, accent color (including a neutral Graphite), 8 languages, **Check for new content** and **Check now**, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
 
 ### 🆕 Online content updates

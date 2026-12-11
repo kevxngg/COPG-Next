@@ -41,3 +41,20 @@ test('device profiles carry their chip as Android reports it (ro.soc.*)',()=>{
   }
   assert.ok(withChip>=28,'most profiles must carry their chip, got '+withChip);
 });
+
+test('switching an app to another device swaps the CPU and GPU it had set, keeping hand-picked ones',async()=>{
+  const c=setup({PACKAGES_A:[],PACKAGES_A_DEVICE:{MODEL:'A',SOC_MODEL:'SM8850'},PACKAGES_B:[],PACKAGES_B_DEVICE:{MODEL:'B',SOC_MODEL:'SM8650'},PACKAGES_C:[],PACKAGES_C_DEVICE:{MODEL:'C',SOC_MODEL:'SM8550'},PACKAGES_P:[],PACKAGES_P_DEVICE:{MODEL:'P'}});
+  await c.COPG.loadAll();
+  const sw=(p,n,cur)=>JSON.parse(JSON.stringify(c.COPG.deviceHardwareSwitch(p,n,{cpuOn:false,cpuKey:'',blocked:false,gpuOn:false,gpuKey:'',...cur})));
+  // First pick: both turned on with the chip's models.
+  assert.deepEqual(sw(null,'PACKAGES_A',{}),{cpu:'sd8elite_g5',gpu:'adreno840'});
+  // A → B: what A set follows to B.
+  assert.deepEqual(sw('PACKAGES_A','PACKAGES_B',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'sd8gen3',gpu:'adreno750'});
+  // A → C (no CPU file for that chip): A's CPU is turned off instead of left mismatched.
+  assert.deepEqual(sw('PACKAGES_A','PACKAGES_C',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'',gpu:'adreno740'});
+  // Hand-picked CPU/GPU and Block CPU are kept.
+  assert.deepEqual(sw('PACKAGES_A','PACKAGES_B',{cpuOn:true,cpuKey:'9000',gpuOn:true,gpuKey:'immortalis_g720'}),{cpu:null,gpu:null});
+  assert.deepEqual(sw('PACKAGES_A','PACKAGES_B',{blocked:true}),{cpu:null,gpu:'adreno750'});
+  // A device without a known chip changes nothing that is off.
+  assert.deepEqual(sw(null,'PACKAGES_P',{}),{cpu:null,gpu:null});
+});

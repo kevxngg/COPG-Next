@@ -1,0 +1,109 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{execFileSync}=require('node:child_process');
+
+function load(){
+  const window={};
+  vm.runInNewContext(fs.readFileSync('webroot/js/spoof-report.js','utf8'),{window});
+  // Plain copies: objects from the sandbox have its own Array/Object prototypes.
+  const plain=f=>(...a)=>JSON.parse(JSON.stringify(f(...a)));
+  const r=window.SpoofReport;
+  return {script:r.script,parse:plain(r.parse),evaluate:plain(r.evaluate),expectationOf:plain(r.expectationOf)};
+}
+const R=load();
+const PKG='com.example.game';
+const expect={pkg:PKG,device:true,cpu:'sd8elite_g5',gpu:'adreno840',java:true};
+const LOG=[
+  `I/COPGModule(  901): Module loaded`,
+  `I/COPGModule(  901): [PKG] Processing: ${PKG}`,
+  `I/COPGModule(  901): [SPOOF] Device spoofed: M098FE (Redmi)`,
+  `I/COPGModule(  901): [PROP] ro.product.model -> 'M098FE' (read-back 'M098FE')`,
+  `I/COPGModule(  901): [PROP] ro.soc.model -> 'SM8850' (read-back 'SM8850')`,
+  `I/COPGModule(  901): [PROP] COW spoof done (2 props)`,
+  `I/COPGModule(  901): [CPU] private namespace result=0 phase=mount(3)`,
+  `I/COPGModule(  901): [GPU] Adreno (TM) 840 hooked=10`,
+  `I/COPGEnvironment(  901): tweaks installed`,
+];
+const out=(log,{mounts=1,seen='Qualcomm SM8850',lspd=[],copg='on',pid='901'}={})=>[
+  `@@PID ${pid}`,'@@LOG',...log,
+  '@@SEEN_CPU',`mounts ${mounts}`,`Hardware\t: ${seen}`,'      6 CPU part\t: 0x002','      2 CPU part\t: 0x003',
+  '@@REAL_CPU','Hardware\t: Qualcomm Technologies, Inc SM7435','      4 CPU part\t: 0xd05','      4 CPU part\t: 0xd41',
+  '@@MODULES',`COPG ${copg}`,'zygisk_vector on','@@LSPD',...lspd,'@@END'].join('\n');
+const byKey=r=>Object.fromEntries(r.rows.map(x=>[x.key,x]));
+
+test('spoof report script only accepts a package name and parses as shell',()=>{
+  assert.throws(()=>R.script("x'; rm -rf /"),/Invalid package/);
+  const s=R.script(PKG);
+  assert.match(s,/^P='com\.example\.game'$/m);
+  assert.doesNotMatch(s,/\brm\b|pm clear|setprop|settings put/);
+  // Linux CI has bash; on Windows use Git's bash (the PATH one may be WSL's).
+  const win=[process.env.ProgramFiles,process.env.LOCALAPPDATA&&process.env.LOCALAPPDATA+'/Programs'].filter(Boolean).map(d=>d+'/Git/bin/bash.exe').find(f=>fs.existsSync(f));
+  if(process.platform==='win32'&&!win)return;
+  execFileSync(win||'bash',['-n'],{input:s});
+});
+
+test('spoof report: everything applied reads as ok',()=>{
+  const p=R.parse(out(LOG));
+  assert.equal(p.pid,901);assert.ok(p.complete);assert.equal(p.log.length,LOG.length);
+  const r=R.evaluate(p,expect),k=byKey(r);
+  assert.deepEqual(r.rows.map(x=>x.key),['loaded','device','cpu','gpu','java']);
+  for(const row of r.rows)assert.equal(row.status,'ok',row.key);
+  assert.deepEqual(r.conflicts,[]);
+  assert.ok(k.device.detail.some(d=>d.k==='rep_prop'&&d.v.name==='ro.soc.model'&&d.v.value==='SM8850'));
+  assert.deepEqual(k.device.detail[0],{k:'rep_device_spoofed',v:{model:'M098FE',brand:'Redmi'}});
+  assert.deepEqual(k.gpu.detail[0],{k:'rep_gpu_hooked',v:{model:'Adreno (TM) 840',n:10}});
+  assert.ok(k.cpu.detail.some(d=>d.k==='rep_cpu_seen'&&/0x002/.test(d.v.parts)));
+});
+
+test('spoof report flags a Vector/LSPosed scope and the Java engine stepping aside',()=>{
+  const log=[...LOG.slice(0,-1),`W/COPGEngine(  901): ART already hooked by another framework (LSPosed/Vector?); Java hooks skipped for this app`];
+  const r=R.evaluate(R.parse(out(log,{lspd:['io.github.nkr00711.xviphook']})),expect);
+  assert.equal(byKey(r).java.status,'fail');
+  assert.deepEqual(r.conflicts,[{k:'rep_c_lspd',v:{module:'io.github.nkr00711.xviphook'}}]);
+});
+
+test('spoof report: real CPU visible, wrong property and missing GPU hooks fail',()=>{
+  const log=LOG.map(l=>l.replace("read-back 'SM8850'","read-back 'SM7435'").replace('result=0','result=-13')).filter(l=>!/\[GPU\]/.test(l));
+  const r=R.evaluate(R.parse(out(log,{mounts:0,seen:'Qualcomm Technologies, Inc SM7435'})),expect),k=byKey(r);
+  assert.equal(k.device.status,'fail');
+  assert.ok(k.device.detail.some(d=>d.k==='rep_prop_wrong'&&d.v.back==='SM7435'));
+  assert.equal(k.cpu.status,'fail');assert.equal(k.cpu.detail[0].k,'rep_cpu_error');assert.equal(k.cpu.detail[0].v.code,'-13');
+  assert.equal(k.gpu.status,'fail');
+});
+
+test('spoof report: no COPG log points at Zygisk; a disabled module is a conflict',()=>{
+  const r=R.evaluate(R.parse(out([],{copg:'off'})),expect);
+  assert.deepEqual(r.rows.map(x=>[x.key,x.status]),[['loaded','fail']]);
+  assert.deepEqual(r.conflicts.map(c=>c.k).sort(),['rep_c_disabled','rep_c_zygisk']);
+  const none=R.evaluate(R.parse(out([],{pid:'none'})),expect);
+  assert.equal(none.rows[0].detail[0].k,'rep_not_started');
+});
+
+test('spoof report only checks what the entry asks for',()=>{
+  const r=R.evaluate(R.parse(out(LOG.slice(0,2))),{pkg:PKG,device:false,cpu:'',gpu:'',java:false});
+  assert.deepEqual(r.rows.map(x=>x.key),['loaded']);
+  assert.deepEqual(R.expectationOf({clean:PKG,type:'device',deviceKey:'PACKAGES_X',with_cpu:true,cpuModel:'',gpuModel:'adreno840',tweaks:{refresh:'185'}}),{pkg:PKG,device:true,cpu:'default',gpu:'adreno840',java:true});
+});
+
+test('every spoof report string exists in all languages',()=>{
+  const src=fs.readFileSync('webroot/js/spoof-report.js','utf8');
+  const keys=new Set([...src.matchAll(/'(rep_[a-z_]+)'/g)].map(m=>m[1]).filter(k=>!k.endsWith('_')));
+  for(const row of ['loaded','device','cpu','gpu','java','conflicts'])keys.add('rep_row_'+row);
+  for(const st of ['ok','warn','fail','check'])keys.add('rep_state_'+st);
+  for(const file of fs.readdirSync('webroot/js/lang')){
+    const s=fs.readFileSync('webroot/js/lang/'+file,'utf8');
+    for(const k of [...keys,'act_report','act_report_sub'])assert.match(s,new RegExp('\\n  '+k+': '),file+' '+k);
+  }
+});
+
+test('spoof report reads a captured phone run (Vector scoping the app)',()=>{
+  const P='com.kevxngg.copgprobe',L=m=>`I/COPGModule(17810): ${m}`,E=m=>`W/COPGEngine(17810): ${m}`,V=m=>`I/COPGEnvironment(17810): ${m}`;
+  const text=['@@PID 17810','@@LOG',L('Module loaded'),L(`[PKG] Processing: ${P}`),L('[SPOOF] Device spoofed: M098FE (Redmi)'),
+    L('[CPU] private mount requested options=1'),L('[CPU] private namespace queued=1 result=0'),L('[CPU] private namespace result=0 phase=done(6)'),
+    E('ART already hooked by another framework (LSPosed/Vector?); Java hooks skipped for this app'),E('hook engine unavailable: stage -7'),
+    V('bootstrap installed'),L('[GPU] Adreno (TM) 840 hooked=9'),'W/COPGEnvironment(17810): tweaks install: IllegalStateException: hook engine unavailable',
+    '@@SEEN_CPU','mounts 1','Hardware\t: Qualcomm Technologies, Inc SM8850-AC','      8 CPU part\t: 0x00f',
+    '@@REAL_CPU','      6 CPU part\t: 0xd05','      2 CPU part\t: 0xd0b','soc QTI SM7435','@@MODULES','COPG on','@@LSPD','io.github.nkr00711.xviphook','@@END'].join('\n');
+  const r=R.evaluate(R.parse(text),{pkg:P,device:true,cpu:'sd8elite_g5',gpu:'adreno840',java:true});
+  assert.deepEqual(r.rows.map(x=>[x.key,x.status]),[['loaded','ok'],['device','ok'],['cpu','ok'],['gpu','ok'],['java','fail']]);
+  assert.deepEqual(r.conflicts,[{k:'rep_c_lspd',v:{module:'io.github.nkr00711.xviphook'}}]);
+  assert.equal(r.rows[2].detail[1].v.hw,'QTI SM7435');
+});
