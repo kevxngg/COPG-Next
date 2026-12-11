@@ -2,6 +2,12 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## v0.0.6
+*A new 185 Hz gaming profile.*
+
+### New
+*   **REDMI K100 Pro Max profile:** a 185 Hz gaming phone with the Snapdragon 8 Elite Gen 5 (`M098FE` / `songyuan`, board `canoe`, `QTI` / `SM8850`). Every value comes from its stock Android 16 firmware (`OS3.0.301.0.WGNCNXM`). It uses the Snapdragon 8 Elite Gen 5 CPU and the Adreno 840 GPU that COPG Next already ships. Phones on v0.0.5 get it, with its photo, as online content.
+
 ## v0.0.5
 *Profiles now carry their chip, so games that set FPS options by chip see the spoofed one; the CPU spoof works with mount-hiding modules; and corrected or retired profiles reach phones online, with your say on each one.*
 

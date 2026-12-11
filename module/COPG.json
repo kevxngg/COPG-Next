@@ -407,6 +407,23 @@
     "SOC_MANUFACTURER": "Google",
     "SOC_MODEL": "Tensor G5"
   },
+  "PACKAGES_REDMI_K100_PRO_MAX": [],
+  "PACKAGES_REDMI_K100_PRO_MAX_DEVICE": {
+    "NAME": "REDMI K100 Pro Max",
+    "BRAND": "Redmi",
+    "MANUFACTURER": "Xiaomi",
+    "MODEL": "M098FE",
+    "DEVICE": "songyuan",
+    "PRODUCT": "songyuan",
+    "FINGERPRINT": "Redmi/songyuan/songyuan:16/BP2A.250605.031.A3/OS3.0.301.0.WGNCNXM:user/release-keys",
+    "BOARD": "canoe",
+    "ID": "BP2A.250605.031.A3",
+    "DISPLAY": "BP2A.250605.031.A3",
+    "INCREMENTAL": "OS3.0.301.0.WGNCNXM",
+    "SECURITY_PATCH": "2026-06-01",
+    "SOC_MANUFACTURER": "QTI",
+    "SOC_MODEL": "SM8850"
+  },
   "cpu_spoof": {
     "blacklist": [],
     "cpu_only_packages": []

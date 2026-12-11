@@ -181,7 +181,7 @@ flowchart TD
 
 <div align="center">
 
-| 📱 **33 device profiles** | 🕹️ **75-game catalog** |
+| 📱 **34 device profiles** | 🕹️ **75-game catalog** |
 |---|---|
 | REDMAGIC 9 Pro and 11 Pro · Black Shark 4 and 5 Pro · ROG Phone 6D Ultimate, 8 and 9 Pro · Xiaomi 11T Pro, 13, 13 Pro and 14 · OnePlus 8 Pro, 13 and 15 · Galaxy S25 Ultra, S24 Ultra, Z Fold5 and Tab S9 Ultra · Xperia 1 III · Legion Y700 · realme 15 Pro · Infinix GT 50 Pro · Mate 80 Pro Max · Pixel 9 and 10 lineup · **This phone** · **Random profile** | Call of Duty: Mobile · PUBG Mobile · Free Fire · Mobile Legends · Honor of Kings · Arena of Valor · Wild Rift · Delta Force · Arena Breakout · Fortnite · Brawl Stars · EA Sports FC Mobile · _and many more_. All off until you enable them. |
 

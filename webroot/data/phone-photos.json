@@ -105,6 +105,7 @@
 {"name": "OnePlus 12", "aliases": [], "models": ["CPH2573", "CPH2581", "CPH2583", "PJD110"], "src": "images/phones/oneplus-12.webp", "width": 194, "height": 240},
 {"name": "Nothing Phone (2)", "aliases": [], "models": ["A065", "AIN065"], "src": "images/phones/nothing-phone-2.webp", "width": 128, "height": 240},
 {"name": "OnePlus 15", "aliases": [], "models": ["CPH2745", "CPH2747", "CPH2749", "PLK110"], "src": "images/phones/oneplus-15.webp", "width": 240, "height": 273},
+{"name": "Xiaomi Redmi K100 Pro Max", "aliases": ["REDMI K100 Pro Max", "Redmi K100 Pro Max"], "models": ["M098FE"], "src": "images/phones/redmi-k100-pro-max.webp", "width": 240, "height": 294},
 {"name": "iQOO 15", "aliases": ["vivo iQOO 15"], "models": ["I2501", "V2505A"], "src": "images/phones/iqoo-15.webp", "width": 240, "height": 223},
 {"name": "ASUS ROG Phone 9 Pro", "aliases": ["ROG Phone 9 Pro"], "models": ["ASUSAI2501", "ASUS_AI2501"], "src": "images/phones/rog-phone-9-pro.webp", "width": 231, "height": 300}
 ]

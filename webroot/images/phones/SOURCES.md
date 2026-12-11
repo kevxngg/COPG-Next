@@ -218,3 +218,5 @@ Local small WebP thumbnails for identifying device profiles. Original product ph
   Image: https://fdn2.gsmarena.com/vv/pics/vivo/vivo-iqoo-15-1.jpg
 - **ASUS ROG Phone 9 Pro**: https://www.gsmarena.com/asus_rog_phone_9_pro-pictures-13469.php
   Image: https://fdn2.gsmarena.com/vv/pics/asus/asus-rog-phone-9-pro-1.jpg
+- **REDMI K100 Pro Max**: https://www.gsmarena.com/xiaomi_redmi_k100_pro_max_5g-pictures-14865.php
+  Image: https://fdn2.gsmarena.com/vv/pics/xiaomi/xiaomi-redmi-k100-pro-max-1.jpg

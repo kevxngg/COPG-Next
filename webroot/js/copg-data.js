@@ -474,8 +474,8 @@
      Build.MODEL. Picking the device turns on the matching CPU and GPU, so games
      that pick FPS tiers from /proc/cpuinfo or the GL renderer see one phone. */
   const DEVICE_CPU={'NX809J':'sd8elite_g5','PJZ110':'sd8elite','SGT-AL10':'9030pro',
-    'CPH2747':'sd8elite_g5','SM-S938B':'sd8elite','ASUSAI2501':'sd8elite','SM-S928B':'sd8gen3'};
-  const DEVICE_GPU={'NX809J':'adreno840','PJZ110':'adreno830','CPH2747':'adreno840','SM-S938B':'adreno830','ASUSAI2501':'adreno830','SM-S928B':'adreno750',
+    'CPH2747':'sd8elite_g5','M098FE':'sd8elite_g5','SM-S938B':'sd8elite','ASUSAI2501':'sd8elite','SM-S928B':'sd8gen3'};
+  const DEVICE_GPU={'NX809J':'adreno840','PJZ110':'adreno830','CPH2747':'adreno840','M098FE':'adreno840','SM-S938B':'adreno830','ASUSAI2501':'adreno830','SM-S928B':'adreno750',
     'NX769J':'adreno750','23116PN5BC':'adreno750','ASUS_AI2401':'adreno750',
     '2210132G':'adreno740','2211133G':'adreno740','SM-F946B':'adreno740','SM-X916B':'adreno740',
     'Shark KTUS-A0':'adreno730','TB-9707F':'adreno730',
