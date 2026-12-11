@@ -32,19 +32,28 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 
 ---
 
-## 📰 Latest release — v0.0.6
+## 📰 Latest release — v0.0.7
 
 | Type | What changed |
 |---|---|
-| 🐞 **Fix** | **CPU/GPU mismatch when switching device.** Moving an app to another device kept the previous device's CPU and GPU, so the app could claim one phone and report another phone's chip. They now follow the new device; values you picked by hand and **Block CPU** are kept, and a CPU the new chip doesn't ship is turned off instead of left mismatched. |
-| 🔎 **New** | **Spoof report** (**⋮ → Spoof report**): shows what the app really sees — device, CPU (next to the real one), GPU reads and Java runtime — with **Applied / Partly / Not applied** and the reason, plus a **Copy** button for bug reports. |
-| ⚠️ **New** | **Conflict warnings** in the report: an LSPosed/Vector module scoping the same app (COPG then turns its Java side off there, so screen Hz, IDs and region don't apply), COPG Next disabled in the root manager, or no Zygisk in the app (DenyList, KernelSU "umount modules"). |
-| 📱 **New** | **REDMI K100 Pro Max** profile (185 Hz, Snapdragon 8 Elite Gen 5 + Adreno 840), built only from its stock firmware. |
-| 🎨 **Improved** | New 3D opening animation (can be turned off), 13 accent colours plus a custom colour slider. |
+| 🐞 **Fix** | **No profile applied with Zygisk Next 1.5.3.** That version no longer lets zygote read `/data/adb`, so COPG Next could not load its configuration and every app started untouched (device, CPU and GPU); the log said *Not in config*. The configuration is now read through the module folder Zygisk provides, which works with every Zygisk Next and ReZygisk version. |
+| 🔎 **Improved** | **Spoof report history:** the last five reports of each app are saved with their date, shown again when you reopen the report (even after closing the game or the WebUI), and **Saved reports** opens earlier runs to compare. |
 
-> **Known issue (Zygisk Next 1.5.3):** v0.0.6 and older don't apply any profile with Zygisk Next 1.5.3, because it no longer lets zygote read `/data/adb`; the spoof report shows *not in the saved configuration*. Fixed in the next version, which reads the configuration through the module folder.
->
-> **Known issue:** if a game shows the wrong refresh rate or real IDs, run the spoof report first. The most common cause is another LSPosed/Vector module that has the game in its scope; remove the game from that module's scope and relaunch it.
+<details>
+<summary><b>v0.0.6</b></summary>
+
+<br>
+
+| Type | What changed |
+|---|---|
+| 🐞 **Fix** | CPU and GPU now follow the device when you switch an app to another device; values picked by hand and **Block CPU** are kept. |
+| 🔎 **New** | **Spoof report** (**⋮ → Spoof report**) with **Applied / Partly / Not applied** per part, and **conflict warnings** (LSPosed/Vector scope, module disabled, no Zygisk in the app). |
+| 📱 **New** | **REDMI K100 Pro Max** profile (185 Hz, Snapdragon 8 Elite Gen 5 + Adreno 840). |
+| 🎨 **Improved** | 3D opening animation (can be turned off), 13 accent colours plus a custom colour slider. |
+
+</details>
+
+> **Known issue:** if a game shows the wrong refresh rate or real IDs, run the spoof report first. The most common cause is another LSPosed/Vector module that has the game in its scope; remove the game from that module's scope and relaunch it. If the report says the app is *not in the saved configuration* and you are on v0.0.6 or older with Zygisk Next 1.5.3, update to v0.0.7.
 
 Full history: [changelog.md](changelog.md).
 
