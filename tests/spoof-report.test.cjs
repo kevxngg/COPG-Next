@@ -119,6 +119,7 @@ test('announcements: shown inside their dates, once, in the user language', () =
   assert.equal(pick(data, at('2026-12-24T00:01:00'), [], 'es').title, '¡Feliz Navidad!');
   assert.equal(pick(data, at('2026-12-26T23:30:00'), [], 'pt').title, 'Merry Christmas!');   // English fallback
   assert.equal(pick(data, at('2026-12-25T12:00:00'), ['christmas-2026'], 'es'), null);       // only once
+  assert.equal(pick(data, at('2026-12-31T23:59:00'), [], 'de'), null);
   assert.equal(pick(data, at('2027-01-01T00:00:00'), ['christmas-2026'], 'de').id, 'new-year-2027');
   assert.equal(pick(data, at('2027-01-03T00:00:00'), [], 'es'), null);
   for (const a of data.announcements) for (const f of ['title', 'message'])
