@@ -3,7 +3,7 @@
    (Settings rows #accentSettingRow, #integrationsRow, #bugReportRow).
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 (function (w) {
-  const ACCENTS = ['green', 'indigo', 'blue', 'teal', 'pink', 'orange', 'purple', 'graphite'];
+  const ACCENTS = ['green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'rose', 'red', 'orange', 'amber', 'lime', 'graphite', 'custom'];
   const CLOSE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
   const CHECK_SVG = '<svg class="sheet-option__check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>';
   const byId = id => document.getElementById(id);
@@ -11,13 +11,23 @@
 
   /* ── Accent ── */
   function savedAccent() { try { const a = localStorage.getItem('copg-accent'); return ACCENTS.includes(a) ? a : 'green'; } catch (_) { return 'green'; } }
+  // "Personalizado": un tono (0–360) que el CSS convierte en un color legible en claro y en oscuro.
+  function savedHue() { try { const h = parseInt(localStorage.getItem('copg-accent-hue'), 10); return h >= 0 && h <= 360 ? h : 200; } catch (_) { return 200; } }
+  function applyHue(h) {
+    document.documentElement.style.setProperty('--accent-hue', h);
+    try { localStorage.setItem('copg-accent-hue', String(h)); } catch (_) {}
+  }
+  applyHue(savedHue());
   function applyAccent(a) {
     if (!ACCENTS.includes(a)) a = 'green';
     if (a === 'green') document.documentElement.removeAttribute('data-accent');
     else document.documentElement.setAttribute('data-accent', a);
     try { localStorage.setItem('copg-accent', a); } catch (_) {}
     const hint = byId('accentRowHint'); if (hint) { hint.dataset.i18n = 'accent_' + a; hint.textContent = t('accent_' + a); }
-    document.querySelectorAll('#accentSheet .sheet-option').forEach(o => o.classList.toggle('selected', o.dataset.accent === a));
+    document.querySelectorAll('#accentSheet [data-accent]').forEach(o => {
+      o.classList.toggle('selected', o.dataset.accent === a);
+      o.setAttribute('aria-pressed', String(o.dataset.accent === a));
+    });
   }
   applyAccent(savedAccent());   // before first paint of the settings page
 
@@ -38,13 +48,28 @@
     const el = sheet('accentSheet', 'set_accent');
     const body = el.querySelector('.sheet-body');
     if (!body.children.length) {
-      for (const a of ACCENTS) {
-        const o = document.createElement('div');
-        o.className = 'sheet-option'; o.dataset.accent = a; o.setAttribute('role', 'button'); o.tabIndex = 0;
-        o.innerHTML = `<div class="sheet-option__icon"><span class="accent-dot accent-dot--${a}"></span></div><span class="sheet-option__label" data-i18n="accent_${a}"></span>${CHECK_SVG}`;
-        o.addEventListener('click', () => { applyAccent(a); closeSheet('accentSheet'); });
-        body.appendChild(o);
+      // Muestrario: tocar un color lo aplica al momento y deja la hoja abierta para comparar.
+      const grid = document.createElement('div');
+      grid.className = 'accent-grid';
+      for (const a of ACCENTS.filter(x => x !== 'custom')) {
+        const o = document.createElement('button');
+        o.type = 'button'; o.className = 'accent-swatch'; o.dataset.accent = a;
+        o.innerHTML = `<span class="accent-swatch__dot accent-dot--${a}">${CHECK_SVG}</span><span class="accent-swatch__label" data-i18n="accent_${a}"></span>`;
+        o.addEventListener('click', () => applyAccent(a));
+        grid.appendChild(o);
       }
+      body.appendChild(grid);
+      // Personalizado: una barra de tono; moverla elige "Personalizado".
+      const custom = document.createElement('div');
+      custom.className = 'accent-custom'; custom.dataset.accent = 'custom';
+      custom.innerHTML = `<div class="accent-custom__head"><span class="accent-swatch__dot accent-dot--custom">${CHECK_SVG}</span>` +
+        `<span class="accent-custom__text"><span class="accent-swatch__label" data-i18n="accent_custom"></span><span class="accent-custom__hint" data-i18n="accent_custom_hint"></span></span></div>` +
+        `<input class="accent-custom__hue" type="range" min="0" max="360" step="1" data-i18n-attr="aria-label:accent_custom">`;
+      const range = custom.querySelector('input');
+      range.value = savedHue();
+      range.addEventListener('input', () => { applyHue(+range.value); applyAccent('custom'); });
+      custom.querySelector('.accent-custom__head').addEventListener('click', () => applyAccent('custom'));
+      body.appendChild(custom);
     }
     I18N.apply(el);
     applyAccent(savedAccent());
@@ -134,6 +159,11 @@
   function wire() {
     const on = (id, fn) => { const el = byId(id); if (!el) return; el.addEventListener('click', fn); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }); };
     on('accentSettingRow', openAccent);
+    const intro = byId('introToggle');
+    if (intro) {
+      try { intro.checked = localStorage.getItem('copg-intro') !== '0'; } catch (_) { intro.checked = true; }
+      intro.addEventListener('change', () => { try { localStorage.setItem('copg-intro', intro.checked ? '1' : '0'); } catch (_) {} });
+    }
     on('integrationsRow', openIntegrations);
     on('bugReportRow', askBugReport);
     applyAccent(savedAccent());

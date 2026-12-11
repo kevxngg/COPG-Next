@@ -6,6 +6,9 @@ Operate mode: solid light surfaces, warm neutral ground, deep green accent and c
 ## Performance contract
 No backdrop blur, animated orbs, full-page transitions, staggered rows or display-font downloads. Navigation responds immediately. Sheet transforms (220ms), overlay opacity (180ms), press feedback and toasts carry useful feedback. Reduced motion shortens transitions. Rendering a hidden Library must not create rows. Long lists yield between batches. Installed-app enumeration is shared while pending; icon downloads are bounded per session and explicit refresh invalidates row caches.
 
+## Opening and personalisation
+One authored moment: the opening animation (intro.js / intro.css) — a drawn ring, COPG rising from a baseline, an accent line and NEXT spreading out, then one Home cascade. Under two seconds, skipped on tap, off in Settings, a fade under reduced motion. Theme and accent are applied before first paint so it opens in the user's colours. Accents: 13 named colours plus a Custom hue slider; each has a dark-theme variant chosen for contrast.
+
 ## Surfaces
 White opaque panels, 12–16px corner radius, fine neutral borders, 44px primary touch targets, visible keyboard focus. Ink primary text and muted green-gray secondary text. Dark and AMOLED use opaque surfaces too. No decorative gradients or continuous badge pulses.
 

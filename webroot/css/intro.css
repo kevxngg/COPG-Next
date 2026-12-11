@@ -1,0 +1,67 @@
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   intro.css — Entrada al abrir el módulo (intro.js).
+   Un anillo se dibuja y gira, COPG sube desde una línea base, NEXT se abre
+   desde el centro y una línea del acento se traza debajo. Todo en el acento
+   y el fondo del tema elegidos. Tocar la salta; Ajustes la puede quitar.
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.intro {
+  --ix-out: cubic-bezier(.16,1,.3,1);
+  position:fixed; inset:0; z-index:9999; display:grid; place-items:center;
+  background:var(--bg-base); overflow:hidden;
+  transition:opacity 320ms ease;
+}
+.intro.is-out { opacity:0; pointer-events:none; }
+.intro__stage { position:relative; display:grid; place-items:center; width:280px; height:280px;
+  transition:transform 380ms var(--ix-out), opacity 240ms ease; }
+.intro.is-out .intro__stage { transform:scale(1.06); opacity:0; }
+
+/* Anillos: trazo dibujado (SVG pequeño) + giro por transform. */
+.intro__rings { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.intro__ring { fill:none; stroke:var(--accent-primary); stroke-linecap:round; }
+.intro__ring--outer { stroke-width:1.2; opacity:.28; stroke-dasharray:100; stroke-dashoffset:100;
+  animation:ixDraw 900ms var(--ix-out) 40ms forwards; }
+.intro__ring--arc { stroke-width:2.4; stroke-dasharray:62 100; stroke-dashoffset:62;
+  animation:ixDraw 1000ms var(--ix-out) 160ms forwards; }
+.intro__spin { transform-origin:140px 140px; transform:rotate(-120deg);
+  animation:ixSpin 1500ms var(--ix-out) 120ms forwards; }
+.intro__tip { fill:var(--accent-primary); opacity:0; animation:ixFade 300ms ease 700ms forwards; }
+@keyframes ixDraw { to { stroke-dashoffset:0; } }
+@keyframes ixSpin { to { transform:rotate(90deg); } }
+
+/* COPG: cada letra sube desde detrás de una línea base. */
+.intro__word { position:relative; display:flex; flex-direction:column; align-items:center; }
+.intro__a { display:flex; overflow:hidden; padding:0 4px 4px; margin-bottom:-4px;
+  font:800 58px/1 var(--font-sans); letter-spacing:-.04em; color:var(--text-primary); }
+.intro__a span { display:inline-block; transform:translateY(108%); animation:ixRise 760ms var(--ix-out) forwards; }
+@keyframes ixRise { to { transform:none; } }
+
+/* Línea del acento: se traza desde el centro. */
+.intro__line { width:100%; height:2px; margin:10px 0 12px; border-radius:2px; background:var(--accent-primary);
+  transform:scaleX(0); animation:ixLine 700ms var(--ix-out) 520ms forwards; }
+@keyframes ixLine { to { transform:scaleX(1); } }
+
+/* NEXT: las letras salen juntas del centro y se separan. */
+.intro__b { display:flex; gap:.62em; padding-left:.1em;
+  font:600 15px/1 var(--font-mono); letter-spacing:0; color:var(--accent-primary); }
+.intro__b span { display:inline-block; opacity:0; transform:translateX(var(--ix-x)) scale(.9);
+  animation:ixSpread 720ms var(--ix-out) 640ms forwards; }
+@keyframes ixSpread { to { opacity:1; transform:none; } }
+@keyframes ixFade { to { opacity:1; } }
+
+/* Tras la intro, el Inicio entra en cascada (una sola vez). */
+.intro-enter .page--home .scroll-area > * { animation:ixEnter 460ms cubic-bezier(.16,1,.3,1) backwards; }
+.intro-enter .page--home .scroll-area > :nth-child(2) { animation-delay:40ms; }
+.intro-enter .page--home .scroll-area > :nth-child(3) { animation-delay:75ms; }
+.intro-enter .page--home .scroll-area > :nth-child(4) { animation-delay:105ms; }
+.intro-enter .page--home .scroll-area > :nth-child(5) { animation-delay:130ms; }
+.intro-enter .page--home .scroll-area > :nth-child(n+6) { animation-delay:150ms; }
+@keyframes ixEnter { from { opacity:0; transform:translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro__spin, .intro__a span, .intro__line, .intro__b span { animation:ixFade 240ms ease forwards; transform:none; opacity:0; }
+  .intro__ring--outer, .intro__ring--arc { animation-duration:1ms; }
+  .intro__a span { opacity:0; }
+  .intro.is-out .intro__stage { transform:none; }
+  .intro-enter .page--home .scroll-area > * { animation:ixFadeIn 200ms ease backwards; }
+}
+@keyframes ixFadeIn { from { opacity:0; } }
