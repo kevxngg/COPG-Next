@@ -1,27 +1,49 @@
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   intro.css — Entrada al abrir el módulo (intro.js).
-   Las letras caen una a una (T X E N, luego G P O C), golpean el centro,
-   la pantalla se sacude, el suelo se agrieta y al final la escena hace un
-   zoom de presentación. Colores del tema y del acento elegidos.
-   La coreografía vive en intro.js (Web Animations); aquí solo la forma.
+   intro.css — Entrada 3D al abrir el módulo (intro.js).
+   Escena con perspectiva: letras con volumen (extrusión por capas) que caen
+   desde la cámara girando sobre su eje, golpean un suelo inclinado, levantan
+   una onda y polvo, y al final la cámara se endereza con un zoom de
+   presentación. Colores del tema y del acento elegidos.
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 .intro { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; overflow:hidden;
-  background:var(--bg-base); transition:opacity 340ms ease; }
+  background:
+    radial-gradient(120% 70% at 50% 62%, color-mix(in srgb, var(--accent-primary) 10%, var(--bg-base)) 0%, var(--bg-base) 62%);
+  perspective:900px; perspective-origin:50% 38%;
+  transition:opacity 360ms ease; }
 .intro.is-out { opacity:0; pointer-events:none; }
-.intro__stage { position:relative; display:flex; flex-direction:column; align-items:center; padding:24px 28px; }
-.intro__row { position:relative; z-index:1; display:flex; }
-.intro__row--a { font:850 64px/1 var(--font-sans); letter-spacing:-.035em; color:var(--text-primary); }
-.intro__row--b { margin-top:8px; gap:.16em; font:800 34px/1 var(--font-sans); letter-spacing:.02em; color:var(--accent-primary); }
-.intro__ch { display:inline-block; opacity:0; transform-origin:50% 100%; will-change:transform; }
-/* Grietas y ondas: geometría nítida debajo de las letras. */
-.intro__cracks { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:0; }
-.intro__crack { fill:none; stroke:color-mix(in srgb, var(--text-primary) 50%, transparent); stroke-width:1.3;
-  stroke-linecap:round; stroke-linejoin:round; }
-.intro__crack--fine { stroke-width:.9; stroke:color-mix(in srgb, var(--text-primary) 35%, transparent); }
-.intro__wave { position:absolute; z-index:0; width:90px; height:90px; margin:-45px 0 0 -45px; border-radius:50%;
-  border:2px solid var(--accent-primary); opacity:0; pointer-events:none; }
-.intro__dust { position:absolute; z-index:0; width:4px; height:4px; margin:-2px 0 0 -2px; border-radius:50%;
-  background:color-mix(in srgb, var(--text-primary) 45%, transparent); opacity:0; pointer-events:none; }
+.intro__camera { transform-style:preserve-3d; }
+.intro__scene { position:relative; display:flex; flex-direction:column; align-items:center; padding:30px 34px;
+  transform-style:preserve-3d; }
+.intro__row { position:relative; display:flex; transform-style:preserve-3d; }
+.intro__row--a { --ink:var(--text-primary); --side:color-mix(in srgb, var(--text-primary) 62%, var(--bg-base));
+  font:900 66px/1 var(--font-sans); letter-spacing:-.03em; }
+.intro__row--b { --ink:var(--accent-primary); --side:color-mix(in srgb, var(--accent-primary) 55%, #000);
+  margin-top:14px; gap:.14em; font:850 36px/1 var(--font-sans); letter-spacing:.02em; }
+[data-theme="dark"] .intro__row--b, [data-theme="amoled"] .intro__row--b { --side:color-mix(in srgb, var(--accent-primary) 45%, #000); }
+[data-theme="dark"] .intro__row--a, [data-theme="amoled"] .intro__row--a { --side:color-mix(in srgb, var(--text-primary) 38%, #000); }
+
+/* Cada letra: cara + volumen. La extrusión son capas de sombra nítidas (sin desenfoque),
+   pintadas una vez: al animar solo se mueve la capa ya rasterizada. */
+.intro__slot { position:relative; display:inline-block; transform-style:preserve-3d; }
+.intro__ch { position:relative; z-index:1; display:inline-block; color:var(--ink); opacity:0;
+  transform-origin:50% 100%; backface-visibility:hidden; will-change:transform;
+  text-shadow:
+    0 1px 0 var(--side), 0 2px 0 var(--side), 0 3px 0 var(--side), 0 4px 0 var(--side),
+    0 5px 0 var(--side), 0 6px 0 var(--side), 0 7px 0 var(--side),
+    0 10px 6px rgba(0,0,0,.14), 0 18px 18px rgba(0,0,0,.10); }
+.intro__row--b .intro__ch { text-shadow:
+    0 1px 0 var(--side), 0 2px 0 var(--side), 0 3px 0 var(--side), 0 4px 0 var(--side),
+    0 7px 5px rgba(0,0,0,.14), 0 12px 12px rgba(0,0,0,.10); }
+
+/* Sombra de contacto y onda sobre el suelo: elipses tumbadas en el plano del suelo. */
+.intro__shadow, .intro__ring { position:absolute; left:50%; bottom:-6px; pointer-events:none; opacity:0;
+  transform-origin:50% 50%; }
+.intro__shadow { width:120%; height:22px; margin-left:-60%; border-radius:50%;
+  background:radial-gradient(closest-side, rgba(0,0,0,.30), rgba(0,0,0,0)); }
+.intro__ring { width:150px; height:150px; margin:0 0 -75px -75px; border-radius:50%;
+  border:2px solid var(--accent-primary); }
+.intro__dust { position:absolute; left:50%; bottom:0; width:5px; height:5px; margin-left:-2.5px; border-radius:50%;
+  background:color-mix(in srgb, var(--text-primary) 40%, transparent); opacity:0; pointer-events:none; }
 
 /* Tras la entrada, el Inicio entra en cascada (una sola vez). */
 .intro-enter .page--home .scroll-area > * { animation:ixEnter 460ms cubic-bezier(.16,1,.3,1) backwards; }
