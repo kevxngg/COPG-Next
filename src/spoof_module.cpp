@@ -959,19 +959,39 @@ private:
         }
     }
 
-    void reloadIfNeeded(bool force = false) {
-        struct stat file_stat;
-        if (stat(config_path.c_str(), &file_stat) != 0) return;
+    // Reads COPG.json through the module dir fd Zygisk hands us (labelled system_file).
+    // Newer Zygisk Next releases no longer let zygote search /data/adb, so opening the
+    // absolute path fails with EACCES there and every app looked "not in config".
+    // The absolute path stays as a fallback for loaders without getModuleDir().
+    bool readConfigText(std::string& text, time_t& mtime) {
+        int fd=-1;
+        int module=api?api->getModuleDir():-1;
+        if(module>=0){fd=openat(module,"COPG.json",O_RDONLY|O_CLOEXEC);close(module);}
+        if(fd<0)fd=open(config_path.c_str(),O_RDONLY|O_CLOEXEC);
+        if(fd<0){
+            static bool warned=false;
+            if(!warned){LOGE("[CONFIG] COPG.json not readable errno=%d",errno);warned=true;}
+            return false;
+        }
+        struct stat st{};
+        if(fstat(fd,&st)!=0||st.st_size>(4<<20)){close(fd);return false;}
+        mtime=st.st_mtime;
+        text.clear();text.reserve(static_cast<size_t>(st.st_size));
+        char buf[8192];ssize_t n;
+        while((n=::read(fd,buf,sizeof(buf)))>0)text.append(buf,static_cast<size_t>(n));
+        close(fd);
+        return n==0;
+    }
 
-        time_t current_mtime = file_stat.st_mtime;
+    void reloadIfNeeded(bool force = false) {
+        std::string text;time_t current_mtime=0;
+        if (!readConfigText(text, current_mtime)) return;
         if (!force && current_mtime == last_config_mtime) return;
 
         CONFIG_LOG("Loading config...");
-        std::ifstream file(config_path);
-        if (!file.is_open()) return;
 
         try {
-            json config = json::parse(file);
+            json config = json::parse(text);
             // ✅ CORRECT: DeviceInfo + map of package_name -> PackageFlags
             std::vector<std::pair<DeviceInfo, std::unordered_map<std::string, PackageFlags>>> new_device_packages;
             std::unordered_map<std::string,json> new_environments;
@@ -1111,7 +1131,6 @@ private:
         } catch (const std::exception& e) {
             LOGE("Config error: %s", e.what());
         }
-        file.close();
     }
 
     void spoofDevice(const DeviceInfo& info) {

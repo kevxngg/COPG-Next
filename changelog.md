@@ -2,6 +2,16 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## v0.0.7
+*Profiles apply again with the newest Zygisk Next, and the spoof report keeps its results.*
+
+### Fixes
+*   **Nothing applied with Zygisk Next 1.5.3:** the newest Zygisk Next no longer lets the process that starts apps read `/data/adb`, where COPG Next kept reading its configuration from. On those phones every app started untouched (device, CPU and GPU) and the log said *Not in config*. COPG Next now reads its configuration through the module folder that Zygisk hands to it, which works with every Zygisk Next and ReZygisk version.
+
+### Improved
+*   **Spoof report keeps its results:** the last five reports of each app are saved with their date. Opening the report again shows the latest one right away, even after closing the game or the WebUI, and **Saved reports** lets you open the earlier ones to compare.
+
+---
 ## v0.0.6
 *See what each app really gets with the new spoof report, a new opening animation, more colours to make it yours, CPU and GPU that follow the device profile, and a new 185 Hz gaming profile.*
 

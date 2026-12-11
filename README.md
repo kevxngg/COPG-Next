@@ -42,6 +42,8 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 | 📱 **New** | **REDMI K100 Pro Max** profile (185 Hz, Snapdragon 8 Elite Gen 5 + Adreno 840), built only from its stock firmware. |
 | 🎨 **Improved** | New 3D opening animation (can be turned off), 13 accent colours plus a custom colour slider. |
 
+> **Known issue (Zygisk Next 1.5.3):** v0.0.6 and older don't apply any profile with Zygisk Next 1.5.3, because it no longer lets zygote read `/data/adb`; the spoof report shows *not in the saved configuration*. Fixed in the next version, which reads the configuration through the module folder.
+>
 > **Known issue:** if a game shows the wrong refresh rate or real IDs, run the spoof report first. The most common cause is another LSPosed/Vector module that has the game in its scope; remove the game from that module's scope and relaunch it.
 
 Full history: [changelog.md](changelog.md).

@@ -127,3 +127,21 @@ test('announcements: shown inside their dates, once, in the user language', () =
   // Bad entries are skipped, not shown.
   assert.equal(pick({ announcements: [{ id: '<x>', from: '2026-01-01', until: '2026-12-31', title: 'x' }, { id: 'ok', from: 'bad', until: '2026-12-31', title: 'x' }] }, at('2026-06-01T12:00:00'), [], 'en'), null);
 });
+
+test('spoof report history: kept per app, newest first, capped, survives a reload', () => {
+  const store = {};
+  const localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+  const fresh = () => { const window = {}; vm.runInNewContext(fs.readFileSync('webroot/js/spoof-report.js', 'utf8'), { window, localStorage }); return window.SpoofReport; };
+  let r = fresh();
+  const res = n => ({ rows: [{ key: 'loaded', status: n ? 'warn' : 'ok', detail: [] }], conflicts: [] });
+  for (let i = 0; i < 7; i++) r.saveReport('com.a', res(i % 2), 'log ' + i);
+  r.saveReport('com.b', res(0), '');
+  r = fresh(); // WebUI closed and opened again
+  const a = r.historyOf('com.a');
+  assert.equal(a.length, 5);
+  assert.equal(a[0].raw, 'log 6');
+  assert.equal(r.historyOf('com.b').length, 1);
+  assert.deepEqual(r.historyOf('com.none').length, 0);
+  store['copg-rep-history'] = '{broken';
+  assert.equal(fresh().historyOf('com.a').length, 0);
+});

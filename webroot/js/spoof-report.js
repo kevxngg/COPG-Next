@@ -193,6 +193,70 @@
   const svg = (name, size = 16, sw = 2.4) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
   let current = null, lastText = '', running = false;
 
+  // Saved reports: the last few runs per app survive closing the sheet, the game and the WebUI.
+  // Stored as translation keys + values (not text), so they re-render in the current language.
+  const HIST_KEY = 'copg-rep-history', HIST_PER_APP = 5, HIST_APPS = 40;
+  function loadHistory() {
+    try { const h = JSON.parse(localStorage.getItem(HIST_KEY) || '{}'); return h && typeof h === 'object' && !Array.isArray(h) ? h : {}; }
+    catch (_) { return {}; }
+  }
+  function historyOf(pkg) {
+    const list = loadHistory()[pkg];
+    return Array.isArray(list) ? list.filter(e => e && typeof e.at === 'number' && e.result && Array.isArray(e.result.rows)) : [];
+  }
+  function saveReport(pkg, result, raw) {
+    const h = loadHistory();
+    const list = [{ at: Date.now(), result, raw: String(raw || '').slice(-12000) }, ...historyOf(pkg)].slice(0, HIST_PER_APP);
+    h[pkg] = list;
+    // Keep the most recently checked apps only.
+    const apps = Object.keys(h).sort((a, b) => ((h[b][0] || {}).at || 0) - ((h[a][0] || {}).at || 0));
+    for (const old of apps.slice(HIST_APPS)) delete h[old];
+    for (let tries = 0; tries < 4; tries++) {
+      try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); return; }
+      catch (_) { for (const k of Object.keys(h)) h[k] = h[k].slice(0, Math.max(1, h[k].length - 1)).map(e => ({ ...e, raw: '' })); }
+    }
+  }
+  function issuesOf(result) { return result.rows.filter(r => r.status !== 'ok').length + result.conflicts.length; }
+  function when(ms) {
+    try { return new Date(ms).toLocaleString(w.I18N && I18N.current ? I18N.current : undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
+    catch (_) { return new Date(ms).toLocaleString(); }
+  }
+  function showSaved(entry, index = 0) {
+    renderResult(entry.result, entry.at);
+    document.getElementById('spoofReportRaw').textContent = entry.raw || '—';
+    document.getElementById('spoofReportRawBox').hidden = false;
+    document.getElementById('spoofReportCopy').hidden = false;
+    renderHistory(index);
+  }
+  function renderHistory(active) {
+    const box = document.getElementById('spoofReportHistory');
+    const list = current ? historyOf(current.clean) : [];
+    box.replaceChildren();
+    box.hidden = list.length < 2;
+    if (box.hidden) return;
+    const head = document.createElement('p');
+    head.className = 'rep-hist__title';
+    head.textContent = t('rep_history');
+    box.append(head);
+    list.forEach((e, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rep-hist__item' + (i === active ? ' is-active' : '');
+      const n = issuesOf(e.result);
+      const dot = document.createElement('span');
+      dot.className = 'rep-hist__dot rep-hist__dot--' + (n ? 'warn' : 'ok');
+      const d = document.createElement('span');
+      d.className = 'rep-hist__date';
+      d.textContent = when(e.at);
+      const st = document.createElement('span');
+      st.className = 'rep-hist__state';
+      st.textContent = n ? t('rep_hist_issues', { n }) : t('rep_hist_ok');
+      b.append(dot, d, st);
+      b.addEventListener('click', () => showSaved(e, i));
+      box.append(b);
+    });
+  }
+
   function build() {
     let sheet = document.getElementById('spoofReportSheet');
     if (sheet) return sheet;
@@ -207,6 +271,7 @@
           <p class="rep-app" id="spoofReportApp"></p>
           <p class="cu-intro" id="spoofReportIntro"></p>
           <div id="spoofReportBody"></div>
+          <div class="rep-hist" id="spoofReportHistory" hidden></div>
           <details class="rep-raw" id="spoofReportRawBox" hidden><summary data-i18n="rep_raw"></summary><pre id="spoofReportRaw"></pre></details>
           <div class="rep-actions">
             <button type="button" class="btn btn--secondary rep-copy" id="spoofReportCopy" data-i18n="rep_copy" hidden></button>
@@ -226,8 +291,11 @@
     document.getElementById('spoofReportBody').replaceChildren();
     document.getElementById('spoofReportRawBox').hidden = true;
     document.getElementById('spoofReportCopy').hidden = true;
+    document.getElementById('spoofReportHistory').hidden = true;
     const btn = document.getElementById('spoofReportRun');
     btn.disabled = false; btn.textContent = t('rep_run');
+    const saved = current ? historyOf(current.clean) : [];
+    if (saved.length) { showSaved(saved[0], 0); btn.textContent = t('rep_again'); }
   }
 
   function rowNode(status, label, lines, stateText) {
@@ -250,11 +318,12 @@
     return sec;
   }
 
-  function renderResult(result) {
+  function renderResult(result, at) {
     const body = document.getElementById('spoofReportBody');
     body.replaceChildren();
-    const bad = result.rows.filter(r => r.status !== 'ok').length + result.conflicts.length;
-    document.getElementById('spoofReportIntro').textContent = t(bad ? 'rep_summary_issues' : 'rep_summary_ok');
+    const bad = issuesOf(result);
+    document.getElementById('spoofReportIntro').textContent =
+      t('rep_saved_at', { date: when(at || Date.now()) }) + ' ' + t(bad ? 'rep_summary_issues' : 'rep_summary_ok');
     // Conflicts first: they are what the user has to fix.
     if (result.conflicts.length) body.append(rowNode('warn', t('rep_row_conflicts'), result.conflicts.map(c => t(c.k, c.v)), t('rep_state_check')));
     for (const r of result.rows) body.append(rowNode(r.status, t('rep_row_' + r.key), r.detail.map(d => t(d.k, d.v))));
@@ -271,11 +340,10 @@
       const b64 = btoa(unescape(encodeURIComponent(script(current.clean))));
       lastText = await COPG.execCommand(`echo '${b64}' | base64 -d | sh`);
       const parsed = parse(lastText);
-      renderResult(evaluate(parsed, expectationOf(current)));
+      const result = evaluate(parsed, expectationOf(current));
       const raw = parsed.log.map(l => `${l.tag}: ${l.msg}`).join('\n');
-      document.getElementById('spoofReportRaw').textContent = raw || '—';
-      document.getElementById('spoofReportRawBox').hidden = false;
-      document.getElementById('spoofReportCopy').hidden = false;
+      saveReport(current.clean, result, raw);
+      showSaved(historyOf(current.clean)[0], 0);
       btn.textContent = t('rep_again');
     } catch (e) {
       if (w.logEvent) logEvent('spoof report failed: ' + e, 'warn');
@@ -288,7 +356,7 @@
     const rows = [...document.querySelectorAll('#spoofReportBody .rep-row')].map(s =>
       s.querySelector('.cu-group__label').textContent + ' — ' + s.querySelector('.rep-row__state').textContent + '\n' +
       [...s.querySelectorAll('li')].map(li => '  · ' + li.textContent).join('\n'));
-    const text = `${current.name} (${current.clean})\n\n${rows.join('\n\n')}\n\n${document.getElementById('spoofReportRaw').textContent}`;
+    const text = `${current.name} (${current.clean})\n${document.getElementById('spoofReportIntro').textContent}\n\n${rows.join('\n\n')}\n\n${document.getElementById('spoofReportRaw').textContent}`;
     let ok = false;
     try { if (navigator.clipboard) { await navigator.clipboard.writeText(text); ok = true; } } catch (_) {}
     showToast(t(ok ? 'rep_copied' : 'console_copy_fail'));
@@ -300,8 +368,9 @@
     if (w.I18N) I18N.apply(document.getElementById('spoofReportSheet'));
     document.getElementById('spoofReportApp').textContent = `${pkg.name} · ${pkg.clean}`;
     renderIdle();
+    if (!historyOf(pkg.clean).length) document.getElementById('spoofReportIntro').textContent = t('rep_intro');
     openSheet('spoofReportSheet');
   }
 
-  w.SpoofReport = { script, parse, evaluate, expectationOf, open };
+  w.SpoofReport = { script, parse, evaluate, expectationOf, open, historyOf, saveReport };
 })(window);
