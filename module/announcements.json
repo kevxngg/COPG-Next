@@ -1,0 +1,57 @@
+{
+ "_help": "Dated messages shown once per phone when the module opens. from/until are local dates (until counts the whole day). title/message per language; English is the fallback. icon: tree, spark or heart. Dates use each phone's own clock and time zone, so a message starts at local midnight in every country.",
+ "announcements": [
+  {
+   "id": "christmas-2026",
+   "from": "2026-12-24",
+   "until": "2026-12-26",
+   "icon": "tree",
+   "title": {
+    "es": "¡Feliz Navidad!",
+    "en": "Merry Christmas!",
+    "de": "Frohe Weihnachten!",
+    "id": "Selamat Natal!",
+    "zh": "圣诞快乐！",
+    "th": "สุขสันต์วันคริสต์มาส!",
+    "ar": "عيد ميلاد مجيد!",
+    "fa": "کریسمس مبارک!"
+   },
+   "message": {
+    "es": "¡Feliz Navidad a todos! Para ti y los tuyos: disfruta tu Navidad y disfruta este año. Gracias por usar COPG Next.\n\nAtentamente,\nKevin (@kevxngg)",
+    "en": "Merry Christmas, everyone! To you and yours: enjoy your Christmas and enjoy this year. Thanks for using COPG Next.\n\nBest wishes,\nKevin (@kevxngg)",
+    "de": "Frohe Weihnachten euch allen! Für dich und deine Liebsten: Genieß dein Weihnachten und genieß dieses Jahr. Danke, dass du COPG Next benutzt.\n\nHerzliche Grüße,\nKevin (@kevxngg)",
+    "id": "Selamat Natal untuk semuanya! Untukmu dan orang-orang tersayang: nikmati Natalmu dan nikmati tahun ini. Terima kasih sudah memakai COPG Next.\n\nSalam hangat,\nKevin (@kevxngg)",
+    "zh": "祝大家圣诞快乐！送给你和你的家人朋友：好好享受圣诞，也好好享受这一年。感谢你使用 COPG Next。\n\n此致\nKevin (@kevxngg)",
+    "th": "สุขสันต์วันคริสต์มาสทุกคน! ถึงคุณและคนที่คุณรัก ขอให้มีความสุขกับคริสต์มาสและปีนี้ ขอบคุณที่ใช้ COPG Next\n\nด้วยความปรารถนาดี\nKevin (@kevxngg)",
+    "ar": "عيد ميلاد مجيد للجميع! لك ولأحبّتك: استمتع بعيد الميلاد واستمتع بهذا العام. شكرًا لاستخدامك COPG Next.\n\nمع أطيب التحيات،\nKevin (@kevxngg)",
+    "fa": "کریسمس همه‌تان مبارک! برای تو و عزیزانت: از کریسمس و از امسال لذت ببر. ممنون که از COPG Next استفاده می‌کنی.\n\nبا احترام،\nKevin (@kevxngg)"
+   }
+  },
+  {
+   "id": "new-year-2027",
+   "from": "2026-12-31",
+   "until": "2027-01-02",
+   "icon": "spark",
+   "title": {
+    "es": "¡Feliz Año Nuevo 2027!",
+    "en": "Happy New Year 2027!",
+    "de": "Frohes neues Jahr 2027!",
+    "id": "Selamat Tahun Baru 2027!",
+    "zh": "2027 新年快乐！",
+    "th": "สวัสดีปีใหม่ 2027!",
+    "ar": "سنة جديدة سعيدة 2027!",
+    "fa": "سال نو ۲۰۲۷ مبارک!"
+   },
+   "message": {
+    "es": "¡Feliz Año Nuevo a todos! Para ti y los tuyos: que 2027 llegue con salud y buenos momentos. Gracias por cada reporte e idea que hizo mejor a COPG Next; este año vienen más perfiles y mejoras.\n\nAtentamente,\nKevin (@kevxngg)",
+    "en": "Happy New Year, everyone! To you and yours: may 2027 bring health and good times. Thanks for every report and idea that made COPG Next better; more profiles and improvements are coming this year.\n\nBest wishes,\nKevin (@kevxngg)",
+    "de": "Frohes neues Jahr euch allen! Für dich und deine Liebsten: Möge 2027 Gesundheit und schöne Momente bringen. Danke für jede Meldung und Idee, die COPG Next besser gemacht hat; dieses Jahr kommen mehr Profile und Verbesserungen.\n\nHerzliche Grüße,\nKevin (@kevxngg)",
+    "id": "Selamat Tahun Baru untuk semuanya! Untukmu dan orang-orang tersayang: semoga 2027 membawa kesehatan dan momen indah. Terima kasih atas setiap laporan dan ide yang membuat COPG Next lebih baik; tahun ini akan ada lebih banyak profil dan peningkatan.\n\nSalam hangat,\nKevin (@kevxngg)",
+    "zh": "祝大家新年快乐！送给你和你的家人朋友：愿 2027 年健康顺遂、好事不断。感谢每一份让 COPG Next 变得更好的反馈和想法；今年会有更多机型和改进。\n\n此致\nKevin (@kevxngg)",
+    "th": "สวัสดีปีใหม่ทุกคน! ถึงคุณและคนที่คุณรัก ขอให้ปี 2027 มีสุขภาพดีและช่วงเวลาดี ๆ ขอบคุณทุกการแจ้งปัญหาและไอเดียที่ทำให้ COPG Next ดีขึ้น ปีนี้จะมีโปรไฟล์และการปรับปรุงเพิ่มอีก\n\nด้วยความปรารถนาดี\nKevin (@kevxngg)",
+    "ar": "سنة جديدة سعيدة للجميع! لك ولأحبّتك: نتمنى أن يحمل 2027 الصحة واللحظات الجميلة. شكرًا على كل بلاغ وفكرة جعلت COPG Next أفضل؛ المزيد من الملفات والتحسينات قادم هذا العام.\n\nمع أطيب التحيات،\nKevin (@kevxngg)",
+    "fa": "سال نو همه‌تان مبارک! برای تو و عزیزانت: امیدوارم ۲۰۲۷ پر از سلامتی و لحظه‌های خوب باشد. ممنون بابت هر گزارش و ایده‌ای که COPG Next را بهتر کرد؛ امسال پروفایل‌ها و بهبودهای بیشتری می‌آید.\n\nبا احترام،\nKevin (@kevxngg)"
+   }
+  }
+ ]
+}

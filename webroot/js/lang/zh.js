@@ -384,6 +384,7 @@ I18N.register('zh', {
   rep_state_warn: "部分生效",
   rep_state_fail: "未生效",
   rep_state_check: "请检查",
+  ann_ok: "谢谢！",
   accent_cyan: "青色",
   accent_rose: "玫红",
   accent_red: "红色",

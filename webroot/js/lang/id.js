@@ -384,6 +384,7 @@ I18N.register('id', {
   rep_state_warn: "Sebagian",
   rep_state_fail: "Tidak diterapkan",
   rep_state_check: "Periksa",
+  ann_ok: "Terima kasih!",
   accent_cyan: "Sian",
   accent_rose: "Merah muda tua",
   accent_red: "Merah",

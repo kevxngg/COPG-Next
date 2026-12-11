@@ -385,6 +385,7 @@ I18N.register('fa', {
   rep_state_warn: "تا حدی",
   rep_state_fail: "اعمال نشده",
   rep_state_check: "بررسی",
+  ann_ok: "ممنون!",
   accent_cyan: "فیروزه‌ای",
   accent_rose: "تمشکی",
   accent_red: "قرمز",

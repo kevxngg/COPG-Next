@@ -384,6 +384,7 @@ I18N.register('th', {
   rep_state_warn: "บางส่วน",
   rep_state_fail: "ยังไม่ใช้",
   rep_state_check: "ตรวจสอบ",
+  ann_ok: "ขอบคุณ!",
   accent_cyan: "ฟ้าอมเขียว",
   accent_rose: "ชมพูเข้ม",
   accent_red: "แดง",

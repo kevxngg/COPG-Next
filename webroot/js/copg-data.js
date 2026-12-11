@@ -1202,6 +1202,8 @@
     return out;
   }
   const fetchRemoteAny=async rel=>JSON.parse(await fetchRemoteText(REMOTE_BASE+rel));
+  /* Author's dated messages (announcements.js); the browser preview reads the repo copy. */
+  async function fetchAnnouncements(){return hasBridge()?fetchRemoteAny('module/announcements.json'):JSON.parse(await readFilePreview('../announcements.json'));}
   async function localPhotoIndex(){try{const raw=hasBridge()?await execCommand(`cat ${MODULE_DIR}/webroot/data/phone-photos.json`):await readFilePreview('data/phone-photos.json');const rows=JSON.parse(raw);return Array.isArray(rows)?rows:[];}catch(e){return [];}}
   async function localGpuRows(){try{const raw=hasBridge()?await execCommand(`cat ${MODULE_DIR}/GPU/manifest.json`):await readFilePreview('data/gpu-models.json');const obj=JSON.parse(raw);return Array.isArray(obj)?obj:Array.isArray(obj?.models)?obj.models:[];}catch(e){return [];}}
   /* Fetch everything once; a file that fails just contributes nothing. */
@@ -1821,7 +1823,7 @@
     save, exportText,
     // backup / restore
     backupConfig, listBackups, restoreBackup, restoreFromText, inspectBackup, syncFromGitHub, saveLog,
-    contentDiff, checkRemoteContent, applyRemoteContent, fetchRemoteText,
+    contentDiff, checkRemoteContent, applyRemoteContent, fetchRemoteText, fetchAnnouncements,
     // system / device-environment info
     getSystemInfo, setFullscreen,
     // installed apps + icons (KSU API with pm fallback)

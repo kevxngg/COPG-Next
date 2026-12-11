@@ -559,6 +559,7 @@ I18N.register('es', {
   rep_state_warn: "En parte",
   rep_state_fail: "Sin aplicar",
   rep_state_check: "Revisar",
+  ann_ok: "¡Gracias!",
   rep_row_loaded: "COPG en esta app",
   rep_row_device: "Dispositivo y chip",
   rep_row_cpu: "CPU",

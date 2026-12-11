@@ -384,6 +384,7 @@ I18N.register('ar', {
   rep_state_warn: "جزئيًا",
   rep_state_fail: "غير مطبّق",
   rep_state_check: "راجِع",
+  ann_ok: "شكرًا!",
   accent_cyan: "سماوي",
   accent_rose: "توتي",
   accent_red: "أحمر",

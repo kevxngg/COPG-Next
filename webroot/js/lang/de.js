@@ -384,6 +384,7 @@ I18N.register('de', {
   rep_state_warn: "Teilweise",
   rep_state_fail: "Nicht aktiv",
   rep_state_check: "Prüfen",
+  ann_ok: "Danke!",
   accent_cyan: "Cyan",
   accent_rose: "Himbeere",
   accent_red: "Rot",

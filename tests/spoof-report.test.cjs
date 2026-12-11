@@ -1,4 +1,4 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{execFileSync}=require('node:child_process');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{execFileSync}=require('node:child_process');
 
 function load(){
   const window={};
@@ -106,4 +106,23 @@ test('spoof report reads a captured phone run (Vector scoping the app)',()=>{
   assert.deepEqual(r.rows.map(x=>[x.key,x.status]),[['loaded','ok'],['device','ok'],['cpu','ok'],['gpu','ok'],['java','fail']]);
   assert.deepEqual(r.conflicts,[{k:'rep_c_lspd',v:{module:'io.github.nkr00711.xviphook'}}]);
   assert.equal(r.rows[2].detail[1].v.hw,'QTI SM7435');
+});
+
+test('announcements: shown inside their dates, once, in the user language', () => {
+  const ctx = { window: {}, document: {}, localStorage: { getItem: () => null, setItem() {} }, setTimeout() {} };
+  ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../webroot/js/announcements.js'), 'utf8'), ctx);
+  const pick = (...a) => JSON.parse(JSON.stringify(ctx.Announcements.pick(...a)));
+  const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../module/announcements.json'), 'utf8'));
+  const at = s => new Date(s).getTime();
+  assert.equal(pick(data, at('2026-12-23T23:59:00'), [], 'es'), null);
+  assert.equal(pick(data, at('2026-12-24T00:01:00'), [], 'es').title, '¡Feliz Navidad!');
+  assert.equal(pick(data, at('2026-12-26T23:30:00'), [], 'pt').title, 'Merry Christmas!');   // English fallback
+  assert.equal(pick(data, at('2026-12-25T12:00:00'), ['christmas-2026'], 'es'), null);       // only once
+  assert.equal(pick(data, at('2027-01-01T00:00:00'), ['christmas-2026'], 'de').id, 'new-year-2027');
+  assert.equal(pick(data, at('2027-01-03T00:00:00'), [], 'es'), null);
+  for (const a of data.announcements) for (const f of ['title', 'message'])
+    for (const l of ['en', 'es', 'de', 'id', 'zh', 'th', 'ar', 'fa']) assert.ok(a[f][l], `${a.id} ${f} ${l}`);
+  // Bad entries are skipped, not shown.
+  assert.equal(pick({ announcements: [{ id: '<x>', from: '2026-01-01', until: '2026-12-31', title: 'x' }, { id: 'ok', from: 'bad', until: '2026-12-31', title: 'x' }] }, at('2026-06-01T12:00:00'), [], 'en'), null);
 });
