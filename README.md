@@ -32,6 +32,22 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 
 ---
 
+## 📰 Latest release — v0.0.6
+
+| Type | What changed |
+|---|---|
+| 🐞 **Fix** | **CPU/GPU mismatch when switching device.** Moving an app to another device kept the previous device's CPU and GPU, so the app could claim one phone and report another phone's chip. They now follow the new device; values you picked by hand and **Block CPU** are kept, and a CPU the new chip doesn't ship is turned off instead of left mismatched. |
+| 🔎 **New** | **Spoof report** (**⋮ → Spoof report**): shows what the app really sees — device, CPU (next to the real one), GPU reads and Java runtime — with **Applied / Partly / Not applied** and the reason, plus a **Copy** button for bug reports. |
+| ⚠️ **New** | **Conflict warnings** in the report: an LSPosed/Vector module scoping the same app (COPG then turns its Java side off there, so screen Hz, IDs and region don't apply), COPG Next disabled in the root manager, or no Zygisk in the app (DenyList, KernelSU "umount modules"). |
+| 📱 **New** | **REDMI K100 Pro Max** profile (185 Hz, Snapdragon 8 Elite Gen 5 + Adreno 840), built only from its stock firmware. |
+| 🎨 **Improved** | New 3D opening animation (can be turned off), 13 accent colours plus a custom colour slider. |
+
+> **Known issue:** if a game shows the wrong refresh rate or real IDs, run the spoof report first. The most common cause is another LSPosed/Vector module that has the game in its scope; remove the game from that module's scope and relaunch it.
+
+Full history: [changelog.md](changelog.md).
+
+---
+
 ## ✨ Why COPG Next?
 
 When you open an app from your list, COPG Next makes it believe it runs on a different phone. Games that keep high-FPS modes, HD graphics or premium tiers for specific flagships can see one of those flagships instead. The rest of the system and every other app keep seeing your real phone.
@@ -103,8 +119,8 @@ flowchart TD
 
 | | Feature | Tag | Notes |
 |:---:|---|---|---|
-| ✅ | **Device profile** | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. Picking a device in the editor also turns on its real chip's CPU and GPU when COPG Next ships them (e.g. REDMAGIC 11 Pro → Snapdragon 8 Elite Gen 5 + Adreno 840). |
-| ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Gen 3, 8 Elite, 8 Elite Gen 5). Also **Lock CPU** mode. |
+| ✅ | **Device profile** | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. Picking a device in the editor also turns on its real chip's CPU and GPU when COPG Next ships them (e.g. REDMAGIC 11 Pro → Snapdragon 8 Elite Gen 5 + Adreno 840), and switching to another device switches them too, unless you picked them by hand. |
+| ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Gen 3, 8 Elite, 8 Elite Gen 5). Also **Block CPU** mode. |
 | ✅ | **GPU** | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
 | ✅ | **System properties** | — | Property editor, private to each process (copy-on-write). |
 | ✅ | **Display** | `refresh=<hz>` `dpi=<n>` | Refresh rate and density the app reads. |
@@ -183,7 +199,7 @@ flowchart TD
 
 | 📱 **34 device profiles** | 🕹️ **75-game catalog** |
 |---|---|
-| REDMAGIC 9 Pro and 11 Pro · Black Shark 4 and 5 Pro · ROG Phone 6D Ultimate, 8 and 9 Pro · Xiaomi 11T Pro, 13, 13 Pro and 14 · OnePlus 8 Pro, 13 and 15 · Galaxy S25 Ultra, S24 Ultra, Z Fold5 and Tab S9 Ultra · Xperia 1 III · Legion Y700 · realme 15 Pro · Infinix GT 50 Pro · Mate 80 Pro Max · Pixel 9 and 10 lineup · **This phone** · **Random profile** | Call of Duty: Mobile · PUBG Mobile · Free Fire · Mobile Legends · Honor of Kings · Arena of Valor · Wild Rift · Delta Force · Arena Breakout · Fortnite · Brawl Stars · EA Sports FC Mobile · _and many more_. All off until you enable them. |
+| REDMAGIC 9 Pro and 11 Pro · REDMI K100 Pro Max · Black Shark 4 and 5 Pro · ROG Phone 6D Ultimate, 8 and 9 Pro · Xiaomi 11T Pro, 13, 13 Pro and 14 · OnePlus 8 Pro, 13 and 15 · Galaxy S25 Ultra, S24 Ultra, Z Fold5 and Tab S9 Ultra · Xperia 1 III · Legion Y700 · realme 15 Pro · Infinix GT 50 Pro · Mate 80 Pro Max · Pixel 9 and 10 lineup · **This phone** · **Random profile** | Call of Duty: Mobile · PUBG Mobile · Free Fire · Mobile Legends · Honor of Kings · Arena of Valor · Wild Rift · Delta Force · Arena Breakout · Fortnite · Brawl Stars · EA Sports FC Mobile · _and many more_. All off until you enable them. |
 
 </div>
 
@@ -264,7 +280,7 @@ A no-reboot control panel built into the module. On **KernelSU** and **APatch** 
 - 📋 **Library** — devices and packages with search, brand filters and sorting. **Share** a device as a JSON file and **import** it on another phone (serials and Android ID are left out).
 - ⋮ **Per-app actions** — spoof report, edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
 - 🔎 **Spoof report** — opens the app for a few seconds and shows what it really sees (device, CPU, GPU, Java runtime), what isn't applied and why, and modules that get in the way, such as an LSPosed/Vector module scoping the same app.
-- 🎨 **Settings** — light, dark or AMOLED theme, accent color (including a neutral Graphite), 8 languages, **Check for new content** and **Check now**, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
+- 🎨 **Settings** — light, dark or AMOLED theme, 13 accent colours (including a neutral Graphite) plus a **Custom** colour slider, opening animation on/off, 8 languages, **Check for new content** and **Check now**, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
 
 ### 🆕 Online content updates
 
