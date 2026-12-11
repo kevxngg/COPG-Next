@@ -1,54 +1,29 @@
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    intro.css — Entrada al abrir el módulo (intro.js).
-   Un anillo se dibuja y gira, COPG sube desde una línea base, NEXT se abre
-   desde el centro y una línea del acento se traza debajo. Todo en el acento
-   y el fondo del tema elegidos. Tocar la salta; Ajustes la puede quitar.
+   Las letras caen una a una (T X E N, luego G P O C), golpean el centro,
+   la pantalla se sacude, el suelo se agrieta y al final la escena hace un
+   zoom de presentación. Colores del tema y del acento elegidos.
+   La coreografía vive en intro.js (Web Animations); aquí solo la forma.
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-.intro {
-  --ix-out: cubic-bezier(.16,1,.3,1);
-  position:fixed; inset:0; z-index:9999; display:grid; place-items:center;
-  background:var(--bg-base); overflow:hidden;
-  transition:opacity 320ms ease;
-}
+.intro { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; overflow:hidden;
+  background:var(--bg-base); transition:opacity 340ms ease; }
 .intro.is-out { opacity:0; pointer-events:none; }
-.intro__stage { position:relative; display:grid; place-items:center; width:280px; height:280px;
-  transition:transform 380ms var(--ix-out), opacity 240ms ease; }
-.intro.is-out .intro__stage { transform:scale(1.06); opacity:0; }
+.intro__stage { position:relative; display:flex; flex-direction:column; align-items:center; padding:24px 28px; }
+.intro__row { position:relative; z-index:1; display:flex; }
+.intro__row--a { font:850 64px/1 var(--font-sans); letter-spacing:-.035em; color:var(--text-primary); }
+.intro__row--b { margin-top:8px; gap:.16em; font:800 34px/1 var(--font-sans); letter-spacing:.02em; color:var(--accent-primary); }
+.intro__ch { display:inline-block; opacity:0; transform-origin:50% 100%; will-change:transform; }
+/* Grietas y ondas: geometría nítida debajo de las letras. */
+.intro__cracks { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:0; }
+.intro__crack { fill:none; stroke:color-mix(in srgb, var(--text-primary) 50%, transparent); stroke-width:1.3;
+  stroke-linecap:round; stroke-linejoin:round; }
+.intro__crack--fine { stroke-width:.9; stroke:color-mix(in srgb, var(--text-primary) 35%, transparent); }
+.intro__wave { position:absolute; z-index:0; width:90px; height:90px; margin:-45px 0 0 -45px; border-radius:50%;
+  border:2px solid var(--accent-primary); opacity:0; pointer-events:none; }
+.intro__dust { position:absolute; z-index:0; width:4px; height:4px; margin:-2px 0 0 -2px; border-radius:50%;
+  background:color-mix(in srgb, var(--text-primary) 45%, transparent); opacity:0; pointer-events:none; }
 
-/* Anillos: trazo dibujado (SVG pequeño) + giro por transform. */
-.intro__rings { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-.intro__ring { fill:none; stroke:var(--accent-primary); stroke-linecap:round; }
-.intro__ring--outer { stroke-width:1.2; opacity:.28; stroke-dasharray:100; stroke-dashoffset:100;
-  animation:ixDraw 900ms var(--ix-out) 40ms forwards; }
-.intro__ring--arc { stroke-width:2.4; stroke-dasharray:62 100; stroke-dashoffset:62;
-  animation:ixDraw 1000ms var(--ix-out) 160ms forwards; }
-.intro__spin { transform-origin:140px 140px; transform:rotate(-120deg);
-  animation:ixSpin 1500ms var(--ix-out) 120ms forwards; }
-.intro__tip { fill:var(--accent-primary); opacity:0; animation:ixFade 300ms ease 700ms forwards; }
-@keyframes ixDraw { to { stroke-dashoffset:0; } }
-@keyframes ixSpin { to { transform:rotate(90deg); } }
-
-/* COPG: cada letra sube desde detrás de una línea base. */
-.intro__word { position:relative; display:flex; flex-direction:column; align-items:center; }
-.intro__a { display:flex; overflow:hidden; padding:0 4px 4px; margin-bottom:-4px;
-  font:800 58px/1 var(--font-sans); letter-spacing:-.04em; color:var(--text-primary); }
-.intro__a span { display:inline-block; transform:translateY(108%); animation:ixRise 760ms var(--ix-out) forwards; }
-@keyframes ixRise { to { transform:none; } }
-
-/* Línea del acento: se traza desde el centro. */
-.intro__line { width:100%; height:2px; margin:10px 0 12px; border-radius:2px; background:var(--accent-primary);
-  transform:scaleX(0); animation:ixLine 700ms var(--ix-out) 520ms forwards; }
-@keyframes ixLine { to { transform:scaleX(1); } }
-
-/* NEXT: las letras salen juntas del centro y se separan. */
-.intro__b { display:flex; gap:.62em; padding-left:.1em;
-  font:600 15px/1 var(--font-mono); letter-spacing:0; color:var(--accent-primary); }
-.intro__b span { display:inline-block; opacity:0; transform:translateX(var(--ix-x)) scale(.9);
-  animation:ixSpread 720ms var(--ix-out) 640ms forwards; }
-@keyframes ixSpread { to { opacity:1; transform:none; } }
-@keyframes ixFade { to { opacity:1; } }
-
-/* Tras la intro, el Inicio entra en cascada (una sola vez). */
+/* Tras la entrada, el Inicio entra en cascada (una sola vez). */
 .intro-enter .page--home .scroll-area > * { animation:ixEnter 460ms cubic-bezier(.16,1,.3,1) backwards; }
 .intro-enter .page--home .scroll-area > :nth-child(2) { animation-delay:40ms; }
 .intro-enter .page--home .scroll-area > :nth-child(3) { animation-delay:75ms; }
@@ -56,12 +31,7 @@
 .intro-enter .page--home .scroll-area > :nth-child(5) { animation-delay:130ms; }
 .intro-enter .page--home .scroll-area > :nth-child(n+6) { animation-delay:150ms; }
 @keyframes ixEnter { from { opacity:0; transform:translateY(12px); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .intro__spin, .intro__a span, .intro__line, .intro__b span { animation:ixFade 240ms ease forwards; transform:none; opacity:0; }
-  .intro__ring--outer, .intro__ring--arc { animation-duration:1ms; }
-  .intro__a span { opacity:0; }
-  .intro.is-out .intro__stage { transform:none; }
   .intro-enter .page--home .scroll-area > * { animation:ixFadeIn 200ms ease backwards; }
 }
 @keyframes ixFadeIn { from { opacity:0; } }
