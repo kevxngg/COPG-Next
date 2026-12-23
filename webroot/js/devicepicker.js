@@ -102,11 +102,11 @@
   function applyView() {
     let visible = 0;
     rowData.forEach(r => {
-      const show = !query || r.search.includes(query);
+      const show = !query || query.split(/\s+/).every(w => r.search.includes(w)); // every word, any order: "rog 6d" finds "ROG Phone 6D"
       r.el.style.display = show ? '' : 'none';
       if (show) visible++;
     });
-    if (rowData.length && visible === 0) showEmpty(I18N.t('picker_no_results'));
+    if (rowData.length && visible === 0) showEmpty(I18N.t('picker_no_match'));
     else hideEmpty();
   }
 

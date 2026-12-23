@@ -2,6 +2,18 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## Unreleased
+
+### New
+*   **OnePlus 16** device profile (`PYB110`, China): Snapdragon 8 Elite Extreme Gen 6 (`SM8975`), with its photo.
+*   **Adreno 850** GPU model. Its OpenGL driver version is not published yet, so the app keeps seeing your real one.
+*   **Picking a device sets its chip:** the CPU and GPU switch to that phone's own chip when COPG has it, and turn off when it doesn't (for example ASUS ROG Phone 6D Ultimate or Infinix GT 50 Pro, which use MediaTek chips COPG doesn't ship). You can still change them afterwards. **Block CPU** is kept.
+*   **RAM** is now chosen from 4, 6, 8, 12, 16, 24 or 32 GB buttons (12 GB by default).
+
+### Fixes
+*   **Device and CPU search** matches every word in any order, so `rog 6d` finds the ROG Phone 6D Ultimate. When nothing matches it says **No matches** instead of "No apps found".
+*   The search box in the pickers no longer shows a second, square focus outline.
+
 ## v0.0.8
 *No more battery drain in the background, 32-bit games, four new game tweaks, location for apps that use Google Play services, and a WebUI that never loses your config.*
 

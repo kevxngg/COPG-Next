@@ -24,13 +24,18 @@
   const TW_FIELD = (id, label, attrs, gen) =>
     `<label class="field"><span class="field__head"><span class="field__label" data-i18n="${label}"></span>${gen ? `<span class="field__gen" id="${id}Gen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span>` : ''}</span>
               <input class="field__input field__input--mono" id="${id}" type="text" autocapitalize="off" spellcheck="false" ${attrs} /></label>`;
+  const RAM_CHOICES = [4, 6, 8, 12, 16, 24, 32], RAM_DEFAULT = '12';
   const TW_SUB = (id, fields) => `<div class="trow-sub trow-sub--stack" id="pf${id}Sub" style="display:none">${fields.join('')}</div>`;
   const TWEAK_ROWS = [
     TW_ROW('Screen', 'pkg_t_screen', 'screen'),
     TW_SUB('Screen', [TW_FIELD('pfTwRefresh', 'tw_refresh', 'inputmode="numeric" maxlength="3" placeholder="120"'), TW_FIELD('pfTwDpi', 'tw_dpi', 'inputmode="numeric" maxlength="3" placeholder="480"')]),
     TW_ROW('Hdr', 'pkg_t_hdr', 'hdr'),
     TW_ROW('Ram', 'pkg_t_ram', 'ram'),
-    TW_SUB('Ram', [TW_FIELD('pfTwRam', 'tw_ram', 'inputmode="numeric" maxlength="2" placeholder="12" list="pfTwRamList"') + '<datalist id="pfTwRamList">' + [4, 6, 8, 12, 16, 24].map(n => `<option value="${n}"></option>`).join('') + '</datalist>']),
+    // Module-styled choices, not a native number field: the value lives in a hidden input so
+    // setTweaks/tweaksForm keep working unchanged.
+    TW_SUB('Ram', [`<div class="field"><span class="field__label" data-i18n="tw_ram"></span><input type="hidden" id="pfTwRam">` +
+      `<div class="seg seg--grid" id="pfTwRamSeg" role="radiogroup" data-i18n-attr="aria-label:tw_ram">` +
+      RAM_CHOICES.map(n => `<button type="button" class="seg__opt" role="radio" aria-checked="false" data-ram="${n}">${n} GB</button>`).join('') + '</div></div>']),
     TW_ROW('Nothermal', 'pkg_t_nothermal', 'nothermal'),
     TW_ROW('Gamemode', 'pkg_t_gamemode', 'gamemode'),
     TW_ROW('Tel', 'pkg_t_tel', 'tel'),
@@ -725,9 +730,9 @@
     DevicePicker.open(current, sel => { setDeviceSelection(sel.pkgKey); matchDeviceHardware(current, sel.pkgKey); });
   });
   // Picking a device sets the CPU and GPU of its chip: games that pick their FPS tier
-  // from /proc/cpuinfo or the GPU name otherwise still see the real phone. Switching
-  // devices swaps them too when they were the previous device's; a CPU or GPU the user
-  // chose by hand, and Block CPU, are kept (COPG.deviceHardwareSwitch).
+  // from /proc/cpuinfo or the GPU name otherwise still see the real phone. Every pick
+  // replaces them (turned off when the chip isn't shipped); the user can change them
+  // afterwards. Block CPU is kept (COPG.deviceHardwareSwitch).
   function matchDeviceHardware(prevKey, pkgKey) {
     if (currentType() !== 'device' || !COPG.deviceHardwareSwitch) return;
     const next = COPG.deviceHardwareSwitch(prevKey && prevKey !== pkgKey ? prevKey : null, pkgKey, {
@@ -735,7 +740,8 @@
       gpuOn: $m('#pfGpu').checked, gpuKey: $m('#pfGpuModel').dataset.gpuKey || '',
     });
     if (next.cpu !== null) { $m('#pfWithCpu').checked = !!next.cpu; setCpuSelection(next.cpu); syncCpuPick(); }
-    if (next.gpu !== null) setGpu(next.gpu);
+    // Programmatic changes fire no 'change' event: recount the groups (the Hardware badge) once done.
+    Promise.resolve(next.gpu !== null ? setGpu(next.gpu) : null).then(() => w.SpoofGroups?.refresh(false));
   }
   // CPU spoof is opt-in (v4.7.3): "With CPU Spoofing" mounts the fake cpuinfo,
   // "Block CPU" unmounts it (forces real cpuinfo even if a global mount leaked).
@@ -993,7 +999,28 @@
   const TW_ID = Object.assign({}, ...Object.values(TW_FIELDS));
   function syncTweaks() {
     for (const row of Object.keys(TW_FIELDS)) $m('#pf' + row + 'Sub').style.display = currentType() === 'device' && $m('#pf' + row).checked ? '' : 'none';
+    syncRamSeg();
   }
+  /* RAM picker: highlight the saved value. A value saved by hand that isn't one of the
+     choices (e.g. ram=10 from an imported config) gets its own option so it isn't lost. */
+  function syncRamSeg() {
+    const seg = $m('#pfTwRamSeg'), v = $m('#pfTwRam').value.trim();
+    if (!seg) return;
+    seg.querySelectorAll('[data-ram-extra]').forEach(b => { if (b.dataset.ram !== v) b.remove(); });
+    if (/^\d+$/.test(v) && +v >= 1 && +v <= 32 && !seg.querySelector(`[data-ram="${v}"]`)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'seg__opt'; b.setAttribute('role', 'radio');
+      b.dataset.ram = v; b.dataset.ramExtra = ''; b.textContent = v + ' GB';
+      seg.appendChild(b);
+    }
+    seg.querySelectorAll('.seg__opt').forEach(b => { const on = b.dataset.ram === v; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)); });
+  }
+  $m('#pfTwRamSeg')?.addEventListener('click', e => {
+    const b = e.target.closest('.seg__opt'); if (!b) return;
+    $m('#pfTwRam').value = b.dataset.ram; syncRamSeg();
+  });
+  // Turning RAM on picks a sensible default instead of leaving nothing selected.
+  $m('#pfRam').addEventListener('change', () => { if ($m('#pfRam').checked && !$m('#pfTwRam').value.trim()) $m('#pfTwRam').value = RAM_DEFAULT; syncRamSeg(); });
   function setTweaks(tw) {
     for (const [row, fields] of Object.entries(TW_FIELDS)) {
       let on = false;

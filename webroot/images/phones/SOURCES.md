@@ -214,6 +214,8 @@ Local small WebP thumbnails for identifying device profiles. Original product ph
   Image: https://phonedb.net/img/nothing_phone2_5g.jpg
 - **OnePlus 15**: https://www.gsmarena.com/oneplus_15_5g-pictures-14206.php
   Image: https://fdn2.gsmarena.com/vv/pics/oneplus/oneplus-15-1.jpg
+- **OnePlus 16**: https://www.gsmarena.com/oneplus_16_5g-pictures-14974.php
+  Image: https://fdn2.gsmarena.com/vv/pics/oneplus/oneplus-16-1.jpg
 - **iQOO 15**: https://www.gsmarena.com/vivo_iqoo_15_5g-pictures-14198.php
   Image: https://fdn2.gsmarena.com/vv/pics/vivo/vivo-iqoo-15-1.jpg
 - **ASUS ROG Phone 9 Pro**: https://www.gsmarena.com/asus_rog_phone_9_pro-pictures-13469.php
