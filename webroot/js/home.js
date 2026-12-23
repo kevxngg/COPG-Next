@@ -31,8 +31,10 @@ function updateHeroVersion() {
 
 /* ─── Quick Stats ─── */
 function updateStats() {
-  const devCount = (typeof COPG !== 'undefined') ? COPG.listDevices().length : 0;
-  const pkgCount = (typeof COPG !== 'undefined') ? COPG.listPackages().length : 0;
+  // COPG.counts() is memoized per model revision: no full list rebuild on every repaint.
+  const c = (typeof COPG !== 'undefined') ? (COPG.counts ? COPG.counts() : { devices: COPG.listDevices().length, packages: COPG.listPackages().length }) : null;
+  const devCount = c ? c.devices : 0;
+  const pkgCount = c ? c.packages : 0;
   const devEl = $('#statDevices');
   const pkgEl = $('#statPackages');
   if (devEl) devEl.textContent = devCount;

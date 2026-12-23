@@ -105,8 +105,11 @@
   const log = (m, t) => { if (w.logEvent) logEvent(m, t || 'info'); };
 
   /* Re-render the Library without re-saving (restore already persisted). */
+  // An unreadable COPG.json / list.json blocks writes with its own, actionable message.
+  const failText = (err, key) => (err && err.code === 'config_unreadable') ? err.message : I18N.t(key);
   function repaintLibrary() {
     try {
+      if (typeof w.updateConfigBanner === 'function') w.updateConfigBanner();
       if (typeof renderDevices === 'function') renderDevices();
       if (typeof renderPackages === 'function') renderPackages();
       if (typeof updateStats === 'function') updateStats();
@@ -174,7 +177,7 @@
       log('Synced ' + ((res.synced || []).join(' + ') || '—') + ' from GitHub.', 'success');
       closeAllSheets();
     } catch (err) {
-      showToast(I18N.t('toast_sync_fail'));
+      showToast(failText(err, 'toast_sync_fail'));
       log('Sync failed — ' + err, 'error');
     } finally {
       btn.classList.remove('is-busy');
@@ -222,7 +225,8 @@
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'backup-row';
-    const title = entry.ts ? prettyTs(entry.ts) : (entry.file || '');
+    // automatic backups (taken before sync / restore / content updates) are labelled
+    const title = entry.ts ? prettyTs(entry.ts) + (entry.auto ? ' · ' + I18N.t('backup_auto') : '') : (entry.file || '');
     const parts = [];
     if (entry.configFile) parts.push('COPG.json');
     if (entry.listFile)   parts.push('list.json');
@@ -258,7 +262,7 @@
         log('Restored ' + ((res.restored || []).join(' + ') || '—') + ' from ' + title, 'success');
         closeAllSheets();
       } catch (err) {
-        showToast(I18N.t('toast_restore_fail'));
+        showToast(failText(err, 'toast_restore_fail'));
         log('Restore failed — ' + err, 'error');
       }
     };
@@ -336,7 +340,7 @@
       log('Restored ' + kind + ' from file ' + fileName, 'success');
       closeAllSheets();
     } catch (err) {
-      showToast(I18N.t('toast_restore_fail'));
+      showToast(failText(err, 'toast_restore_fail'));
       log('Restore from file failed — ' + err, 'error');
     }
   }

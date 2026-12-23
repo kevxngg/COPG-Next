@@ -243,7 +243,7 @@
       else { pending = null; repaint(); }
     } catch (e) {
       console.warn('content update failed:', e);
-      showToast(t('upd_fail'));
+      showToast(e && e.code === 'config_unreadable' ? e.message : t('upd_fail'));
     } finally {
       busy = false; btn.disabled = false;
       if (res && !res.preview) showDone(res); else btn.textContent = t('upd_btn');

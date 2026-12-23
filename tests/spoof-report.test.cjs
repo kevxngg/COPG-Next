@@ -80,7 +80,7 @@ test('spoof report: no COPG log points at Zygisk; a disabled module is a conflic
 test('spoof report only checks what the entry asks for',()=>{
   const r=R.evaluate(R.parse(out(LOG.slice(0,2))),{pkg:PKG,device:false,cpu:'',gpu:'',java:false});
   assert.deepEqual(r.rows.map(x=>x.key),['loaded']);
-  assert.deepEqual(R.expectationOf({clean:PKG,type:'device',deviceKey:'PACKAGES_X',with_cpu:true,cpuModel:'',gpuModel:'adreno840',tweaks:{refresh:'185'}}),{pkg:PKG,device:true,cpu:'default',gpu:'adreno840',java:true});
+  assert.deepEqual(R.expectationOf({clean:PKG,type:'device',deviceKey:'PACKAGES_X',with_cpu:true,cpuModel:'',gpuModel:'adreno840',tweaks:{refresh:'185'}}),{pkg:PKG,device:true,cpu:'default',gpu:'adreno840',java:true,groups:['tweak.refresh']});
 });
 
 test('every spoof report string exists in all languages',()=>{
@@ -144,4 +144,75 @@ test('spoof report history: kept per app, newest first, capped, survives a reloa
   assert.deepEqual(r.historyOf('com.none').length, 0);
   store['copg-rep-history'] = '{broken';
   assert.equal(fresh().historyOf('com.a').length, 0);
+});
+
+const R2=(()=>{const window={};vm.runInNewContext(fs.readFileSync('webroot/js/spoof-report.js','utf8'),{window});const r=window.SpoofReport;const plain=f=>(...a)=>JSON.parse(JSON.stringify(f(...a)));return {...R,compare:plain(r.compare),groupsOf:plain(r.groupsOf)};})();
+
+test('spoof report: each requested Java group reads as installed, failed, missing or not reported',()=>{
+  const V=m=>`I/COPGEnvironment(  901): ${m}`,W=m=>`W/COPGEnvironment(  901): ${m}`;
+  const log=[...LOG.slice(0,-1),V('bootstrap installed'),V('SIM installed'),V('tweak.refresh installed'),
+    W('tweak.dpi install: IllegalStateException: hook failed'),V('status mask=9 groups=bootstrap,SIM,tweak.refresh')];
+  const groups=['SIM','location','tweak.refresh','tweak.dpi'];
+  const r=R.evaluate(R.parse(out(log)),{...expect,groups}),f=byKey(r).features;
+  assert.equal(f.status,'fail');
+  assert.deepEqual(f.detail.slice(0,4).map(d=>[d.k,d.v.name]),[['rep_feat_ok','SIM'],['rep_feat_missing','location'],['rep_feat_ok','tweak.refresh'],['rep_feat_fail','tweak.dpi']]);
+  assert.equal(f.detail[3].v.error,'IllegalStateException: hook failed');
+  assert.deepEqual(f.detail[4],{k:'rep_feat_status',v:{mask:9,groups:'bootstrap, SIM, tweak.refresh'}});
+  // No summary line yet (runtime still starting): unknown groups are a warning, not a failure.
+  const early=R.evaluate(R.parse(out([...LOG.slice(0,-1),V('SIM installed')])),{...expect,groups:['SIM','region']});
+  assert.equal(byKey(early).features.status,'warn');
+  assert.equal(byKey(early).features.detail[1].k,'rep_feat_unknown');
+  // all installed → ok; no groups requested → no row (older expectations still work)
+  const ok=R.evaluate(R.parse(out([...LOG.slice(0,-1),V('SIM installed'),V('status mask=1 groups=SIM')])),{...expect,groups:['SIM']});
+  assert.equal(byKey(ok).features.status,'ok');
+  assert.equal(byKey(R.evaluate(R.parse(out(LOG)),expect)).features,undefined);
+});
+
+test('spoof report: GPU hook points and the game reading the fake identity',()=>{
+  const E=m=>`I/COPGEngine(  901): ${m}`;
+  const points=E('gpu: hook points: libGLESv2 glGetString=hooked, libEGL eglQueryString=absent, /vendor/lib64/egl/libGLESv2_adreno.so=hooked, libvulkan vkGetPhysicalDeviceProperties=failed');
+  let g=byKey(R.evaluate(R.parse(out([...LOG,points,E('gpu: identity read via libGLESv2 glGetString'),E('gpu: identity read via libGLESv2 glGetString')])),expect)).gpu;
+  assert.equal(g.status,'warn','a failed hook point is a warning');
+  assert.deepEqual(g.detail.map(d=>d.k),['rep_gpu_hooked','rep_gpu_points','rep_gpu_points_failed','rep_gpu_read']);
+  assert.deepEqual(g.detail[1].v,{n:2,total:4,names:'libGLESv2 glGetString, /vendor/lib64/egl/libGLESv2_adreno.so'});
+  assert.equal(g.detail[2].v.names,'libvulkan vkGetPhysicalDeviceProperties');
+  assert.equal(g.detail[3].v.via,'libGLESv2 glGetString');
+  // Without the legacy "[GPU] … hooked=N" line, hooked points plus a read still mean applied.
+  const noLegacy=LOG.filter(l=>!/\[GPU\]/.test(l));
+  g=byKey(R.evaluate(R.parse(out([...noLegacy,E('gpu: hook points: libGLESv2 glGetString=hooked'),E('gpu: identity read via libGLESv2 glGetString')])),expect)).gpu;
+  assert.equal(g.status,'ok');
+  // Hooked but never read during the check: still ok, with a hint.
+  g=byKey(R.evaluate(R.parse(out(LOG)),expect)).gpu;
+  assert.equal(g.status,'ok');assert.equal(g.detail[g.detail.length-1].k,'rep_gpu_not_read');
+});
+
+test('spoof report compare: what changed since the previous run',()=>{
+  const row=(key,status,detail=[])=>({key,status,detail});
+  const prev={rows:[row('loaded','ok'),row('gpu','fail'),row('cpu','ok'),row('features','fail',[{k:'rep_feat_fail',v:{name:'SIM',error:'x'}},{k:'rep_feat_ok',v:{name:'tweak.dpi'}}])],conflicts:[{k:'rep_c_lspd',v:{module:'m'}}]};
+  const next={rows:[row('loaded','ok'),row('gpu','ok'),row('java','ok'),row('features','ok',[{k:'rep_feat_ok',v:{name:'SIM'}},{k:'rep_feat_ok',v:{name:'tweak.dpi'}}])],conflicts:[]};
+  assert.deepEqual(R2.compare(prev,next),[
+    {k:'rep_cmp_changed',v:{row:'gpu',from:'fail',to:'ok'}},
+    {k:'rep_cmp_added',v:{row:'java',to:'ok'}},
+    {k:'rep_cmp_changed',v:{row:'features',from:'fail',to:'ok'}},
+    {k:'rep_cmp_removed',v:{row:'cpu'}},
+    {k:'rep_cmp_feature',v:{name:'SIM',from:'fail',to:'ok'}},
+    {k:'rep_cmp_conflicts_gone',v:{n:1}},
+  ]);
+  assert.deepEqual(R2.compare(next,next),[]);
+  assert.deepEqual(R2.compare(null,next),[]);
+});
+
+test('spoof report: requested Java groups come from the saved entry',()=>{
+  const entry={clean:PKG,type:'device',deviceKey:'PACKAGES_X',aid:false,hidedev:false,mock:true,
+    gsf:{on:false,literal:''},gaid:{on:false,literal:''},cell:{on:true,lac:'1',ci:'2'},playsrc:false,drm:{on:true,level:'L1'},
+    environment:{sim:{enabled:true},location:{enabled:false},region:{enabled:true}},
+    tweaks:{refresh:'',dpi:'480',imei:'',imsi:'',iccid:'',wifimac:'02:1A:7D:3C:9E:41',btmac:'',proxy:'',hidevpn:true,allowss:false}};
+  assert.deepEqual(R2.groupsOf(entry),['SIM','region','identifier','google','signals','widevine','tweak.dpi','tweak.wifi_mac','tweak.hide_vpn']);
+  // Value-tag objects that are off (gsf:{on:false}) and disabled environment groups ask for nothing.
+  const quiet={clean:PKG,type:'device',deviceKey:'PACKAGES_X',gsf:{on:false},gaid:{on:false},cell:{on:false},drm:{on:false},
+    environment:{sim:{enabled:false},location:{enabled:false},region:{enabled:false}},tweaks:{refresh:''}};
+  assert.deepEqual(R2.groupsOf(quiet),[]);
+  assert.equal(R.expectationOf(quiet).java,false);
+  // environment-only entries (no device profile) still ask for their environment groups
+  assert.deepEqual(R2.groupsOf({clean:PKG,type:'environment',environment:{location:{enabled:true}}}),['location']);
 });

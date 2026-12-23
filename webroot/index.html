@@ -7,7 +7,10 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- interactive-widget=resizes-visual: the on-screen keyboard only shrinks the VISUAL
+       viewport, so opening it does not relayout the whole page (modals.js lifts the
+       open sheet via visualViewport instead). -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-visual" />
   <meta name="color-scheme" content="dark light" />
   <!-- Tints the system status bar to the theme base (kept in sync in theme.js) -->
   <meta name="theme-color" content="#f3f5f3" />
@@ -16,7 +19,9 @@
        real system-bar insets and switches the WebView to edge-to-edge with
        transparent bars. Without it KsuWebUI draws opaque (black) system bars.
        Resolves only inside KsuWebUI; harmlessly 404s elsewhere (env() fallback). -->
-  <link rel="stylesheet" href="https://mui.kernelsu.org/internal/insets.css" />
+  <!-- Non-blocking: media="print" never blocks first paint; utils.js switches it to
+       "all" once loaded. Until then tokens.css falls back to env(safe-area-inset-*). -->
+  <link rel="stylesheet" id="ksuInsets" href="https://mui.kernelsu.org/internal/insets.css" media="print" />
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/hero.css" />
@@ -557,14 +562,8 @@
   <script src="js/state.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/i18n.js"></script>
+  <!-- English is the fallback; i18n.js adds the saved language, others load when picked -->
   <script src="js/lang/en.js"></script>
-  <script src="js/lang/fa.js"></script>
-  <script src="js/lang/ar.js"></script>
-  <script src="js/lang/de.js"></script>
-  <script src="js/lang/es.js"></script>
-  <script src="js/lang/id.js"></script>
-  <script src="js/lang/th.js"></script>
-  <script src="js/lang/zh.js"></script>
   <script src="js/environment-config.js"></script>
   <script src="js/device-photo-cache.js"></script>
   <script src="js/device-art.js"></script>

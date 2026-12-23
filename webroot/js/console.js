@@ -13,6 +13,11 @@
   const MAX = 800;                 // cap buffered + rendered lines
   const buffer = [];               // { t, type, msg }
   let logcatOn = false, logcatBusy = false, logcatTimer = null;
+  // Incremental logcat: the timestamp of the newest line shown and the lines already
+  // shown with exactly that timestamp (logcat -t <time> repeats them). The system log
+  // is never cleared, so Spoof Report and other tools still find their lines.
+  const LOG_TAGS = 'COPGModule:V COPGEngine:V COPGEnvironment:V';
+  let logcatSince = '', logcatSeen = new Set(), logcatGen = 0;
   let greeted = false;
 
   /* ─── Inject the console sheet (same bottom-sheet family as modals) ─── */
@@ -163,27 +168,50 @@
     const btn = byId('conLogcat');
     if (btn) btn.classList.toggle('active', logcatOn);
   }
+  // "12-22 22:54:01.123  1234  1250 I COPGModule: msg" (logcat -v threadtime)
+  const LOG_LINE = /^(\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\s+\d+\s+\d+\s+([VDIWEF])\s/;
+  /* New lines of a dump taken with -t <since>: drops what was already shown. */
+  function freshLogLines(out) {
+    const fresh = [];
+    for (const raw of String(out || '').split('\n')) {
+      const line = raw.trim();
+      const m = LOG_LINE.exec(line);
+      if (!m) continue;                                   // "--------- beginning of main" etc.
+      const ts = m[1];
+      if (logcatSince && ts < logcatSince) continue;
+      if (ts === logcatSince) { if (logcatSeen.has(line)) continue; logcatSeen.add(line); }
+      else { logcatSince = ts; logcatSeen = new Set([line]); }
+      fresh.push({ line, level: m[2] });
+    }
+    return fresh;
+  }
   async function pollLogcat() {
-    if (!logcatOn || logcatBusy) return;
+    if (!logcatOn || logcatBusy || !logcatSince) return;
     logcatBusy = true;
     try {
-      const o = await COPG.execCommand('logcat -d -s COPGModule 2>/dev/null; logcat -c 2>/dev/null; true');
-      if (o) o.split('\n').forEach(line => {
-        line = line.trim();
-        if (!line || line.indexOf('--------- beginning') === 0) return;
-        const t = /\sE\s|\bERROR\b/.test(line) ? 'error' : (/\sW\s|\bWARN\b/.test(line) ? 'warning' : 'info');
-        add(line, t);
-      });
+      const o = await COPG.execCommand(`logcat -d -v threadtime -t '${logcatSince}' -s ${LOG_TAGS} 2>/dev/null | tail -n 400`);
+      if (!logcatOn) return;
+      for (const { line, level } of freshLogLines(o))
+        add(line, level === 'E' || level === 'F' ? 'error' : level === 'W' ? 'warning' : 'info');
     } catch (err) { add('logcat: ' + err, 'error'); }
     finally { logcatBusy = false; }
   }
-  function startLogcat() {
+  async function startLogcat() {
     if (logcatOn) return;
     if (!w.COPG || !COPG.hasBridge()) { add('No bridge — logcat runs on-device only.', 'warning'); return; }
     logcatOn = true; setLogcatUI();
-    add('● logcat started — tag: COPGModule (open the target app to see hooks)', 'success');
-    COPG.execCommand('logcat -c').catch(() => {});
+    const gen = ++logcatGen;
+    add('● logcat started — tags: COPGModule, COPGEngine, COPGEnvironment (open the target app to see hooks)', 'success');
+    // Start from "now" on the phone's clock; older lines stay in the system log, untouched.
+    logcatSeen = new Set();
+    try { logcatSince = String(await COPG.execCommand("date '+%m-%d %H:%M:%S.000'")).trim(); } catch (_) { logcatSince = ''; }
+    if (!/^\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/.test(logcatSince)) {
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      logcatSince = `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.000`;
+    }
+    if (!logcatOn || gen !== logcatGen) return;   // stopped (or restarted) meanwhile
     logcatTimer = setInterval(pollLogcat, 1500);
+    pollLogcat();
   }
   function stopLogcat() {
     if (!logcatOn) return;

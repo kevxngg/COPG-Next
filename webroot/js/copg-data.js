@@ -18,8 +18,20 @@
 (function (w) {
 
   const MODULE_DIR = '/data/adb/modules/COPG';
-  let syncInFlight=false,syncRevision=0;
-  function ensureMutable(){if(syncInFlight){const message=w.I18N?I18N.t('sync_busy'):'Wait for the catalog update to finish.';if(w.showToast)w.showToast(message);throw Error(message);}}
+  // syncInFlight: Sync / Restore / content update rewriting the files.
+  // saveInFlight: an ordinary save of the user's own edit. Both block edits, with their own message.
+  let syncInFlight=false,saveInFlight=false,syncRevision=0;
+  /* Translated message with an English fallback (the data layer also runs without I18N in tests). */
+  const tr=(key,fallback)=>{const s=w.I18N?I18N.t(key):key;return s&&s!==key?s:fallback;};
+  function ensureMutable(){
+    if(syncInFlight||saveInFlight){
+      const message=syncInFlight?tr('sync_busy','Wait for the catalog update to finish.'):tr('save_busy','Saving your last change, try again in a moment.');
+      if(w.showToast)w.showToast(message);throw Error(message);
+    }
+  }
+  /* Bumped on every change to the in-memory model, so views can skip repaints cheaply. */
+  let dataRevision=0;
+  const touch=()=>{dataRevision++;};
   const CONFIG_PATH = `${MODULE_DIR}/COPG.json`;
   const LIST_PATH   = `${MODULE_DIR}/list.json`;
   const BACKUP_DIR  = '/sdcard/Download/COPG';
@@ -193,6 +205,7 @@
     const out = [];
     for (const r of Array.isArray(rows) ? rows : []) if (r && /^[a-z0-9_]{1,32}$/.test(r.key) && typeof r.name === 'string' && !out.some(x => x.key === r.key)) out.push({ key: r.key, name: r.name.slice(0, 120), renderer: typeof r.renderer === 'string' ? r.renderer.slice(0, 127) : '' });
     gpuModelsCache = out.length ? out : BUILTIN_GPU_MODELS.slice();
+    touch();   // chip labels change once the real names are known
     return gpuModelsCache;
   }
   const gpuModelName = key => { if (!key) return ''; const m = (gpuModelsCache || BUILTIN_GPU_MODELS).find(x => x.key === key); return m ? m.name : key; };
@@ -252,7 +265,7 @@
     if (cpuModelsCache) return cpuModelsCache;
     if (!hasBridge()) { cpuModelsCache = BUILTIN_CPU_MODELS.slice(); return cpuModelsCache; }
     if(cpuModelsPending)return cpuModelsPending;
-    cpuModelsPending=(async()=>{const byKey=new Map();for(const file of ['manifest.json','previous-models.json','custom-models.json'])try{const obj=JSON.parse(await execCommand(`cat ${CPU_DIR}/${file}`));for(const row of Array.isArray(obj.models)?obj.models:[])if(row&&/^[a-z0-9_]{1,40}$/.test(row.key)&&typeof row.name==='string'&&!byKey.has(row.key))byKey.set(row.key,{key:row.key,name:row.name.slice(0,120)});}catch(e){}cpuModelsCache=byKey.size?[...byKey.values()]:BUILTIN_CPU_MODELS.slice();return cpuModelsCache;})();
+    cpuModelsPending=(async()=>{const byKey=new Map();for(const file of ['manifest.json','previous-models.json','custom-models.json'])try{const obj=JSON.parse(await execCommand(`cat ${CPU_DIR}/${file}`));for(const row of Array.isArray(obj.models)?obj.models:[])if(row&&/^[a-z0-9_]{1,40}$/.test(row.key)&&typeof row.name==='string'&&!byKey.has(row.key))byKey.set(row.key,{key:row.key,name:row.name.slice(0,120)});}catch(e){}cpuModelsCache=byKey.size?[...byKey.values()]:BUILTIN_CPU_MODELS.slice();touch();return cpuModelsCache;})();
     try{return await cpuModelsPending;}finally{cpuModelsPending=null;}
   }
   /* sync display-name lookup off the loaded cache (BUILTIN fallback before load) */
@@ -289,23 +302,16 @@
       models.push(entry); cpuModelsCache = models; previewUnsaved = true;
       return { ...entry, preview: true };
     }
-    const file = `${CPU_DIR}/cpuinfo_${key}`;
-    await execCommand(`mkdir -p ${CPU_DIR}`);
-    await execCommand(`echo '${b64(body)}' | base64 -d > ${file}`);
-    try {
-      await execCommand(`chmod 0444 ${file}`);
-      await execCommand(`chcon u:object_r:system_file:s0 ${file}`);
-    } catch (e) { console.warn('cpu import chmod/chcon:', e); }
+    // cpuinfo, manifest and the custom list go in one transaction: each is staged in a
+    // temp file, size-checked, then moved over the old one (all or nothing).
     const next = { models: models.concat([entry]) };
-    const mf = `${CPU_DIR}/manifest.json`;
-    await execCommand(`echo '${b64(JSON.stringify(next, null, 2) + '\n')}' | base64 -d > ${mf}`);
-    try {
-      await execCommand(`chmod 0644 ${mf}`);
-      await execCommand(`chcon u:object_r:system_file:s0 ${mf}`);
-    } catch (e) { console.warn('cpu manifest chmod/chcon:', e); }
-    cpuModelsCache = next.models;
     const custom={models:next.models.filter(row=>!BUILTIN_CPU_MODELS.some(b=>b.key===row.key))};
-    await persistFiles([[CPU_DIR+'/custom-models.json',JSON.stringify(custom,null,2)+'\n']]);
+    await persistFiles([
+      [`${CPU_DIR}/cpuinfo_${key}`, body, '0444'],
+      [`${CPU_DIR}/manifest.json`, JSON.stringify(next, null, 2) + '\n'],
+      [CPU_DIR+'/custom-models.json',JSON.stringify(custom,null,2)+'\n'],
+    ]);
+    cpuModelsCache = next.models; touch();
     return entry;
   }
 
@@ -341,6 +347,19 @@
   let names    = {};   // list.json: cleanPkg -> display name
   let previewUnsaved = false;   // browser-preview edits not persisted
   const environmentCache = new WeakMap();
+  /* Files that exist but could not be read or parsed. While a file is listed here
+     nothing writes it from memory (that would replace the real settings with an
+     empty model); the UI shows a warning with a retry. Missing / empty files are
+     fine and start empty. */
+  let unreadable = [];   // [{ file: 'COPG.json'|'list.json', error }]
+  const isUnreadable = file => unreadable.some(u => u.file === file);
+  function assertWritable(files) {
+    const blocked = unreadable.filter(u => files.includes(u.file));
+    if (!blocked.length) return;
+    const e = Error(tr('cfg_unreadable_save', '{file} could not be read, so nothing was saved (the file was left untouched). Retry loading it first.').replace('{file}', blocked.map(u => u.file).join(', ')));
+    e.code = 'config_unreadable';
+    throw e;
+  }
 
   /* ─── Device key derivation ─── */
   const deviceKeyFromName = name => `PACKAGES_${name.trim().toUpperCase().replace(/ /g, '_')}_DEVICE`;
@@ -369,31 +388,61 @@
     } catch (_) { return ''; }
   }
 
+  /* Read one settings file through the bridge. A missing file is not an error
+     (fresh install); any other failure is reported so the caller can refuse to
+     overwrite a file it could not read. */
+  async function readSettingsFile(path) {
+    try { return { text: String(await execCommand(`cat ${path}`)) }; }
+    catch (e) {
+      let exists = 'unknown';
+      try { exists = String(await execCommand(`if [ -e ${path} ]; then echo yes; else echo no; fi`)).trim(); } catch (_) {}
+      if (exists === 'no') return { text: '', missing: true };
+      return { text: '', error: String(e && e.message || e || 'read failed') };
+    }
+  }
+  /* Parse a settings file: '' / whitespace = empty file (starts empty);
+     malformed JSON or a non-object = unreadable. Pure; exported for tests. */
+  function parseSettingsText(text) {
+    const s = String(text || '');
+    if (!s.trim()) return { value: {} };
+    try {
+      const v = JSON.parse(s);
+      if (!isPlainObject(v)) return { error: 'not a JSON object' };
+      return { value: v };
+    } catch (e) { return { error: String(e && e.message || e) }; }
+  }
+
   async function loadAll() {
     ensureMutable();
     const revision=syncRevision;
-    let cfgText = '', listText = '';
+    let cfg, lst;
     if (hasBridge()) {
-      try { cfgText  = await execCommand(`cat ${CONFIG_PATH}`); } catch (_) {}
-      try { listText = await execCommand(`cat ${LIST_PATH}`);   } catch (_) {}
+      cfg = await readSettingsFile(CONFIG_PATH);
+      lst = await readSettingsFile(LIST_PATH);
     } else {
       // webroot/ is module/webroot/; the JSON lives one level up at module/COPG.json
-      cfgText  = await readFilePreview('../COPG.json');
-      listText = await readFilePreview('../list.json');
+      cfg = { text: await readFilePreview('../COPG.json') };
+      lst = { text: await readFilePreview('../list.json') };
     }
     ensureMutable();if(revision!==syncRevision)throw Error('Settings changed while reading; retry.');
-    try { config = cfgText ? JSON.parse(cfgText) : {}; }
-    catch (_) { config = {}; }
-    try { names = listText ? JSON.parse(listText) : {}; }
-    catch (_) { names = {}; }
+    const next = [];
+    const cfgParsed = cfg.error ? { error: cfg.error } : parseSettingsText(cfg.text);
+    const lstParsed = lst.error ? { error: lst.error } : parseSettingsText(lst.text);
+    if (cfgParsed.error) next.push({ file: 'COPG.json', error: cfgParsed.error });
+    if (lstParsed.error) next.push({ file: 'list.json', error: lstParsed.error });
+    unreadable = next;
+    config = cfgParsed.value || {};
+    names = lstParsed.value || {};
     keyOrder = Object.keys(config);
-    return { ok: true };
+    touch();
+    if (next.length) dlog('Settings unreadable: ' + next.map(u => u.file + ' (' + u.error + ')').join(', '), 'warn');
+    return { ok: !next.length, unreadable: next.map(u => ({ ...u })) };
   }
 
   /* ─── Selectors ─── */
   let packageCatalog=new Map(),catalogRequest=null;
   const validCatalogPackage=s=>typeof s==='string'&&s.length<=255&&/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/.test(s);
-  function setPackageCatalog(data){const next=new Map();for(const row of Array.isArray(data?.packages)?data.packages:[]){if(next.size>=2000)break;if(!row||!validCatalogPackage(row.package)||next.has(row.package))continue;next.set(row.package,{package:row.package,name:String(row.name||row.package).slice(0,160),deviceKey:typeof row.deviceKey==='string'&&row.deviceKey.startsWith('PACKAGES_')?row.deviceKey:null,tags:(Array.isArray(row.suggestedTags)?row.suggestedTags:[]).filter(t=>typeof t==='string'&&/^[a-z_]{2,16}(?:=[A-Za-z0-9_.-]{1,64})?$/.test(t)).slice(0,16)});}packageCatalog=next;}
+  function setPackageCatalog(data){touch();const next=new Map();for(const row of Array.isArray(data?.packages)?data.packages:[]){if(next.size>=2000)break;if(!row||!validCatalogPackage(row.package)||next.has(row.package))continue;next.set(row.package,{package:row.package,name:String(row.name||row.package).slice(0,160),deviceKey:typeof row.deviceKey==='string'&&row.deviceKey.startsWith('PACKAGES_')?row.deviceKey:null,tags:(Array.isArray(row.suggestedTags)?row.suggestedTags:[]).filter(t=>typeof t==='string'&&/^[a-z_]{2,16}(?:=[A-Za-z0-9_.-]{1,64})?$/.test(t)).slice(0,16)});}packageCatalog=next;}
   function loadPackageCatalog(){return catalogRequest||(catalogRequest=readFilePreview('data/package-presets.json').then(raw=>{setPackageCatalog(JSON.parse(raw));return packageCatalog.size;}).catch(()=>{catalogRequest=null;return 0;}));}
   const nameFor = c => names[c] || packageCatalog.get(c)?.name || c;
 
@@ -425,7 +474,7 @@
      like the original's default list. Skips apps that already have a profile
      and devices that no longer exist. Returns how many were activated. */
   function activateCatalog(pkgs){
-    ensureMutable();
+    ensureMutable();touch();
     const configured=new Set(listPackages().filter(p=>p.type!=='catalog').map(p=>p.clean));
     let count=0;
     for(const pkg of pkgs||[]){
@@ -541,6 +590,13 @@
     return out;
   }
 
+  /* Library counts, recomputed only when the model changed (home stats, tab badges). */
+  let countsMemo = null;
+  function counts() {
+    if (!countsMemo || countsMemo.rev !== dataRevision) countsMemo = { rev: dataRevision, devices: listDevices().length, packages: listPackages().length };
+    return { devices: countsMemo.devices, packages: countsMemo.packages };
+  }
+
   function getEnvironment(pkg) {
     const saved = config.app_environment?.[pkg];
     if (w.EnvironmentConfig) {
@@ -555,8 +611,8 @@
     return {sim:{enabled:false},location:{enabled:false},region:{enabled:false}};
   }
   function setEnvironment(pkg, input, displayName) {
-    ensureMutable();
-    if (!w.EnvironmentConfig || !EnvironmentConfig.validPackage(pkg)) throw Error('Indica un paquete Android exacto, sin comodines.');
+    ensureMutable();touch();
+    if (!w.EnvironmentConfig || !EnvironmentConfig.validPackage(pkg)) throw Error(tr('err_exact_package','Enter an exact Android package name, without wildcards.'));
     const normalized = EnvironmentConfig.normalize(input);
     if (!config.app_environment || typeof config.app_environment !== 'object' || Array.isArray(config.app_environment)) config.app_environment = {};
     config.app_environment[pkg] = normalized;
@@ -565,7 +621,7 @@
     return normalized;
   }
   function removeEnvironment(pkg) {
-    ensureMutable();
+    ensureMutable();touch();
     if (config.app_environment) delete config.app_environment[pkg];
   }
 
@@ -608,14 +664,15 @@
   /* form: {name, brand, model, manufacturer, fingerprint, android, sdk}
      editingKey: existing _DEVICE key when editing, else null. */
   function upsertDevice(form, editingKey) {
-    ensureMutable();
+    ensureMutable();touch();
     const name  = form.name.trim();
     const model = (form.model || '').trim() || 'Unknown';
     const brand = (form.brand || '').trim() || 'Unknown';
     const deviceKey = deviceKeyFromName(name);
     const packageKey = pkgKeyOf(deviceKey);
-    if (editingKey !== deviceKey && (config[deviceKey] !== undefined || config[packageKey] !== undefined)) throw Error('Ya existe un perfil con este nombre.');
-    if (deviceNameExists(name, '', editingKey)) throw Error('Ya existe un perfil con este nombre.');
+    const exists = () => { const e = Error(tr('err_profile_exists', 'A profile with this name already exists.')); e.code = 'profile_exists'; return e; };
+    if (editingKey !== deviceKey && (config[deviceKey] !== undefined || config[packageKey] !== undefined)) throw exists();
+    if (deviceNameExists(name, '', editingKey)) throw exists();
 
     // Merge over the existing object on edit (not a full rebuild) so keys the
     // form doesn't manage — e.g. a hand-added PROPS:{} object — survive. Spread
@@ -673,10 +730,10 @@
   function exportDevice(deviceKey){const src=config[deviceKey];if(!isPlainObject(src))throw Error('Unknown device');const device={};for(const k of SHARE_FIELDS)if(typeof src[k]==='string'&&src[k])device[k]=src[k];if(isPlainObject(src.PROPS)&&Object.keys(src.PROPS).length)device.PROPS={...src.PROPS};return JSON.stringify({copg_device:1,device},null,2)+'\n';}
   function parseSharedDevice(text){let data;try{data=JSON.parse(String(text||'').trim());}catch(e){throw Error('invalid_json');}const src=isPlainObject(data?.device)?data.device:data;if(!isPlainObject(src))throw Error('invalid_device');const out={};for(const k of SHARE_FIELDS){if(!Object.hasOwn(src,k))continue;const v=src[k];if(typeof v!=='string'||v.length>256||/[\u0000-\u001f\u007f]/.test(v))throw Error('invalid_field:'+k);if(v.trim())out[k]=v.trim();}if(k_sdkBad(out.SDK_INT))throw Error('invalid_field:SDK_INT');if(Object.hasOwn(src,'PROPS')){const props=normalizeProps(src.PROPS);if(Object.keys(props).length)out.PROPS={...props};}if(!out.MODEL&&!out.NAME)throw Error('invalid_device');if(!out.NAME)out.NAME=out.MODEL;if(out.NAME.length>64)out.NAME=out.NAME.slice(0,64).trim();return out;}
   const k_sdkBad=v=>v!==undefined&&!/^\d{1,3}$/.test(v);
-  function importDevice(text){ensureMutable();const data=parseSharedDevice(text);let name=data.NAME,n=1;const taken=nm=>{const dk=deviceKeyFromName(nm);return config[dk]!==undefined||config[pkgKeyOf(dk)]!==undefined||!!deviceNameExists(nm,'',null);};while(taken(name)){n++;name=`${data.NAME} (${n})`;if(n>99)throw Error('name_taken');}data.NAME=name;if(!data.DEVICE)data.DEVICE=name;const deviceKey=deviceKeyFromName(name),packageKey=pkgKeyOf(deviceKey);config[packageKey]=[];config[deviceKey]=data;keyOrder.push(packageKey,deviceKey);return{deviceKey,name};}
+  function importDevice(text){ensureMutable();touch();const data=parseSharedDevice(text);let name=data.NAME,n=1;const taken=nm=>{const dk=deviceKeyFromName(nm);return config[dk]!==undefined||config[pkgKeyOf(dk)]!==undefined||!!deviceNameExists(nm,'',null);};while(taken(name)){n++;name=`${data.NAME} (${n})`;if(n>99)throw Error('name_taken');}data.NAME=name;if(!data.DEVICE)data.DEVICE=name;const deviceKey=deviceKeyFromName(name),packageKey=pkgKeyOf(deviceKey);config[packageKey]=[];config[deviceKey]=data;keyOrder.push(packageKey,deviceKey);return{deviceKey,name};}
 
   function deleteDevice(deviceKey) {
-    ensureMutable();
+    ensureMutable();touch();
     const packageKey = pkgKeyOf(deviceKey);
     const removed = Array.isArray(config[packageKey]) ? [...config[packageKey]] : [];
     // drop the device's games from list.json
@@ -693,7 +750,7 @@
             dnd, dab, kso, nolog }
      editing: { clean, type, deviceKey } | null  */
   function upsertPackage(form, editing) {
-    ensureMutable();
+    ensureMutable();touch();
     const exactId=String(form.androidId||'').trim().toLowerCase();
     if(form.aid&&exactId&&!validExactAndroidId(exactId))throw Error('Android ID must contain 16 hexadecimal characters');
     const bootTag=form.type==='device'?bootidTag(form.bootid):'';
@@ -702,7 +759,7 @@
     const cellTagValue=form.type==='device'?cellTag(form.cell):'';
     const drmTagValues=form.type==='device'?drmTags(form.drm):[];
     const destination=clean(form.pkg.trim());
-    if(editing && editing.clean!==destination && config.app_environment?.[destination])throw Error('El destino ya tiene un perfil de entorno.');
+    if(editing && editing.clean!==destination && config.app_environment?.[destination])throw Error(tr('err_env_destination','The destination package already has an app environment profile.'));
     ensureCpuSpoof();
     const cpu = config.cpu_spoof;
     const cleanName = clean(form.pkg.trim());
@@ -825,7 +882,7 @@
   }
 
   function deletePackage(cleanName, type, deviceKey) {
-    ensureMutable();
+    ensureMutable();touch();
     removeEnvironment(cleanName);
     ensureCpuSpoof();
     const cpu = config.cpu_spoof;
@@ -850,49 +907,112 @@
     return JSON.stringify(ordered, null, 2);
   }
 
+  /* Bytes a base64 string decodes to (what `wc -c` must report for the staged file). */
+  const decodedSize = enc => enc.length / 4 * 3 - (enc.endsWith('==') ? 2 : enc.endsWith('=') ? 1 : 0);
+  // One ksu.exec argument stays well under Linux's 128 KiB per-argument limit.
+  const INLINE_BUDGET = 98304, CHUNK = 65536;
+
+  /* Atomic multi-file write. Every file is staged in a private temp dir next to the
+     module, size-checked, chmod/chcon'd, the current file is copied aside, and only
+     then all files are moved into place; if anything fails after the first move the
+     old copies are put back. When the payload fits it is ONE ksu.exec call (staging +
+     commit in the same script); bigger payloads are staged in 64 KiB chunks first.
+     files: [[path, text, mode?]] (mode defaults to 644). */
   let writeQueue=Promise.resolve();
   function persistFiles(files){const run=writeQueue.then(async()=>{
     const dir=MODULE_DIR+'/.txn-'+Date.now()+'-'+Math.floor(Math.random()*1e9),quote=s=>"'"+shq(s)+"'";
-    const artifacts=files.flatMap((_,i)=>[dir+'/'+i+'.new',dir+'/'+i+'.old',dir+'/'+i+'.had']);
+    const items=files.map(([path,body,mode],i)=>{
+      const encoded=b64(body);
+      if(encoded.length>1048576)throw Error('Configuration too large');
+      return {path,encoded,size:decodedSize(encoded),mode:/^0?[0-7]{3}$/.test(mode||'')?mode:'644',temp:dir+'/'+i+'.new',old:dir+'/'+i+'.old'};
+    });
+    const inline=items.reduce((n,it)=>n+it.encoded.length,0)<=INLINE_BUDGET;
+    const artifacts=items.flatMap(it=>[it.temp,it.old]);
     const cleanup=`rm -f ${artifacts.map(quote).join(' ')}; rmdir ${quote(dir)} 2>/dev/null`;
+    const parents=[...new Set(items.map(it=>it.path.slice(0,it.path.lastIndexOf('/'))).filter(Boolean))];
     let committing=false;
     try{
-      await execCommand(`umask 077; mkdir ${quote(dir)}`);
-      for(let i=0;i<files.length;i++){
-        const [path,body]=files[i],encoded=b64(body),temp=dir+'/'+i+'.new';
-        if(encoded.length>1048576)throw Error('Configuration too large');
-        await execCommand(`: > ${quote(temp)}`);
-        for(let at=0;at<encoded.length;at+=16384)await execCommand(`printf %s '${encoded.slice(at,at+16384)}' | base64 -d >> ${quote(temp)}`);
-        await execCommand(`chmod 644 ${quote(temp)}; chcon u:object_r:system_file:s0 ${quote(temp)} 2>/dev/null || true`);
-        await execCommand(`if [ -e ${quote(path)} ]; then cp -p ${quote(path)} ${quote(dir+'/'+i+'.old')} && printf yes > ${quote(dir+'/'+i+'.had')}; else printf no > ${quote(dir+'/'+i+'.had')}; fi`);
+      if(!inline){
+        await execCommand(`umask 077; mkdir ${quote(dir)}`);
+        for(const it of items){
+          await execCommand(`: > ${quote(it.temp)}`);
+          for(let at=0;at<it.encoded.length;at+=CHUNK)await execCommand(`printf %s '${it.encoded.slice(at,at+CHUNK)}' | base64 -d >> ${quote(it.temp)}`);
+        }
       }
-      const restore=files.map(([path],i)=>`if [ -e ${quote(dir+'/'+i+'.old')} ]; then mv -f ${quote(dir+'/'+i+'.old')} ${quote(path)} || recovery_ok=0; else rm -f ${quote(path)} || recovery_ok=0; fi`).join('\n');
-      const unchanged=files.map(([path],i)=>`if [ -e ${quote(dir+'/'+i+'.old')} ]; then cmp -s ${quote(path)} ${quote(dir+'/'+i+'.old')}; else test ! -e ${quote(path)}; fi`).join('\n');
-      const move=files.map(([path],i)=>`mv -f ${quote(dir+'/'+i+'.new')} ${quote(path)}`).join('\n');
-      const commit=['# COPG_ATOMIC_COMMIT','set -e','began=0','ok=0',
+      const restore=items.map(it=>`if [ -e ${quote(it.old)} ]; then mv -f ${quote(it.old)} ${quote(it.path)} || recovery_ok=0; else rm -f ${quote(it.path)} || recovery_ok=0; fi`).join('\n');
+      const commit=['# COPG_ATOMIC_COMMIT','set -e','umask 077','began=0','ok=0',
         'finish(){','rc=$?; set +e; trap - EXIT HUP INT TERM; recovery_ok=1',
         'if [ "$began" = 1 ] && [ "$ok" != 1 ]; then',restore,'fi',
         'if [ "$recovery_ok" = 1 ]; then',cleanup,'else',
         `printf '%s\\n' ${quote('COPG_RECOVERY: '+dir)} >&2`,'fi','exit "$rc";','}',
-        'trap finish EXIT HUP INT TERM',unchanged,'began=1',move,'ok=1'].join('\n');
+        'trap finish EXIT HUP INT TERM',
+        ...(inline?[`mkdir ${quote(dir)}`,...items.map(it=>`printf %s '${it.encoded}' | base64 -d > ${quote(it.temp)}`)]:[]),
+        ...parents.map(p=>`[ -d ${quote(p)} ] || (umask 022; mkdir -p ${quote(p)})`),
+        // staged copies must be complete before anything is replaced
+        ...items.map(it=>`[ $(wc -c < ${quote(it.temp)}) -eq ${it.size} ]`),
+        ...items.map(it=>`chmod ${it.mode} ${quote(it.temp)}; chcon u:object_r:system_file:s0 ${quote(it.temp)} 2>/dev/null || true`),
+        ...items.map(it=>`if [ -e ${quote(it.path)} ]; then cp -p ${quote(it.path)} ${quote(it.old)}; fi`),
+        'began=1',
+        ...items.map(it=>`mv -f ${quote(it.temp)} ${quote(it.path)}`),
+        'ok=1'].join('\n');
       committing=true;await execCommand(commit);
     }catch(e){if(!committing)try{await execCommand(cleanup);}catch(_){}throw e;}
   });writeQueue=run.catch(()=>{});return run;}
+
+  /* Write one plain file (backups, logs) through base64 so no shell ever interprets
+     its text: staged as <path>.part, size-checked, then renamed. */
+  async function writeTextFile(path, body, mode = '644') {
+    const q = s => "'" + shq(s) + "'", enc = b64(body), size = decodedSize(enc);
+    const tmp = path + '.part', parent = path.slice(0, path.lastIndexOf('/'));
+    const finish = `[ $(wc -c < ${q(tmp)}) -eq ${size} ] && chmod ${mode} ${q(tmp)} && mv -f ${q(tmp)} ${q(path)} || { rm -f ${q(tmp)}; exit 1; }`;
+    if (enc.length <= INLINE_BUDGET) {
+      await execCommand(`mkdir -p ${q(parent)} && printf %s '${enc}' | base64 -d > ${q(tmp)} && ${finish}`);
+      return;
+    }
+    try {
+      await execCommand(`mkdir -p ${q(parent)} && : > ${q(tmp)}`);
+      for (let at = 0; at < enc.length; at += CHUNK) await execCommand(`printf %s '${enc.slice(at, at + CHUNK)}' | base64 -d >> ${q(tmp)}`);
+      await execCommand(finish);
+    } catch (e) { try { await execCommand(`rm -f ${q(tmp)}`); } catch (_) {} throw e; }
+  }
+
   async function save() {
     ensureMutable();
     const cfgStr  = serializeConfig();
     const listStr = JSON.stringify(names, null, 2);
     if (!hasBridge()) { previewUnsaved = true; return { saved: false, preview: true }; }
-    syncInFlight=true;syncRevision++;
-    try{
-    await persistFiles([[CONFIG_PATH,cfgStr],[LIST_PATH,listStr]]);
-    try {
-      await execCommand(`chmod 644 ${CONFIG_PATH} ${LIST_PATH}`);
-      await execCommand(`chcon u:object_r:system_file:s0 ${CONFIG_PATH}`);
-      await execCommand(`chcon u:object_r:system_file:s0 ${LIST_PATH}`);
-    } catch (e) { console.warn('post-write chmod/chcon:', e); }
-    return { saved: true };
-    }finally{syncInFlight=false;}
+    assertWritable(['COPG.json', 'list.json']);
+    // A normal save has its own busy state: edits made meanwhile get "saving…", not "catalog update".
+    saveInFlight=true;syncRevision++;
+    // The staged files are chmod 644 + system_file before the move, so nothing to fix up afterwards.
+    try { await persistFiles([[CONFIG_PATH,cfgStr],[LIST_PATH,listStr]]); return { saved: true }; }
+    finally { saveInFlight=false; }
+  }
+
+  /* ─── Snapshots: every edit is all-or-nothing ───
+     commit(mutate) snapshots the model, applies the change and saves; if the change
+     throws or the save fails, the model is put back so the failed edit can never be
+     written later by an unrelated save. The returned `before` snapshot feeds Undo. */
+  const cloneJson = v => JSON.parse(JSON.stringify(v));
+  function snapshot() { return { config: cloneJson(config), keyOrder: keyOrder.slice(), names: cloneJson(names) }; }
+  function restoreSnapshot(s) { config = cloneJson(s.config); keyOrder = s.keyOrder.slice(); names = cloneJson(s.names); touch(); }
+  async function commit(mutate) {
+    ensureMutable();
+    const before = snapshot();
+    let result;
+    try { result = mutate(); }
+    catch (e) { restoreSnapshot(before); throw e; }
+    let res;
+    try { res = await save(); }
+    catch (e) { restoreSnapshot(before); throw e; }
+    return { result, res, before, revision: dataRevision };
+  }
+  /* Undo a committed change: only while nothing else changed since (revision match). */
+  async function undo(before, revision) {
+    if (revision !== undefined && revision !== dataRevision) {
+      const e = Error(tr('undo_stale', 'Something else changed meanwhile, so this can no longer be undone.')); e.code = 'undo_stale'; throw e;
+    }
+    return commit(() => restoreSnapshot(before));
   }
 
   function exportText() { return { config: serializeConfig(), list: JSON.stringify(names, null, 2) }; }
@@ -943,11 +1063,14 @@
     return { obj, kind: d.kind, ambiguous: d.ambiguous };
   }
 
+  // A file replaced as a whole (restore / sync) is readable again.
   function applyConfigObject(obj) {
     config = isPlainObject(obj) ? obj : {};
     keyOrder = Object.keys(config);
+    unreadable = unreadable.filter(u => u.file !== 'COPG.json');
+    touch();
   }
-  function applyNamesObject(obj) { names = isPlainObject(obj) ? obj : {}; }
+  function applyNamesObject(obj) { names = isPlainObject(obj) ? obj : {}; unreadable = unreadable.filter(u => u.file !== 'list.json'); touch(); }
 
   // Snapshot of what export would write — the one place that lists backup files.
   function currentSnapshot() {
@@ -964,14 +1087,41 @@
   async function backupConfig() {
     const snap = currentSnapshot();
     if (!hasBridge()) return { preview: true, ts: snap.ts, files: snap.files };  // UI → blob download
-    await execCommand(`mkdir -p ${BACKUP_DIR}`);
     const written = [];
     for (const f of snap.files) {
       const path = `${BACKUP_DIR}/${f.name}`;
-      await execCommand(`echo '${shq(f.data)}' > ${path}`);
+      // base64 transport: a JSON value with backslashes or quotes is written byte for byte
+      await writeTextFile(path, f.data + '\n');
       written.push({ name: f.name, path, kind: f.kind });
     }
     return { preview: false, ts: snap.ts, dir: BACKUP_DIR, files: written };
+  }
+
+  /* ─── Automatic backups ───
+     Before Sync, Restore and online content updates the files on disk are copied to
+     BACKUP_DIR as COPG-auto-<ts>.json / list-auto-<ts>.json (restorable from the same
+     list as manual backups). Only the newest AUTO_KEEP sets are kept; manual backups
+     (COPG-<ts>.json) are never touched. Best effort: a failure is logged, not fatal. */
+  const AUTO_KEEP = 10;
+  function autoBackupScript(ts) {
+    const q = s => "'" + shq(s) + "'", cfg = `${BACKUP_DIR}/COPG-auto-${ts}.json`, lst = `${BACKUP_DIR}/list-auto-${ts}.json`;
+    return [
+      `mkdir -p ${q(BACKUP_DIR)} || exit 1`,
+      'n=0',
+      `if [ -s ${q(CONFIG_PATH)} ]; then cp ${q(CONFIG_PATH)} ${q(cfg + '.part')} && mv -f ${q(cfg + '.part')} ${q(cfg)} && n=$((n+1)); fi`,
+      `if [ -s ${q(LIST_PATH)} ]; then cp ${q(LIST_PATH)} ${q(lst + '.part')} && mv -f ${q(lst + '.part')} ${q(lst)} && n=$((n+1)); fi`,
+      `ls -1 ${q(BACKUP_DIR)} 2>/dev/null | sed -n -E 's/^(COPG|list)-auto-([0-9]{8}-[0-9]{6})\\.json$/\\2/p' | sort -u -r | tail -n +${AUTO_KEEP + 1} | while read t; do rm -f ${q(BACKUP_DIR)}/COPG-auto-$t.json ${q(BACKUP_DIR)}/list-auto-$t.json; done`,
+      'echo "auto $n"',
+    ].join('\n');
+  }
+  async function autoBackup(reason) {
+    if (!hasBridge()) return null;
+    const ts = stamp();
+    try {
+      const out = String(await execCommand(autoBackupScript(ts)));
+      dlog('Auto-backup before ' + (reason || 'change') + ': ' + ts + ' (' + out.trim() + ')', 'info');
+      return ts;
+    } catch (e) { dlog('Auto-backup before ' + (reason || 'change') + ' failed: ' + e, 'warn'); return null; }
   }
 
   // Device-only: list *.json in BACKUP_DIR, grouped into restorable sets.
@@ -984,16 +1134,18 @@
     const files = String(out).split('\n').map(s => s.trim()).filter(s => /\.json$/i.test(s));
     const sets = new Map();
     files.forEach(name => {
-      const m = name.match(/^(COPG|list)-(\d{8}-\d{6})\.json$/i);
-      const key = m ? m[2] : name;
-      if (!sets.has(key)) sets.set(key, { ts: m ? m[2] : null, configFile: null, listFile: null, file: null });
+      // COPG-<ts>.json (manual) and COPG-auto-<ts>.json (automatic) pair with their list file
+      const m = name.match(/^(COPG|list)-(auto-)?(\d{8}-\d{6})\.json$/i);
+      const auto = !!(m && m[2]);
+      const key = m ? (auto ? 'auto-' : '') + m[3] : name;
+      if (!sets.has(key)) sets.set(key, { ts: m ? m[3] : null, auto, configFile: null, listFile: null, file: null });
       const set = sets.get(key);
       if (m && /^COPG$/i.test(m[1]))      set.configFile = name;
       else if (m && /^list$/i.test(m[1])) set.listFile = name;
       else                                set.file = name;
     });
     return [...sets.values()].sort((a, b) => {
-      if (a.ts && b.ts) return b.ts.localeCompare(a.ts);   // newest timestamp first
+      if (a.ts && b.ts) return b.ts.localeCompare(a.ts) || (a.auto - b.auto);   // newest first, manual before auto
       if (a.ts) return -1;
       if (b.ts) return 1;
       return (b.file || '').localeCompare(a.file || '');
@@ -1014,8 +1166,11 @@
     ensureMutable();if(revision!==syncRevision)throw Error('Settings changed while reading; retry.');
     let nextConfig=config,nextNames=names;
     for(const {kind,obj} of records){if(kind==='config')nextConfig=obj;else nextNames=obj;}
+    // A file that is not being restored is rewritten from memory: refuse if it was unreadable.
+    assertWritable([records.some(r=>r.kind==='config')?'':'COPG.json',records.some(r=>r.kind!=='config')?'':'list.json']);
     syncInFlight=true;syncRevision++;
     try{
+      await autoBackup('restore');
       await persistFiles([[CONFIG_PATH,JSON.stringify(nextConfig,null,2)],[LIST_PATH,JSON.stringify(nextNames,null,2)]]);
       applyConfigObject(nextConfig);applyNamesObject(nextNames);
       return {saved:true,preview:false,restored:records.map(r=>r.kind)};
@@ -1068,10 +1223,8 @@
   async function saveLog(text) {
     const name = `COPG-LOG-${stamp()}.txt`;
     if (!hasBridge()) return { preview: true, name, data: text };
-    await execCommand(`mkdir -p ${LOG_DIR}`);
     const path = `${LOG_DIR}/${name}`;
-    await execCommand(`echo '${shq(text)}' > ${path}`);
-    try { await execCommand(`chmod 644 ${path}`); } catch (e) { console.warn('log chmod:', e); }
+    await writeTextFile(path, String(text));   // base64: backslashes / quotes in log lines survive
     return { preview: false, name, path };
   }
 
@@ -1079,10 +1232,13 @@
   function mergeCatalogConfig(current,remote){const next=JSON.parse(JSON.stringify(current));for(const [key,value] of Object.entries(remote)){if(!key.startsWith('PACKAGES_')||!key.endsWith('_DEVICE')||!validCatalogDevice(value)||Object.hasOwn(next,key))continue;next[key]=value;const group=key.slice(0,-7);if(!Object.hasOwn(next,group))next[group]=[];}return next;}
   // Refresh definitions and names, keeping all local scopes, tags and custom profiles.
   // Fetch the complete set before changing any in-memory or persisted settings.
-  async function syncFromGitHub(prefetched) {
-    ensureMutable();syncInFlight=true;syncRevision++;
+  async function syncFromGitHub(prefetched, opts) {
+    ensureMutable();
+    if (hasBridge()) assertWritable(['COPG.json','list.json']);   // merges into memory: needs a readable model
+    syncInFlight=true;syncRevision++;
     try{
     if (!hasBridge()) return { saved: false, preview: true, synced: [] };
+    if (!(opts && opts.skipBackup)) await autoBackup('sync');
     const cfg = prefetched?.config || await fetchRemoteJson(SYNC_CONFIG_URL);   // throws → caller shows fail toast
     const lst = prefetched?.list || await fetchRemoteJson(SYNC_LIST_URL);
     const cat=prefetched?.catalog || await fetchRemoteJson(REMOTE_BASE+REMOTE_FILES.catalog);
@@ -1241,8 +1397,10 @@
   async function applyRemoteContent(check){
     if(!hasBridge())return {preview:true};
     const {remote,diff}=check,done={devices:[],games:[],photos:[],cpus:[],gpus:[],updates:[],removals:[]},q=s=>"'"+shq(s)+"'";
+    const touchesConfig=((diff.devices.length||diff.games.length)&&remote.config&&remote.catalog)||((diff.updates.length||diff.removals.length)&&remote.config&&remote.history);
+    if(touchesConfig){ensureMutable();assertWritable(['COPG.json','list.json']);await autoBackup('content update');}
     if((diff.devices.length||diff.games.length)&&remote.config&&remote.catalog){
-      await syncFromGitHub({config:remote.config,list:isPlainObject(remote.list)?remote.list:{},catalog:remote.catalog});
+      await syncFromGitHub({config:remote.config,list:isPlainObject(remote.list)?remote.list:{},catalog:remote.catalog},{skipBackup:true});
       done.devices=diff.devices.map(x=>x.name);done.games=diff.games.map(x=>x.name);
     }
     if((diff.updates.length||diff.removals.length)&&remote.config&&remote.history){
@@ -1251,28 +1409,29 @@
       const now={config};
       const ups=profileUpdates(now,remote).filter(u=>diff.updates.some(d=>d.key===u.key));
       const rms=profileRemovals(now,remote).filter(r=>diff.removals.some(d=>d.key===r.key));
-      for(const u of ups)config[u.key]=JSON.parse(JSON.stringify(remote.config[u.key]));
-      for(const r of rms)deleteDevice(r.key);   // only reached with no apps assigned
       if(ups.length||rms.length){
-        await save();
+        // all-or-nothing: a failed save puts the old profiles back in memory
+        await commit(()=>{
+          for(const u of ups)config[u.key]=JSON.parse(JSON.stringify(remote.config[u.key]));
+          for(const r of rms)deleteDevice(r.key);   // only reached with no apps assigned
+        });
         done.updates=ups.map(x=>x.name);done.removals=rms.map(x=>x.name);
       }
     }
     if(diff.cpus.length){
       const files=[],added=[];
-      for(const c of diff.cpus){try{const body=await fetchRemoteText(REMOTE_BASE+'module/CPU/cpuinfo_'+c.key);if(validCpuinfo(body)){files.push([CPU_DIR+'/cpuinfo_'+c.key,body]);added.push(c);}}catch(e){}}
+      for(const c of diff.cpus){try{const body=await fetchRemoteText(REMOTE_BASE+'module/CPU/cpuinfo_'+c.key);if(validCpuinfo(body)){files.push([CPU_DIR+'/cpuinfo_'+c.key,body,'0444']);added.push(c);}}catch(e){}}
       if(added.length){
         let current=[];try{const obj=JSON.parse(await execCommand(`cat ${CPU_DIR}/manifest.json`));current=Array.isArray(obj.models)?obj.models:[];}catch(e){}
         files.push([CPU_DIR+'/manifest.json',JSON.stringify({models:current.concat(added.filter(a=>!current.some(r=>r.key===a.key)))},null,2)+'\n']);
-        await persistFiles(files);
-        for(const c of added)try{await execCommand(`chmod 0444 ${q(CPU_DIR+'/cpuinfo_'+c.key)}`);}catch(e){}
-        cpuModelsCache=null;done.cpus=added.map(x=>x.name);
+        await persistFiles(files);   // cpuinfo files staged with mode 0444
+        cpuModelsCache=null;touch();done.cpus=added.map(x=>x.name);
       }
     }
     if(diff.gpus.length){
       const current=(await localGpuRows()).filter(r=>r&&MODEL_KEY.test(r.key||''));
       const add=diff.gpus.filter(g=>!current.some(r=>r.key===g.key));
-      if(add.length){await persistFiles([[MODULE_DIR+'/GPU/manifest.json',JSON.stringify(current.concat(add),null,2)+'\n']]);gpuModelsCache=null;done.gpus=add.map(x=>x.name);}
+      if(add.length){await persistFiles([[MODULE_DIR+'/GPU/manifest.json',JSON.stringify(current.concat(add),null,2)+'\n']]);gpuModelsCache=null;touch();done.gpus=add.map(x=>x.name);}
     }
     if(diff.photos.length){
       const dir=MODULE_DIR+'/webroot/images/phones',added=[];
@@ -1424,6 +1583,7 @@
 
     const moduleOff = (await tryCmd('ls /data/adb/modules/COPG/disable 2>/dev/null')).trim() !== '';
 
+    touch();   // "This device" shows the real model once it is known
     sysCache = {
       androidVer: android ? `${android}${sdk ? ` (API ${sdk})` : ''}` : '—',
       sdk,
@@ -1697,40 +1857,53 @@
      Files inherit the icons dir's system_file context (+ explicit chmod/chcon),
      so the WebView can read them and they survive offline. */
   const ICON_DIR_ABS = '/data/adb/modules/COPG/webroot/icons';
-  const ICON_SCRIPT = '/data/adb/modules/COPG/icons_fetch.sh';
+  // Each batch gets its own script (icons_fetch_<time>_<rand>.sh, deleted when it ends),
+  // so a new batch never rewrites the file a still-running worker is reading.
+  const ICON_SCRIPT_DIR = '/data/adb/modules/COPG';
   // utf8-safe base64 of an ASCII script (avoids all shell-quoting of the body)
   function b64(s) { try { return btoa(unescape(encodeURIComponent(s))); } catch (_) { return btoa(s); } }
 
-  async function batchFetchIcons(pkgs) {
-    if (!hasBridge() || !pkgs || !pkgs.length) return false;
-    // package names are [A-Za-z0-9._]; filter keeps the shell for-loop injection-safe
-    const list = [...new Set(pkgs)].filter(p => /^[A-Za-z0-9._]+$/.test(p));
-    if (!list.length) return false;
-    const body = [
+  /* Shell for one icon batch (pure; tested). Downloads go to <pkg>.png.part, are kept
+     only when non-empty and the first bytes are a PNG / JPEG / WebP / GIF header, and
+     then renamed over the final file, so the WebView never sees a half-written or an
+     HTML error page as an icon. */
+  function iconBatchScript(list) {
+    return [
       '#!/system/bin/sh',
       'ICONS="' + ICON_DIR_ABS + '"',
       'UA="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile"',
       'mkdir -p "$ICONS"',
       'chcon u:object_r:system_file:s0 "$ICONS" 2>/dev/null',
+      // keep a downloaded file only if it really is an image
+      'is_image() {',
+      '  [ -s "$1" ] || return 1',
+      '  h=$(od -An -tx1 -N12 "$1" 2>/dev/null | tr -d " \\n")',
+      '  case "$h" in 89504e47*|ffd8ff*|47494638*|52494646????????57454250*) return 0 ;; esac',
+      '  return 1',
+      '}',
+      // download $1 to the temp file; true when it is a usable image
+      'grab() { rm -f "$t"; curl -sL --compressed --max-time 12 -A "$UA" "$1" -o "$t" 2>/dev/null; is_image "$t"; }',
       // up to 4 downloads at a time (was strictly one after another)
       'fetch_one() {',
-      '  p="$1"; f="$ICONS/$p.png"',
+      '  p="$1"; f="$ICONS/$p.png"; t="$f.part.$$"',
       '  [ -s "$f" ] && return 0',
+      '  ok=0',
       // 1) Google Play — square play-lh icon (best quality when present)
       '  u=$(curl -sL --compressed --max-time 10 "https://play.google.com/store/apps/details?id=$p&hl=en" 2>/dev/null | grep -o "https://play-lh.googleusercontent.com/[^\\"=]*" | head -1)',
-      '  [ -n "$u" ] && curl -sL --compressed --max-time 10 "${u}=s128" -o "$f" 2>/dev/null',
-      // 2) APKPure — package-keyed (-/<pkg> resolves the slug); the page\'s first
+      '  [ -n "$u" ] && grab "${u}=s128" && ok=1',
+      // 2) APKPure — package-keyed (-/<pkg> resolves the slug); the page's first
       //    app-icon-img is the real square icon. Needs a browser UA (else 403).
-      '  if [ ! -s "$f" ]; then',
+      '  if [ "$ok" != 1 ]; then',
       '    a=$(curl -sL --compressed --max-time 12 -A "$UA" "https://apkpure.net/-/$p" 2>/dev/null | grep -o "app-icon-img\\"[^>]*src=\\"https://image.winudf.com/[^\\"]*\\"" | head -1 | sed "s/.*src=\\"//; s/\\"$//; s/&amp;/\\&/g")',
-      '    [ -n "$a" ] && curl -sL --compressed --max-time 12 -A "$UA" "$a" -o "$f" 2>/dev/null',
+      '    [ -n "$a" ] && grab "$a" && ok=1',
       '  fi',
       // 3) F-Droid — open-source apps not on Play
-      '  if [ ! -s "$f" ]; then',
+      '  if [ "$ok" != 1 ]; then',
       '    v=$(curl -sL --compressed --max-time 10 "https://f-droid.org/en/packages/$p/" 2>/dev/null | grep -o "https://f-droid.org/repo/[^\\"]*\\.\\(png\\|webp\\)" | head -1)',
-      '    [ -n "$v" ] && curl -sL --compressed --max-time 10 "$v" -o "$f" 2>/dev/null',
+      '    [ -n "$v" ] && grab "$v" && ok=1',
       '  fi',
-      '  if [ -s "$f" ]; then chmod 644 "$f"; chcon u:object_r:system_file:s0 "$f" 2>/dev/null; else rm -f "$f"; fi',
+      '  if [ "$ok" = 1 ]; then chmod 644 "$t"; chcon u:object_r:system_file:s0 "$t" 2>/dev/null; mv -f "$t" "$f"; fi',
+      '  rm -f "$t"',
       '}',
       'n=0',
       'for p in ' + list.join(' ') + '; do',
@@ -1739,12 +1912,20 @@
       'done',
       'wait',
       'touch "$ICONS/.done"',
+      'rm -f "$0"',
       '',
     ].join('\n');
+  }
+
+  async function batchFetchIcons(pkgs) {
+    if (!hasBridge() || !pkgs || !pkgs.length) return false;
+    // package names are [A-Za-z0-9._]; filter keeps the shell for-loop injection-safe
+    const list = [...new Set(pkgs)].filter(p => /^[A-Za-z0-9._]+$/.test(p));
+    if (!list.length) return false;
+    const script = `${ICON_SCRIPT_DIR}/icons_fetch_${Date.now()}_${Math.floor(Math.random() * 1e6)}.sh`;
     try {
-      await execCommand(`echo '${b64(body)}' | base64 -d > ${ICON_SCRIPT}`);
-      // launch detached: the worker runs in the background, this returns at once
-      await execCommand(`sh -c 'nohup sh ${ICON_SCRIPT} >/dev/null 2>&1 &'`);
+      // write + launch detached in one call: the worker runs in the background, this returns at once
+      await execCommand(`printf %s '${b64(iconBatchScript(list))}' | base64 -d > '${script}' && sh -c 'nohup sh ${script} >/dev/null 2>&1 &'`);
       return true;
     } catch (_) { return false; }
   }
@@ -1813,14 +1994,14 @@
     execCommand, hasBridge,
     loadAll,
     // selectors
-    listDevices, listPackages, nameFor, locate, deviceNameExists,
+    listDevices, listPackages, counts, nameFor, locate, deviceNameExists,
     setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,catalogEditorDefaults,deviceCpuOf,deviceGpuOf,deviceHardwareSwitch,
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage, exportDevice, parseSharedDevice, importDevice,
     getEnvironment, setEnvironment, removeEnvironment, validBootId, validGsfId, validGaid, validCell, validDrmId, validDrmSys,
     // persistence
-    save, exportText,
+    save, exportText, commit, undo, snapshot, parseSettingsText, autoBackup, autoBackupScript, iconBatchScript,
     // backup / restore
     backupConfig, listBackups, restoreBackup, restoreFromText, inspectBackup, syncFromGitHub, saveLog,
     contentDiff, checkRemoteContent, applyRemoteContent, fetchRemoteText, fetchAnnouncements,
@@ -1840,6 +2021,9 @@
     get keyOrder()  { return keyOrder; },
     get names()     { return names; },
     get previewUnsaved() { return previewUnsaved; },
+    get revision()  { return dataRevision; },
+    get unreadable() { return unreadable.map(u => ({ ...u })); },
+    get busy() { return syncInFlight || saveInFlight; },
     set previewUnsaved(v) { previewUnsaved = v; },
     get installedSet()   { return installedCache || new Set(); },
   };

@@ -63,7 +63,14 @@ function buildLangSheet() {
       `<div class="sheet-option__icon" style="font-size:1.2rem;background:transparent;border:none;">${l.flag}</div>` +
       `<span class="sheet-option__label">${l.name}</span>` +
       `<svg class="sheet-option__check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-    row.addEventListener('click', () => { applyLanguage(l.code); closeAllSheets(); });
+    row.addEventListener('click', () => {
+      closeAllSheets();
+      // Languages other than English load on demand the first time they are picked.
+      I18N.load(l.code).then(() => applyLanguage(l.code)).catch(e => {
+        console.warn('language load failed:', e);
+        if (typeof showToast === 'function') showToast(I18N.t('lang_load_failed'));
+      });
+    });
     body.appendChild(row);
   });
 }
@@ -122,3 +129,5 @@ const _savedLang  = (() => { try { return localStorage.getItem('copg-lang')  || 
 buildLangSheet();
 applyTheme(_savedTheme);
 applyLanguage(I18N.has(_savedLang) ? _savedLang : 'en');
+// The saved file normally loads in document order (i18n.js); if it was not ready, load it now.
+if (!I18N.has(_savedLang) && I18N.isAvailable(_savedLang)) I18N.load(_savedLang).then(() => applyLanguage(_savedLang)).catch(() => {});

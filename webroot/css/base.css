@@ -158,6 +158,18 @@ body {
   pointer-events: none; white-space: nowrap;
 }
 .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+/* Long messages (save errors) wrap inside the screen instead of running off it;
+   short ones look exactly as before. */
+.toast { width:max-content; max-width:calc(100vw - 32px); white-space:normal; text-align:center; }
+/* Snackbar = toast + one action button (Undo / Relaunch); tappable while shown. */
+.snackbar { display:flex; align-items:center; gap:12px; padding:6px 6px 6px 18px; text-align:start; }
+.snackbar.show { pointer-events:auto; }
+.snackbar__msg { min-width:0; }
+.snackbar__action {
+  flex-shrink:0; min-height:32px; padding:4px 12px; border:0; border-radius:var(--radius-full);
+  background:color-mix(in srgb, var(--accent-primary) 16%, transparent); color:var(--accent-primary);
+  font:inherit; font-weight:700; cursor:pointer;
+}
 
 /* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {

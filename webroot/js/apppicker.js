@@ -117,7 +117,8 @@
     let visible = 0;
     rowData.forEach(r => {
       const show = (!query || r.search.includes(query)) && matchesFilter(r);
-      r.el.style.display = show ? '' : 'none';
+      // touch the DOM only for rows whose visibility changes (hundreds of rows per keystroke)
+      if (r.shown !== show) { r.el.style.display = show ? '' : 'none'; r.shown = show; }
       if (show) visible++;
     });
     if (rowData.length && visible === 0) showEmpty(I18N.t('picker_no_results'));
@@ -194,7 +195,8 @@
     if (window.logEvent) logEvent('App picker: enriched ' + changed + ' labels, ' + sys.size + ' system.', 'info');
   }
 
-  $a('#apSearch').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); applyView(); });
+  let searchFrame = 0;   // one filter pass per frame while typing
+  $a('#apSearch').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); if (!searchFrame) searchFrame = requestAnimationFrame(() => { searchFrame = 0; applyView(); }); });
 
   /* Filter chips (All / User / System) — instant, preserves search + scroll. */
   $a('#apFilters').addEventListener('click', e => {

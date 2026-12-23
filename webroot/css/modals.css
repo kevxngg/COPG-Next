@@ -617,3 +617,26 @@
 .tgroup.is-open .tgroup__chev { transform:rotate(180deg); }
 .tgroup__body > .trow:first-child { border-top:1px solid var(--glass-border); }
 .tgroup__count[hidden], .tgroup[hidden] { display:none; }
+
+/* ━━━━━━━ Unreadable settings banner (Library) ━━━━━━━ */
+.preview-banner.config-banner {
+  background:color-mix(in srgb, var(--accent-danger) 12%, transparent);
+  border:1px solid color-mix(in srgb, var(--accent-danger) 35%, transparent);
+  color:var(--text-primary);
+}
+.config-banner svg { color:var(--accent-danger); }
+.config-banner__text { flex:1; min-width:0; }
+.config-banner__retry {
+  flex-shrink:0; min-height:32px; padding:4px 12px; border-radius:8px;
+  border:1px solid color-mix(in srgb, var(--accent-danger) 40%, transparent);
+  background:var(--bg-surface-1); color:var(--accent-danger); font:inherit; font-weight:600;
+}
+.config-banner__retry:disabled { opacity:.5; }
+
+/* ━━━━━━━ Keyboard open: keep typing smooth ━━━━━━━
+   While the keyboard animates, the floating dock (box-shadow, fixed to the bottom)
+   would be re-composited every frame although it sits under the keyboard. */
+html.kb-open .bottom-nav { visibility:hidden; }
+/* Off-screen library cards skip style/layout/paint entirely (also when a viewport
+   resize forces a relayout); the intrinsic size keeps the scrollbar stable. */
+.device-card, .package-card { content-visibility:auto; contain-intrinsic-size:auto 84px; }

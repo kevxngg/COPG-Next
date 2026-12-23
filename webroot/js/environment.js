@@ -51,21 +51,16 @@
       input[key]={enabled:el('env_'+key+'_enabled').checked};
       for(const [name,id] of Object.entries(fields))input[key][name]=el(id).type==='checkbox'?el(id).checked:key==='location'?Number(el(id).value):el(id).value.trim();
     }
-    const previous=COPG.config.app_environment?.[pkg],oldName=COPG.names[pkg],hadMap=!!COPG.config.app_environment;
-    let changed=false;
     pendingSave=true;saveButton.disabled=true;
     try{
-      COPG.setEnvironment(pkg,input,el('envName').value);changed=true;
-      const result=await COPG.save();
+      // COPG.commit snapshots the model and puts it back if the change or the save fails.
+      const {res:result}=await COPG.commit(()=>COPG.setEnvironment(pkg,input,el('envName').value));
       w.dispatchEvent(new CustomEvent('copg:environment-changed',{detail:{pkg}}));
       renderDevices();renderPackages();updateStats();updatePreviewBanner();
       if(editor.isConnected&&openEditor===open){document.activeElement?.blur();close();}showToast(I18N.t(result?.preview?'toast_preview_only':'env_saved'));
     }catch(e){
-      if(changed){if(previous===undefined)COPG.removeEnvironment(pkg);else COPG.config.app_environment[pkg]=previous;
-        if(!hadMap)delete COPG.config.app_environment;
-        if(oldName===undefined)delete COPG.names[pkg];else COPG.names[pkg]=oldName;
-      }
-      error.textContent=String(e.message||e);error.hidden=false;
+      renderDevices();renderPackages();
+      error.textContent=w.LibSaveErrorText?w.LibSaveErrorText(e):String(e.message||e);error.hidden=false;
     }finally{pendingSave=false;saveButton.disabled=false;}
   });
   el('environmentForm').addEventListener('invalid',e=>{const details=e.target.closest('details');if(details)details.open=true;},true);

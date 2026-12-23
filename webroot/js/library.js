@@ -23,6 +23,19 @@ function openPackageEditor(pkg) {
 
 /* ─── Inner tab switch ─── */
 const LibraryPaint = { devices: '', packages: '', generation: 0 };
+/* Coalesce repaint requests (boot fires several as data arrives) into one per frame. */
+let libRepaintQueued = false;
+function scheduleLibraryRepaint() {
+  if (libRepaintQueued) return;
+  libRepaintQueued = true;
+  requestAnimationFrame(() => {
+    libRepaintQueued = false;
+    renderDevices(); renderPackages();
+    if (typeof updateStats === 'function') updateStats();
+    updatePreviewBanner(); updateConfigBanner();
+  });
+}
+window.scheduleLibraryRepaint = scheduleLibraryRepaint;
 const libraryVisible = tab => State.activePage === 'library' && State.activeLibTab === tab;
 function renderLibrary() {
   if (State.activeLibTab === 'packages') renderPackages(); else renderDevices();
@@ -194,11 +207,11 @@ function pkgMatchesFilter(p) {
 function renderDevices() {
   const list = $('#deviceList');
   if (!list) return;
-  const devices = COPG.listDevices();
+  const devices = libDevices();
   const cnt = $('#devTabCount');
   if (cnt && cnt.textContent !== String(devices.length)) cnt.textContent = devices.length;
   if (!libraryVisible('devices')) return;
-  const signature = JSON.stringify([devices, LibQuery.devices, LibQuery.devSort, LibQuery.devBrand, State.language]);
+  const signature = [COPG.revision, LibQuery.devices, LibQuery.devSort, LibQuery.devBrand, State.language].join('\u0001');
   if (signature === LibraryPaint.devices) return;
   LibraryPaint.devices = signature;
 
@@ -251,13 +264,33 @@ function renderDevices() {
       Modals.confirmDelete(
         I18N.t('confirm_del_device_title'),
         `${dev.name} — ${apps}`,
-        async () => { COPG.deleteDevice(dev.key); await persistAndRefresh(I18N.t('toast_device_deleted')); }
+        async () => {
+          try { await applyChange(() => COPG.deleteDevice(dev.key), I18N.t('toast_device_deleted'), { undo: true }); }
+          catch (err) { showToast(saveErrorText(err)); }
+        }
       );
     });
     card.addEventListener('click', e => { spawnRipple(e, card); Modals.openDevice(dev.key); });
     fragment.appendChild(card);
   });
   list.appendChild(fragment);
+}
+
+/* The model lists are rebuilt only when the data revision (or the language, which
+   changes display names) moved; repaints with nothing new cost a string compare. */
+const libMemo = { dev: null, pkg: null };
+function libMemoKey() { return typeof COPG.revision === 'number' ? COPG.revision + '|' + (typeof State !== 'undefined' ? State.language : '') : null; }
+function libDevices() {
+  const key = libMemoKey();
+  if (key === null) return COPG.listDevices();
+  if (!libMemo.dev || libMemo.dev.key !== key) libMemo.dev = { key, rows: COPG.listDevices() };
+  return libMemo.dev.rows;
+}
+function libPackages() {
+  const key = libMemoKey();
+  if (key === null) return COPG.listPackages();
+  if (!libMemo.pkg || libMemo.pkg.key !== key) libMemo.pkg = { key, rows: COPG.listPackages() };
+  return libMemo.pkg.rows;
 }
 
 /* ─── Brand filter (devices) ─── */
@@ -356,12 +389,14 @@ async function openImportDevice() {
   }
 }
 async function doImportDevice(text) {
-  let res;
-  try { res = COPG.importDevice(text); }
+  try { COPG.parseSharedDevice(text); }
   catch (e) { showToast(I18N.t('dev_import_invalid')); return; }
-  closeSheet('deviceImportSheet');
-  LibQuery.devBrand = 'all';
-  await persistAndRefresh(I18N.t('dev_import_done').replace('{name}', res.name));
+  try {
+    const { result } = await applyChange(() => COPG.importDevice(text), null);
+    closeSheet('deviceImportSheet');
+    LibQuery.devBrand = 'all';
+    showToast(I18N.t('dev_import_done').replace('{name}', result.name));
+  } catch (err) { showToast(err && err.message === 'name_taken' ? I18N.t('dev_import_invalid') : saveErrorText(err)); }
 }
 
 /* ─── Render Packages ─── */
@@ -369,11 +404,13 @@ async function doImportDevice(text) {
    until the user opts in: one tap per game (⋮) or all at once from this banner. */
 async function activateCatalogApps(pkgs) {
   let n = 0;
-  try { n = COPG.activateCatalog(pkgs); }
-  catch (e) { showToast(String(e.message || e)); return; }
-  if (!n) { showToast(I18N.t('catalog_activate_none')); return; }
-  LibraryPaint.packages = '';
-  await persistAndRefresh(I18N.t('catalog_activated').replace('{n}', n));
+  try {
+    const { result, res } = await applyChange(() => { const k = COPG.activateCatalog(pkgs); if (!k) throw Object.assign(Error('none'), { code: 'none' }); return k; }, null);
+    n = result;
+    if (!(res && res.preview)) showToast(I18N.t('catalog_activated').replace('{n}', n));
+  } catch (e) {
+    showToast(e && e.code === 'none' ? I18N.t('catalog_activate_none') : saveErrorText(e));
+  }
 }
 function catalogBanner(pkgs) {
   const box = document.createElement('div');
@@ -398,11 +435,13 @@ function catalogBanner(pkgs) {
 function renderPackages() {
   const list = $('#packageList');
   if (!list) return;
-  const pkgs = COPG.listPackages();
+  const pkgs = libPackages();
   const cnt = $('#pkgTabCount');
   if (cnt && cnt.textContent !== String(pkgs.length)) cnt.textContent = pkgs.length;
   if (!libraryVisible('packages')) return;
-  const signature = JSON.stringify([pkgs, LibQuery.packages, LibQuery.pkgSort, LibQuery.pkgFilter, State.language, [...installedSet()], window.Icons ? Icons.revision : 0]);
+  // Cheap signature: the model revision stands in for the full package list.
+  const inst = installedSet();
+  const signature = [COPG.revision, LibQuery.packages, LibQuery.pkgSort, LibQuery.pkgFilter, State.language, inst.size, window.Icons ? Icons.revision : 0].join('\u0001');
   if (signature === LibraryPaint.packages) return;
   LibraryPaint.packages = signature;
 
@@ -487,7 +526,10 @@ function renderPackages() {
     const removeEntry = () => Modals.confirmDelete(
       I18N.t('confirm_del_package_title'),
       `${pkg.name}\n${pkg.clean}`,
-      async () => { COPG.deletePackage(pkg.clean, pkg.type, pkg.deviceKey); await persistAndRefresh(I18N.t('toast_package_deleted')); }
+      async () => {
+        try { await applyChange(() => COPG.deletePackage(pkg.clean, pkg.type, pkg.deviceKey), I18N.t('toast_package_deleted'), { undo: true }); }
+        catch (err) { showToast(saveErrorText(err)); }
+      }
     );
     card.querySelector('.card-btn--more').addEventListener('click', e => {
       e.stopPropagation(); spawnRipple(e, card);
@@ -505,26 +547,91 @@ function renderPackages() {
   requestAnimationFrame(appendBatch);
 }
 
-/* ─── Persist + refresh both lists + banner ─── */
-async function persistAndRefresh(successMsg) {
-  try {
-    if (window.logEvent) logEvent('Saving COPG.json / list.json…', 'info');
-    const res = await COPG.save();
-    renderDevices();
-    renderPackages();
-    if (typeof updateStats === 'function') updateStats();
-    updatePreviewBanner();
-    if (res && res.preview) {
-      showToast(I18N.t('toast_preview_only'));
-      if (window.logEvent) logEvent('Preview mode — not written to device.', 'warn');
-    } else {
-      if (successMsg) showToast(successMsg);
-      if (window.logEvent) logEvent('Saved to /data/adb/modules/COPG (' + COPG.listDevices().length + ' devices, ' + COPG.listPackages().length + ' packages).', 'success');
-    }
-  } catch (err) {
-    showToast(I18N.t('toast_save_failed'));
+/* ─── Change + persist + refresh ───
+   applyChange(mutate, successMsg, {undo}) runs one edit through COPG.commit():
+   the model is snapshotted, changed and saved; if the save fails the snapshot is put
+   back (so a failed edit is never written by a later save) and the error is THROWN
+   so the caller can keep its sheet open and show it. With {undo:true} the success
+   message becomes a ~6 s snackbar whose Undo restores the previous settings. */
+function refreshLibraryViews() {
+  renderDevices();
+  renderPackages();
+  if (typeof updateStats === 'function') updateStats();
+  updatePreviewBanner();
+  updateConfigBanner();
+}
+/* Text for a failed save: the specific reason when it is one the user can act on. */
+function saveErrorText(err) {
+  if (err && (err.code === 'config_unreadable' || err.code === 'profile_exists' || err.code === 'undo_stale')) return err.message;
+  const detail = String((err && err.message) || err || '').split('\n')[0].slice(0, 160);
+  return I18N.t('toast_save_failed') + (detail && detail !== 'undefined' ? ' — ' + detail : '');
+}
+async function applyChange(mutate, successMsg, opts = {}) {
+  if (window.logEvent) logEvent('Saving COPG.json / list.json…', 'info');
+  let out;
+  try { out = await COPG.commit(mutate); }
+  catch (err) {
     console.error('save failed:', err);
+    refreshLibraryViews();            // the model was rolled back: show what is really saved
+    throw err;
   }
+  refreshLibraryViews();
+  if (out.res && out.res.preview) {
+    showToast(I18N.t('toast_preview_only'));
+    if (window.logEvent) logEvent('Preview mode — not written to device.', 'warn');
+  } else {
+    if (window.logEvent) { const c = COPG.counts(); logEvent('Saved to /data/adb/modules/COPG (' + c.devices + ' devices, ' + c.packages + ' packages).', 'success'); }
+    if (opts.undo && successMsg) offerUndo(successMsg, out);
+    else if (successMsg) showToast(successMsg);
+  }
+  return out;
+}
+function offerUndo(message, out) {
+  showSnackbar(message, I18N.t('undo'), async () => {
+    try {
+      await COPG.undo(out.before, out.revision);
+      refreshLibraryViews();
+      showToast(I18N.t('toast_undone'));
+    } catch (err) { refreshLibraryViews(); showToast(saveErrorText(err)); }
+  }, 6000);
+}
+/* Kept for older callers: save what is in memory, toast on failure. */
+async function persistAndRefresh(successMsg) {
+  try { await applyChange(() => {}, successMsg); }
+  catch (err) { showToast(saveErrorText(err)); }
+}
+
+/* ─── Unreadable settings banner ───
+   COPG.json / list.json exist but could not be read: saving is refused (it would
+   replace the real file with an empty model) until a retry reads them. */
+function updateConfigBanner() {
+  const bad = (window.COPG && COPG.unreadable) ? COPG.unreadable : [];
+  let banner = document.getElementById('configBanner');
+  if (!bad.length) { if (banner) banner.classList.remove('visible'); return; }
+  if (!banner) {
+    const anchor = $('#previewBanner');
+    if (!anchor) return;
+    banner = document.createElement('div');
+    banner.className = 'preview-banner visible config-banner';
+    banner.id = 'configBanner';
+    banner.setAttribute('role', 'alert');
+    banner.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="config-banner__text"></span><button type="button" class="config-banner__retry"></button>`;
+    banner.querySelector('.config-banner__retry').addEventListener('click', retryLoadConfig);
+    anchor.parentNode.insertBefore(banner, anchor);
+  }
+  banner.classList.add('visible');
+  banner.querySelector('.config-banner__text').textContent = I18N.t('cfg_unreadable').replace('{file}', bad.map(u => u.file).join(', '));
+  banner.querySelector('.config-banner__retry').textContent = I18N.t('cfg_retry');
+}
+async function retryLoadConfig() {
+  const btn = document.querySelector('#configBanner .config-banner__retry');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await COPG.loadAll();
+    refreshLibraryViews();
+    showToast(I18N.t(res && res.ok ? 'cfg_reload_ok' : 'cfg_reload_fail'));
+  } catch (err) { showToast(String((err && err.message) || err)); }
+  finally { if (btn) btn.disabled = false; }
 }
 
 /* ─── Preview banner (no bridge) ─── */
@@ -662,11 +769,13 @@ $('#packageSearch')?.addEventListener('input', e => { LibQuery.packages = e.targ
 
 /* expose refresh so modals can call after saving */
 window.LibRefresh = persistAndRefresh;
+window.LibApplyChange = applyChange;
+window.LibSaveErrorText = saveErrorText;
+window.updateConfigBanner = updateConfigBanner;
 
 /* initial setup + paint */
 buildControls();
 LibraryPanels.activate(State.activeLibTab);
 wireSwipe();
-renderDevices();
-renderPackages();
-updatePreviewBanner();
+// First paint after boot has loaded the data (one coalesced frame, not an empty pass now).
+scheduleLibraryRepaint();

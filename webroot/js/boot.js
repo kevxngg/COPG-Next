@@ -5,7 +5,11 @@
    set (for "installed" badges + filter) once it resolves.
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 (function () {
+  // Boot asks for a repaint as each piece of data arrives (config, catalog, GPU names,
+  // installed apps): they are coalesced into one paint per frame, and a paint with
+  // nothing new is a cheap signature compare (library.js).
   function repaintLibrary() {
+    if (typeof window.scheduleLibraryRepaint === 'function') { window.scheduleLibraryRepaint(); return; }
     if (typeof renderDevices === 'function')       renderDevices();
     if (typeof renderPackages === 'function')      renderPackages();
     if (typeof updateStats === 'function')         updateStats();
@@ -29,7 +33,7 @@
     State.rootSecondary = info.secondary || [];
     if (typeof info.moduleActive === 'boolean') State.moduleActive = info.moduleActive;
 
-    if (typeof renderDevices === 'function') renderDevices();
+    repaintLibrary();
     if (typeof populateSysInfo === 'function') populateSysInfo();
     if (typeof populateAbout === 'function')   populateAbout();
     if (typeof updateHeroStatus === 'function') updateHeroStatus();
@@ -40,7 +44,12 @@
     const log = (m, t) => { if (window.logEvent) logEvent(m, t); };
     log('Boot: ' + (window.COPG && COPG.hasBridge() ? 'bridge available' : 'no bridge (preview)'), 'info');
     try {
-      if (window.COPG && typeof COPG.loadAll === 'function') await COPG.loadAll();
+      if (window.COPG && typeof COPG.loadAll === 'function') {
+        const res = await COPG.loadAll();
+        // A settings file exists but could not be read: saving stays blocked (library banner + retry).
+        if (res && res.unreadable && res.unreadable.length && window.showToast && window.I18N)
+          showToast(I18N.t('cfg_unreadable').replace('{file}', res.unreadable.map(u => u.file).join(', ')));
+      }
       if (window.COPG?.loadPackageCatalog) COPG.loadPackageCatalog().then(repaintLibrary);
       if (window.COPG?.getGpuModels) COPG.getGpuModels().then(repaintLibrary);   // GPU chip names
       log('Config loaded: ' + COPG.listDevices().length + ' devices, ' + COPG.listPackages().length + ' packages.', 'success');

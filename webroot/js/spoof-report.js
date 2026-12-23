@@ -5,7 +5,12 @@
    read-back, CPU mount, GPU hooks, Java runtime), what the process itself
    sees in /proc/cpuinfo, and other modules that can get in the way (an
    LSPosed/Vector module scoping the same app, COPG disabled, no Zygisk).
-   parse() and evaluate() are pure so tests can feed them captured output.
+   Per-feature rows: every Java group the entry asks for (SIM, location, region,
+   identifier, google, signals, widevine, tweak.<name>) is checked against the
+   runtime's "<group> installed" / "<group> install: <Error>" lines and its final
+   "status mask=… groups=…" summary. GPU: which hook points were hooked and
+   whether the game actually read the spoofed identity ("gpu: identity read via").
+   parse(), evaluate() and compare() are pure so tests can feed them captured output.
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 (function (w) {
   const PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
@@ -158,6 +163,23 @@
       rows.push({ key: 'gpu', status, detail });
     }
 
+    if (expect.gpu) {
+      // Hook points ("gpu: hook points: a=hooked, b=absent, …") and first reads of the fake identity.
+      const gpuRow = rows[rows.length - 1];
+      const points = gpuPoints(msgs);
+      const read = [...new Set(find(/^gpu: identity read via (.+)$/).map(m => m[1].trim()))];
+      if (points) {
+        const hooked = points.filter(x => x.state === 'hooked').map(x => x.name), bad = points.filter(x => x.state === 'failed').map(x => x.name);
+        gpuRow.detail.push({ k: 'rep_gpu_points', v: { n: hooked.length, total: points.length, names: hooked.join(', ') || '—' } });
+        if (bad.length) gpuRow.detail.push({ k: 'rep_gpu_points_failed', v: { names: bad.join(', ') } });
+        if (gpuRow.status === 'fail' && hooked.length) gpuRow.status = bad.length ? 'warn' : 'ok';
+        if (gpuRow.status === 'ok' && bad.length) gpuRow.status = 'warn';
+      }
+      // The game read the spoofed GPU through a hooked point: the strongest "applied" signal.
+      if (read.length) { gpuRow.detail.push({ k: 'rep_gpu_read', v: { via: read.join(', ') } }); if (gpuRow.status === 'fail') gpuRow.status = 'ok'; }
+      else if (gpuRow.status !== 'fail') gpuRow.detail.push({ k: 'rep_gpu_not_read', v: {} });
+    }
+
     const installed = p.log.filter(l => l.tag === 'COPGEnvironment' && / installed$/.test(l.msg)).map(l => l.msg.replace(/ installed$/, ''));
     const javaErrors = p.log.filter(l => l.tag === 'COPGEnvironment' && !/ installed$/.test(l.msg)).length;
     const engineDown = find(/^hook engine unavailable: stage (-?\d+)$/);
@@ -171,15 +193,96 @@
       const status = artTaken || engineDown.length ? 'fail' : javaErrors ? 'warn' : installed.length ? 'ok' : 'fail';
       rows.push({ key: 'java', status, detail });
     }
+
+    const wanted = Array.isArray(expect.groups) ? expect.groups : [];
+    if (wanted.length) rows.push(featureRow(p.log.filter(l => l.tag === 'COPGEnvironment').map(l => l.msg), wanted));
     return { rows, conflicts };
   }
 
-  /* What the saved entry asks for: Java runtime = environment, tweaks or a Java-side tag. */
+  /* "gpu: hook points: libGLESv2 glGetString=hooked, libEGL eglQueryString=absent, …"
+     → [{ name, state }] from the last such line (null when the engine did not log one). */
+  function gpuPoints(msgs) {
+    let line = null;
+    for (const m of msgs) { const x = /^gpu: hook points: (.*)$/.exec(m); if (x) line = x[1]; }
+    if (line === null) return null;
+    return line.split(/,\s*/).map(part => {
+      const i = part.lastIndexOf('=');
+      return i > 0 ? { name: part.slice(0, i).trim(), state: part.slice(i + 1).trim() } : null;
+    }).filter(x => x && x.name && /^(hooked|absent|failed)$/.test(x.state));
+  }
+
+  /* One row with a line per requested Java group: installed (ok), failed with the
+     runtime's error, missing from the final status summary, or not reported at all. */
+  function featureRow(envMsgs, wanted) {
+    const ok = new Set(), errors = new Map();
+    let status = null;
+    for (const m of envMsgs) {
+      let x;
+      if ((x = /^(\S+) installed$/.exec(m))) ok.add(x[1]);
+      else if ((x = /^status mask=(-?\d+) groups=(.*)$/.exec(m))) status = { mask: +x[1], groups: x[2].split(',').map(g => g.trim()).filter(Boolean) };
+      else if ((x = /^(\S+?)(?: (?:install|preflight))?: ([A-Za-z0-9_$.]+): ?(.*)$/.exec(m))) errors.set(x[1], x[2] + (x[3] ? ': ' + x[3] : ''));
+    }
+    if (status) status.groups.forEach(g => ok.add(g));
+    const detail = [];
+    let bad = 0, unknown = 0;
+    for (const g of wanted) {
+      if (ok.has(g)) detail.push({ k: 'rep_feat_ok', v: { name: g } });
+      else if (errors.has(g)) { bad++; detail.push({ k: 'rep_feat_fail', v: { name: g, error: errors.get(g) } }); }
+      else if (status) { bad++; detail.push({ k: 'rep_feat_missing', v: { name: g } }); }
+      else { unknown++; detail.push({ k: 'rep_feat_unknown', v: { name: g } }); }
+    }
+    if (status) detail.push({ k: 'rep_feat_status', v: { mask: status.mask, groups: status.groups.join(', ') || '—' } });
+    return { key: 'features', status: bad ? 'fail' : unknown ? 'warn' : 'ok', detail };
+  }
+
+  /* What changed between two saved runs (older → newer): rows whose state moved,
+     rows that appeared/disappeared, per-feature lines and conflicts. Pure. */
+  function compare(prev, next) {
+    if (!prev || !next) return [];
+    const out = [];
+    const byKey = r => new Map((r.rows || []).map(x => [x.key, x]));
+    const a = byKey(prev), b = byKey(next);
+    for (const [key, row] of b) {
+      const old = a.get(key);
+      if (!old) out.push({ k: 'rep_cmp_added', v: { row: key, to: row.status } });
+      else if (old.status !== row.status) out.push({ k: 'rep_cmp_changed', v: { row: key, from: old.status, to: row.status } });
+    }
+    for (const key of a.keys()) if (!b.has(key)) out.push({ k: 'rep_cmp_removed', v: { row: key } });
+    // feature groups: compare each group's own line
+    const feats = r => { const row = (r.rows || []).find(x => x.key === 'features'); const m = new Map(); for (const d of row ? row.detail : []) if (d.v && d.v.name) m.set(d.v.name, d.k); return m; };
+    const fa = feats(prev), fb = feats(next);
+    for (const [name, k] of fb) if (fa.has(name) && fa.get(name) !== k) out.push({ k: 'rep_cmp_feature', v: { name, from: STATE_OF[fa.get(name)] || 'warn', to: STATE_OF[k] || 'warn' } });
+    const ca = new Set((prev.conflicts || []).map(c => c.k + JSON.stringify(c.v || {}))), cb = new Set((next.conflicts || []).map(c => c.k + JSON.stringify(c.v || {})));
+    const gone = [...ca].filter(c => !cb.has(c)).length, added = [...cb].filter(c => !ca.has(c)).length;
+    if (added) out.push({ k: 'rep_cmp_conflicts_new', v: { n: added } });
+    if (gone) out.push({ k: 'rep_cmp_conflicts_gone', v: { n: gone } });
+    return out;
+  }
+  const STATE_OF = { rep_feat_ok: 'ok', rep_feat_fail: 'fail', rep_feat_missing: 'fail', rep_feat_unknown: 'warn' };
+
+  /* Runtime group names (RuntimeInit.java / AppTweaks.installers()) per editor tweak field. */
+  const TWEAK_GROUP = { refresh: 'refresh', dpi: 'dpi', imei: 'imei', imsi: 'imsi', iccid: 'iccid', wifimac: 'wifi_mac', btmac: 'bt_mac', proxy: 'proxy', hidevpn: 'hide_vpn', allowss: 'allow_screenshots' };
+  /* Java groups the saved entry asks for, in the order the runtime installs them. */
+  function groupsOf(pkg) {
+    const on = v => v === true || !!(v && typeof v === 'object' && v.on);
+    const env = pkg.environment || {}, out = [];
+    if (env.sim && env.sim.enabled) out.push('SIM');
+    if (env.location && env.location.enabled) out.push('location');
+    if (env.region && env.region.enabled) out.push('region');
+    if (pkg.type === 'device') {
+      if (on(pkg.aid) || pkg.hidedev || pkg.mock) out.push('identifier');
+      if (on(pkg.gsf) || on(pkg.gaid) || pkg.mock) out.push('google');
+      if (on(pkg.cell) || pkg.playsrc) out.push('signals');
+      if (on(pkg.drm)) out.push('widevine');
+      const tw = pkg.tweaks || {};
+      for (const [field, group] of Object.entries(TWEAK_GROUP)) if (tw[field] === true || (typeof tw[field] === 'string' && tw[field] !== '')) out.push('tweak.' + group);
+    }
+    return out;
+  }
+  /* What the saved entry asks for: Java runtime = any Java group (environment, IDs, tweaks…). */
   function expectationOf(pkg) {
-    const tw = pkg.tweaks || {};
-    const tweaks = Object.keys(tw).some(k => tw[k] === true || (typeof tw[k] === 'string' && tw[k] !== ''));
-    const java = !!(tweaks || pkg.environment || pkg.mock || pkg.gsf || pkg.gaid || pkg.playsrc || pkg.cell || pkg.drm || pkg.hidedev);
-    return { pkg: pkg.clean, device: pkg.type === 'device' && !!pkg.deviceKey, cpu: pkg.with_cpu ? (pkg.cpuModel || 'default') : '', gpu: pkg.gpuModel || '', java };
+    const groups = groupsOf(pkg);
+    return { pkg: pkg.clean, device: pkg.type === 'device' && !!pkg.deviceKey, cpu: pkg.with_cpu ? (pkg.cpuModel || 'default') : '', gpu: pkg.gpuModel || '', java: groups.length > 0, groups };
   }
 
   /* ─── Sheet ─── */
@@ -223,10 +326,36 @@
   }
   function showSaved(entry, index = 0) {
     renderResult(entry.result, entry.at);
+    renderCompare(index);
     document.getElementById('spoofReportRaw').textContent = entry.raw || '—';
     document.getElementById('spoofReportRawBox').hidden = false;
     document.getElementById('spoofReportCopy').hidden = false;
     renderHistory(index);
+  }
+  /* "Compared with the previous run": what changed between this run and the one before it. */
+  const stateText = st => t('rep_state_' + (st === 'off' ? 'warn' : st));
+  function renderCompare(index) {
+    const box = document.getElementById('spoofReportCompare');
+    const list = current ? historyOf(current.clean) : [];
+    const now = list[index], before = list[index + 1];
+    box.replaceChildren();
+    box.hidden = !now || !before;
+    if (box.hidden) return;
+    const head = document.createElement('p');
+    head.className = 'rep-hist__title';
+    head.textContent = t('rep_cmp_title', { date: when(before.at) });
+    const ul = document.createElement('ul');
+    ul.className = 'rep-lines';
+    const changes = compare(before.result, now.result);
+    for (const c of changes.length ? changes : [{ k: 'rep_cmp_same', v: {} }]) {
+      const v = { ...c.v };
+      if (v.row) v.row = t('rep_row_' + v.row);
+      for (const f of ['from', 'to']) if (v[f]) v[f] = stateText(v[f]);
+      const li = document.createElement('li');
+      li.textContent = t(c.k, v);
+      ul.append(li);
+    }
+    box.append(head, ul);
   }
   function renderHistory(active) {
     const box = document.getElementById('spoofReportHistory');
@@ -271,6 +400,7 @@
           <p class="rep-app" id="spoofReportApp"></p>
           <p class="cu-intro" id="spoofReportIntro"></p>
           <div id="spoofReportBody"></div>
+          <div class="rep-cmp" id="spoofReportCompare" hidden></div>
           <div class="rep-hist" id="spoofReportHistory" hidden></div>
           <details class="rep-raw" id="spoofReportRawBox" hidden><summary data-i18n="rep_raw"></summary><pre id="spoofReportRaw"></pre></details>
           <div class="rep-actions">
@@ -292,6 +422,7 @@
     document.getElementById('spoofReportRawBox').hidden = true;
     document.getElementById('spoofReportCopy').hidden = true;
     document.getElementById('spoofReportHistory').hidden = true;
+    document.getElementById('spoofReportCompare').hidden = true;
     const btn = document.getElementById('spoofReportRun');
     btn.disabled = false; btn.textContent = t('rep_run');
     const saved = current ? historyOf(current.clean) : [];
@@ -372,5 +503,5 @@
     openSheet('spoofReportSheet');
   }
 
-  w.SpoofReport = { script, parse, evaluate, expectationOf, open, historyOf, saveReport };
+  w.SpoofReport = { script, parse, evaluate, compare, expectationOf, groupsOf, open, historyOf, saveReport };
 })(window);

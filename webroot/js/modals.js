@@ -140,6 +140,7 @@
               <span class="field__opt" data-i18n="custom_props_help">One existing key=value per line; applied only with COW enabled.</span></label>
           </div>
         </div>
+        <div class="form-error" id="dfError" hidden></div>
         <div class="form-buttons">
           <button type="button" class="btn btn--ghost" data-close="deviceModal" data-i18n="btn_cancel">Cancel</button>
           <button type="submit" class="btn btn--primary" data-i18n="btn_save">Save</button>
@@ -382,6 +383,19 @@
     b.addEventListener('click', () => closeModal(b.dataset.close)));
   overlay()?.addEventListener('click', closeAll);
 
+  /* Save failures are shown inside the sheet (which stays open) and as a toast. */
+  function showFormError(sel, msg) {
+    const box = $m(sel); if (!box) return;
+    box.textContent = msg || ''; box.hidden = !msg;
+    if (msg) { showToast(msg); box.scrollIntoView({ block: 'nearest' }); }
+  }
+  const saveErrorText = err => w.LibSaveErrorText ? w.LibSaveErrorText(err) : String((err && err.message) || err);
+  /* Busy state for a form's submit button so a double tap cannot save twice. */
+  function setSubmitting(form, on) {
+    const b = form.querySelector('button[type="submit"]'); if (b) b.disabled = !!on;
+    form.dataset.saving = on ? '1' : '';
+  }
+
   /* field error helpers */
   function clearErrors(form) {
     form.querySelectorAll('.field--error').forEach(f => f.classList.remove('field--error'));
@@ -469,6 +483,7 @@
   function openDevice(deviceKey) {
     const form = $m('#deviceForm');
     clearErrors(form);
+    showFormError('#dfError', '');
     editingDeviceKey = deviceKey || null;
     $m('#deviceModalTitle').textContent = I18N.t(deviceKey ? 'dev_edit_title' : 'dev_add_title');
 
@@ -575,7 +590,9 @@
   $m('#deviceForm').addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.currentTarget;
+    if (form.dataset.saving) return;
     clearErrors(form);
+    showFormError('#dfError', '');
     const fields = {
       name: $m('#dfName'), model: $m('#dfModel'),
       manufacturer: $m('#dfManufacturer'), fingerprint: $m('#dfFingerprint'),
@@ -588,25 +605,35 @@
 
     const name = fields.name.value.trim();
     const model = fields.model.value.trim();
-    const dup = COPG.deviceNameExists(name, model, editingDeviceKey);
-    if (dup && !editingDeviceKey) {
+    // Also checked when editing (the profile itself is ignored). The model clash only
+    // counts when the model was changed, so editing a profile that already shares its
+    // model with another one is not blocked.
+    const origModel = editingDeviceKey ? String((COPG.config[editingDeviceKey] || {}).MODEL || '') : null;
+    const dup = COPG.deviceNameExists(name, editingDeviceKey && model === origModel ? '' : model, editingDeviceKey);
+    if (dup) {
       if (dup.field === 'name')  markError(fields.name,  I18N.t('msg_dup_device'));
       if (dup.field === 'model') markError(fields.model, I18N.t('msg_dup_model'));
       return;
     }
 
     let props;try{props=COPG.parseProps($m('#dfProps').value);}catch(e){markError($m('#dfProps'),I18N.t('custom_props_invalid'));return;}
-    COPG.upsertDevice({
-      name, brand: $m('#dfBrand').value, model,
-      manufacturer: fields.manufacturer.value, fingerprint: fields.fingerprint.value,
-      android: $m('#dfAndroid').value, sdk: $m('#dfSdk').value, serial: $m('#dfSerial').value,
-      androidId: $m('#dfAndroidId').value,
-      device:$m('#dfDevice').value,product:$m('#dfProduct').value,props,
-      adv: advValues(),
-    }, editingDeviceKey);
-
-    closeAll();
-    await w.LibRefresh(I18N.t(editingDeviceKey ? 'toast_device_saved' : 'toast_device_added'));
+    const editing = editingDeviceKey;
+    setSubmitting(form, true);
+    try {
+      await w.LibApplyChange(() => COPG.upsertDevice({
+        name, brand: $m('#dfBrand').value, model,
+        manufacturer: fields.manufacturer.value, fingerprint: fields.fingerprint.value,
+        android: $m('#dfAndroid').value, sdk: $m('#dfSdk').value, serial: $m('#dfSerial').value,
+        androidId: $m('#dfAndroidId').value,
+        device:$m('#dfDevice').value,product:$m('#dfProduct').value,props,
+        adv: advValues(),
+      }, editing), I18N.t(editing ? 'toast_device_saved' : 'toast_device_added'));
+      closeAll();
+    } catch (err) {
+      // nothing was saved and the model was rolled back: keep the sheet open with the reason
+      if (err && err.code === 'profile_exists') markError(fields.name, err.message);
+      showFormError('#dfError', saveErrorText(err));
+    } finally { setSubmitting(form, false); }
   });
 
   /* ════════════ PACKAGE MODAL ════════════ */
@@ -1022,6 +1049,7 @@
   $m('#packageForm').addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.currentTarget;
+    if (form.dataset.saving) return;
     clearErrors(form);
     const errBox = $m('#pfError'); errBox.hidden = true; errBox.textContent = '';
 
@@ -1058,7 +1086,8 @@
       try { COPG.tweakTags(tweaks); }
       catch (err) { const k = String(err.message).split(':')[1]; if (TW_ID[k]) { markError($m('#' + TW_ID[k]), I18N.t('tweak_invalid')); return; } throw err; }
     }
-    COPG.upsertPackage({
+    const editing = editingPkg;
+    const formData = {
       pkg: raw, name: $m('#pfName').value, type, deviceKey,
       with_cpu: $m('#pfWithCpu').checked,
       blocked: $m('#pfBlock').checked,
@@ -1080,10 +1109,28 @@
       playsrc: $m('#pfPlaysrc').checked,
       gpuModel: $m('#pfGpu').checked ? ($m('#pfGpuModel').dataset.gpuKey || '') : '',
       tweaks,
-    }, editingPkg);
-
-    closeAll();
-    await w.LibRefresh(I18N.t(editingPkg ? 'toast_package_saved' : 'toast_package_added'));
+    };
+    setSubmitting(form, true);
+    let saved = null;
+    try {
+      saved = await w.LibApplyChange(() => COPG.upsertPackage(formData, editing), null);
+      closeAll();
+    } catch (err) {
+      // model rolled back; the sheet stays open with the reason
+      errBox.textContent = saveErrorText(err); errBox.hidden = false;
+      showToast(errBox.textContent); errBox.scrollIntoView({ block: 'nearest' });
+      return;
+    } finally { setSubmitting(form, false); }
+    const msg = I18N.t(editing ? 'toast_package_saved' : 'toast_package_added');
+    if (saved.res && saved.res.preview) return;   // applyChange already said "preview only"
+    // An installed app only picks up the new profile in a fresh process: offer to relaunch it.
+    const app = COPG.clean(raw);
+    if (COPG.hasBridge() && COPG.installedSet.has(app) && w.showSnackbar) {
+      showSnackbar(msg + ' ' + I18N.t('relaunch_prompt'), I18N.t('relaunch_now'), async () => {
+        try { await COPG.relaunchApp(app); showToast(I18N.t('act_relaunch_done').replace('{app}', $m('#pfName').value.trim() || app)); }
+        catch (err) { showToast(I18N.t('act_failed').replace('{app}', app)); }
+      }, 6000);
+    } else showToast(msg);
   });
 
   /* ════════════ CONFIRM DELETE ════════════ */
@@ -1121,7 +1168,11 @@
   $m('#confirmOk').addEventListener('click', async () => {
     const cb = confirmCb; confirmCb = null;
     closeModal('confirmModal');                 // close only the confirm, not the sheet underneath
-    if (cb) await cb();                          // callback decides whether to close the rest
+    // callback decides whether to close the rest; a failure must never go unhandled
+    if (cb) {
+      try { await cb(); }
+      catch (err) { console.error('confirm action failed:', err); showToast(saveErrorText(err)); }
+    }
   });
 
   /* Pick from installed apps → fills package + display name */
@@ -1145,26 +1196,55 @@
      doesn't shrink). Track visualViewport: lift the sheet by the keyboard height
      (--kb-inset) and cap the form sheet to the visible area (--sheet-vh) so its
      header stays on-screen; then scrollIntoView can reach any field. */
+  /* Performance (keyboard stutter on mid-range phones): the keyboard animation fires
+     visualViewport resize/scroll on every frame. Writing custom properties on <html>
+     on each event made the browser recalculate the style of EVERY element (cards,
+     every injected sheet) per frame. Now:
+       • events are coalesced to one read/write per animation frame;
+       • nothing is written unless the rounded value actually changed;
+       • the variables go only on the sheets that are open (small subtree), not :root;
+       • html.kb-open lets CSS drop costly effects while typing (see modals.css). */
   (function setupKeyboardInset() {
     const vv = window.visualViewport;
     if (!vv) return;
-    const root = document.documentElement.style;
-    const apply = () => {
+    let frame = 0, lastKb = -1, lastVh = '', styled = new Set();
+    const html = document.documentElement;
+    const write = () => {
+      frame = 0;
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-      root.setProperty('--kb-inset', kb + 'px');
-      if (kb > 80) root.setProperty('--sheet-vh', Math.round(vv.height - 12) + 'px');
-      else root.removeProperty('--sheet-vh');
+      const vh = kb > 80 ? Math.round(vv.height - 12) + 'px' : '';
+      const open = new Set(document.querySelectorAll('.bottom-sheet.open'));
+      const sameSheets = open.size === styled.size && [...open].every(el => styled.has(el));
+      if (kb === lastKb && vh === lastVh && sameSheets) return;
+      lastKb = kb; lastVh = vh;
+      for (const el of styled) if (!open.has(el)) { el.style.removeProperty('--kb-inset'); el.style.removeProperty('--sheet-vh'); }
+      for (const el of open) {
+        if (kb) el.style.setProperty('--kb-inset', kb + 'px'); else el.style.removeProperty('--kb-inset');
+        if (vh) el.style.setProperty('--sheet-vh', vh); else el.style.removeProperty('--sheet-vh');
+      }
+      styled = open;
+      html.classList.toggle('kb-open', kb > 80);
     };
-    vv.addEventListener('resize', apply);
-    vv.addEventListener('scroll', apply);
-    apply();
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(write); };
+    vv.addEventListener('resize', schedule, { passive: true });
+    vv.addEventListener('scroll', schedule, { passive: true });
+    // a sheet opened while the keyboard is up needs the inset too
+    document.addEventListener('focusin', schedule, true);
+    schedule();
   })();
   ['#deviceForm', '#packageForm'].forEach(sel => {
     const form = $m(sel);
     form?.addEventListener('focusin', e => {
       const t = e.target;
       if (t.matches('input, select, textarea')) {
-        setTimeout(() => t.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+        // Only scroll when the field ended up hidden behind the keyboard / sheet edge:
+        // an unconditional smooth scroll fought the keyboard animation for frames.
+        setTimeout(() => {
+          if (document.activeElement !== t) return;
+          const r = t.getBoundingClientRect(), vv = window.visualViewport;
+          const bottom = vv ? vv.height + vv.offsetTop : window.innerHeight;
+          if (r.top < 64 || r.bottom > bottom - 16) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, 300);
       }
     });
   });
