@@ -1,5 +1,5 @@
-homepage: https://vendors.copg.my
-support: https://t.me/TheAOSP
+homepage: https://kevxngg.github.io/copg-next-site/
+support: https://github.com/kevxngg/COPG-Next/issues
 categories:
   - Gaming
   - Tweaks and Spoofing
@@ -7,14 +7,14 @@ categories:
   - Miscellaneous
   - Zygisk
 license: "Apache-2.0 license"
-cover: https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/JSON/module/banner.png
-icon: https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/JSON/webroot/icon.png
+cover: https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/module/banner.png
+icon: https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/webroot/icon.png
 screenshots:
-  - https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/screenshots/Screenshot_20260614-121040_KsuWebUI.png
-  - https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/screenshots/Screenshot_20260614-121848_WebUI%20X.png
-  - https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/screenshots/Screenshot_20260614-121127_KsuWebUI.png
-  - https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/screenshots/Screenshot_20260614-121204_KsuWebUI.png
-readme: https://raw.githubusercontent.com/AlirezaParsi/COPG/refs/heads/JSON/README.md
+  - https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/docs/screenshots/home.jpg
+  - https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/docs/screenshots/devices.jpg
+  - https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/docs/screenshots/hardware.jpg
+  - https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/docs/screenshots/report.jpg
+readme: https://raw.githubusercontent.com/kevxngg/COPG-Next/refs/heads/JSON/README.md
 donate: https://t.me/COPG_module/72
 note:
   title: COPG Next

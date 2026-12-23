@@ -2,6 +2,11 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## Unreleased
+
+### Fixes
+*   **Spoof report:** with saved reports, the sheet grew taller than the screen and hid its title and close button. It now scrolls inside, and the buttons are always in view.
+
 ## v0.1.0
 *A new look, a chip that matches everywhere the game reads it, and every device checked against real firmware.*
 

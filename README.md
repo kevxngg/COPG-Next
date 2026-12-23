@@ -32,7 +32,37 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 
 ---
 
-## 📰 Latest release — v0.0.8
+## 📰 Latest release — v0.1.0
+
+*A new look, a chip that matches everywhere the game reads it, and every device checked against real firmware.*
+
+| Type | What changed |
+|---|---|
+| 🦎 **New** | **New logo:** a chameleon that changes colour, on the module icon, the banner, the opening animation and the home screen. |
+| 🧬 **New** | **One chip everywhere:** `ro.board.platform` follows the device you pick, and the optional `sysfs` switch makes the phone's own system files (GPU model, chip number, core type, top speed) match too, for that app only. |
+| 🧠 **New** | **More real chips:** CPUs for Snapdragon 865, 888, 8 Gen 1, 8+ Gen 1, 8 Gen 2 and Tensor G5, and GPUs for Pixel 9 and Pixel 10. |
+| 📋 **New** | **Copy settings to another app** from the ⋮ menu. IMEI, MACs and other exact IDs are never copied. |
+| 🔬 **Fix** | **Real data:** 16 device profiles, 9 CPU profiles and the OpenGL version texts were corrected from real phones. If you never edited a profile, the WebUI offers you the corrected one. |
+| 💾 **Fix** | **RAM** is now also changed in `/proc/meminfo`, where native games read it. |
+| 📦 **Improved** | The **installer** text reads well in every manager, and the **spoof report** also checks the platform and the system files. |
+
+<details>
+<summary><b>v0.0.9</b></summary>
+
+<br>
+
+| Type | What changed |
+|---|---|
+| 📱 **New** | **Picking a device sets its chip:** the CPU and GPU switch to that phone's own, or turn off when COPG Next doesn't ship them. |
+| 💾 **New** | **RAM** is chosen from 4, 6, 8, 12, 16, 24 or 32 GB buttons. |
+| 🔎 **Fix** | The **spoof report** no longer misses COPG's lines in games that write a lot to the system log. |
+
+</details>
+
+<details>
+<summary><b>v0.0.8</b></summary>
+
+<br>
 
 | Type | What changed |
 |---|---|
@@ -43,6 +73,8 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 | 🎨 **Improved** | **More believable GPU:** Vulkan also reports the driver of the spoofed GPU vendor. |
 | 💾 **New** | **Safer WebUI:** automatic config backups (last 10, root-only), **Undo** after a save, rollback and a clear error if a save fails, a config that can't be read is never overwritten, **Relaunch now** after editing a running app, and a richer spoof report. Typing no longer stutters. |
 | 📦 **Improved** | **Installer:** its own screen with device, root and Zygisk info and a file check; accepts NeoZygisk and Magisk's built-in Zygisk. New 3D opening animation. |
+
+</details>
 
 <details>
 <summary><b>v0.0.7</b></summary>
@@ -148,8 +180,8 @@ flowchart TD
 | | Feature | Tag | Notes |
 |:---:|---|---|---|
 | ✅ | **Device profile** | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. Picking a device in the editor also turns on its real chip's CPU and GPU when COPG Next ships them (e.g. REDMAGIC 11 Pro → Snapdragon 8 Elite Gen 5 + Adreno 840), and switching to another device switches them too, unless you picked them by hand. |
-| ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Gen 3, 8 Elite, 8 Elite Gen 5). Also **Block CPU** mode. |
-| ✅ | **GPU** | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
+| ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only, taken from real phones: Snapdragon 865 to 8 Elite Gen 5, Tensor G5, Dimensity, Kirin and Xring. Also **Block CPU** mode. |
+| ✅ | **GPU** | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840, Immortalis G720 / G925, Mali-G715 (Pixel 9) and PowerVR DXT (Pixel 10). When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
 | ✅ | **Chip in system files** | `sysfs` | GPU model, chip number, core type and top speed in `/sys`, matching the chosen CPU and GPU. Private to the app. |
 | ✅ | **System properties** | — | Property editor, private to each process (copy-on-write). `ro.board.platform` follows the profile's chip on its own, unless the phone needs the real one to load its graphics driver. |
 | ✅ | **Display** | `refresh=<hz>` `dpi=<n>` | Refresh rate and density the app reads. |
@@ -248,24 +280,44 @@ New devices and games are added to this repo over time; the WebUI offers them on
 <table>
   <tr>
     <td align="center" width="25%">
-      <img src="docs/screenshots/devices.jpg" alt="Device library" />
+      <img src="docs/screenshots/home.jpg" alt="Home: Status &amp; versions" />
+      <br><sub><b>Home</b> · Status &amp; versions</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/devices.jpg" alt="Library: Devices" />
       <br><sub><b>Library</b> · Devices</sub>
     </td>
     <td align="center" width="25%">
-      <img src="docs/screenshots/editor.jpg" alt="Package editor" />
+      <img src="docs/screenshots/packages.jpg" alt="Library: Games &amp; apps" />
+      <br><sub><b>Library</b> · Games &amp; apps</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/actions.jpg" alt="⋮ menu: Per-app actions" />
+      <br><sub><b>⋮ menu</b> · Per-app actions</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/editor.jpg" alt="Editor: Per-app profile" />
       <br><sub><b>Editor</b> · Per-app profile</sub>
     </td>
     <td align="center" width="25%">
-      <img src="docs/screenshots/hardware.jpg" alt="CPU and GPU spoof" />
-      <br><sub><b>Hardware</b> · CPU &amp; GPU</sub>
+      <img src="docs/screenshots/hardware.jpg" alt="Hardware: CPU, GPU &amp; RAM" />
+      <br><sub><b>Hardware</b> · CPU, GPU &amp; RAM</sub>
     </td>
     <td align="center" width="25%">
-      <img src="docs/screenshots/settings.jpg" alt="Settings" />
+      <img src="docs/screenshots/report.jpg" alt="Spoof report: What the app really sees" />
+      <br><sub><b>Spoof report</b> · What the app really sees</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/settings.jpg" alt="Settings: Theme &amp; tools" />
       <br><sub><b>Settings</b> · Theme &amp; tools</sub>
     </td>
   </tr>
 </table>
 </div>
+
+<div align="center"><sub>v0.1.0 on a Redmi Note 13, dark theme with the Indigo accent.</sub></div>
 
 ---
 
@@ -308,8 +360,8 @@ A no-reboot control panel built into the module. On **KernelSU** and **APatch** 
 
 - 🏠 **Home** — module, Zygisk, root and kernel status, profile count, and a **New content available** card when the repo has something new.
 - 📋 **Library** — devices and packages with search, brand filters and sorting. **Share** a device as a JSON file and **import** it on another phone (serials and Android ID are left out).
-- ⋮ **Per-app actions** — spoof report, edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
-- 🔎 **Spoof report** — opens the app for a few seconds and shows what it really sees (device, CPU, GPU, Java runtime), what isn't applied and why, and modules that get in the way, such as an LSPosed/Vector module scoping the same app.
+- ⋮ **Per-app actions** — spoof report, edit, copy settings to another app, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
+- 🔎 **Spoof report** — opens the app for a few seconds and shows what it really sees (device, CPU, GPU, system files, Java runtime), what isn't applied and why, and modules that get in the way, such as an LSPosed/Vector module scoping the same app.
 - 🎨 **Settings** — light, dark or AMOLED theme, 13 accent colours (including a neutral Graphite) plus a **Custom** colour slider, opening animation on/off, 8 languages, **Check for new content** and **Check now**, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
 - 💾 **Safe saves** — every save is checked and written in one step; if it fails you see why and nothing is lost. The last 10 configs are backed up automatically to a root-only folder, a save can be undone from the snackbar, and editing an app that is running offers **Relaunch now**.
 

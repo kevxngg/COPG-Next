@@ -295,7 +295,10 @@
 /* Spoof report sheet (⋮ → Spoof report) */
 .sheet--report .sheet-body { padding:0 16px 22px; }
 .rep-app { margin:0 2px 4px; font-size:13px; font-weight:600; color:var(--text-primary); overflow-wrap:anywhere; }
-#spoofReportBody { max-height:50vh; overflow-y:auto; overscroll-behavior:contain; }
+/* The whole report scrolls (rows, comparison, saved reports); title, close button and actions stay in view. */
+.sheet--report { display:flex; flex-direction:column; max-height:90vh; max-height:90dvh; }
+.sheet--report > .sheet-handle, .sheet--report > .sheet-header { flex-shrink:0; }
+.sheet--report > .sheet-body { flex:0 1 auto; min-height:0; max-height:none; overflow-y:auto; overscroll-behavior:contain; padding-bottom:0; }
 .rep-row__mark { display:grid; place-items:center; width:26px; height:26px; flex-shrink:0; border-radius:50%; color:#fff; background:var(--text-secondary); }
 .rep-row--ok .rep-row__mark { background:#16a34a; }
 .rep-row--warn .rep-row__mark { background:#d97706; }
@@ -321,7 +324,7 @@
 .rep-hist__dot--warn { background:#d97706; }
 .rep-hist__date { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .rep-hist__state { flex-shrink:0; color:var(--text-secondary); font-size:12px; }
-.rep-actions { display:flex; gap:8px; align-items:stretch; margin-top:6px; }
+.rep-actions { display:flex; gap:8px; align-items:stretch; margin-top:6px; position:sticky; bottom:0; padding:8px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background:var(--sheet-bg, var(--bg-surface-1)); }
 .rep-actions .cu-action { flex:1; margin-top:0; }
 .rep-copy { flex:0 0 auto; min-height:46px; padding:0 16px; transition:transform 160ms var(--ease-out); }
 .rep-copy:active { transform:scale(0.97); }

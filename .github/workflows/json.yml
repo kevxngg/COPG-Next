@@ -338,8 +338,8 @@ jobs:
       - name: Update update.json in JSON branch
         if: github.event.inputs.upload_to_release == 'true'
         run: |
-          git config --global user.name "github-actions"
-          git config --global user.email "github-actions@github.com"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           VERSION="${{ env.VERSION }}"
           VERSION_CODE="${{ env.VERSION_CODE || env.VERSION }}"
