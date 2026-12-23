@@ -3,7 +3,9 @@ package com.kevxngg.copg.runtime;
 import android.content.pm.ProviderInfo;
 import android.os.Bundle;
 import java.lang.reflect.*;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -116,15 +118,21 @@ final class IdentifierSpoof {
             if(wrapped!=original)changes.field(providerValue,holder,wrapped);
         }
         // Android 13 uses a table-wide mGenerationTracker. Keep it live and evict only these keys.
+        // Android 17 keys mValues by Settings$GenerationTracker$Key(mName, mDeviceId): evict every device's entry.
         synchronized(cache){
             Object values=cacheValues.get(cache);
             if(!(values instanceof Map))throw new IllegalStateException("Unsupported settings cache");
-            Map<String,String> map=(Map<String,String>)values;
-            for(String key:keys){
-                boolean existed=map.containsKey(key);String previous=map.get(key);
-                changes.add(()->{synchronized(cache){if(existed)map.put(key,previous);else map.remove(key);}});
-                map.remove(key);
-            }
+            Map<Object,Object> map=(Map<Object,Object>)values;
+            Map<Object,Object> removed=new HashMap<>();
+            for(Object k:new ArrayList<>(map.keySet()))if(keys.contains(keyName(k)))removed.put(k,map.get(k));
+            // Rollback: drop whatever got cached for these names meanwhile, then restore the originals.
+            changes.add(()->{synchronized(cache){evict(map,keys);map.putAll(removed);}});
+            evict(map,keys);
         }
+    }
+    private static void evict(Map<Object,Object> map,Set<String> keys){for(Object k:new ArrayList<>(map.keySet()))if(keys.contains(keyName(k)))map.remove(k);}
+    private static String keyName(Object key) {
+        if(key instanceof String||key==null)return (String)key;
+        try{Object n=Reflect.field(key.getClass(),"mName").get(key);return n instanceof String?(String)n:null;}catch(Exception e){return null;}
     }
 }

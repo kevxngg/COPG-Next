@@ -37,7 +37,7 @@ final class LocationSpoof {
         if(!service.has("getCurrentLocation")||!service.has("registerLocationListener")||!service.has("unregisterLocationListener"))throw new IllegalStateException("Unsupported location service contract");
     }
     Handler scheduler(){if(handler==null)handler=new Handler(Looper.getMainLooper());return handler;}
-    Context application() {
+    static Context application() {
         try{return (Context)Reflect.invoke(Reflect.type("android.app.ActivityThread").getMethod("currentApplication"),null);}catch(Throwable e){return null;}
     }
     boolean opAllowed(Context c,String permission,String op) {
@@ -69,6 +69,18 @@ final class LocationSpoof {
         if(level==2){out.setLatitude(latitude);out.setLongitude(longitude);out.setAltitude(altitude);out.setAccuracy(accuracy);}
         else {out.setLatitude(Math.rint(latitude*100)/100);out.setLongitude(Math.rint(longitude*100)/100);out.setAccuracy(Math.max(2000f,accuracy));}
         return out;
+    }
+    /** Same fix as {@link #fix} on a Location the app received from elsewhere (Play services fused results,
+     *  intents, bundles). Its time and elapsed-realtime stay as delivered. The source already enforced the
+     *  location permission; without fine permission the coarse shape of {@link #fix} is mirrored. */
+    @SuppressWarnings("deprecation")
+    void rewrite(Location l) {
+        Context c=application();
+        if(c==null||c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
+            l.setLatitude(latitude);l.setLongitude(longitude);l.setAltitude(altitude);l.setAccuracy(accuracy);
+        }else{
+            l.setLatitude(Math.rint(latitude*100)/100);l.setLongitude(Math.rint(longitude*100)/100);l.removeAltitude();l.setAccuracy(Math.max(2000f,accuracy));
+        }
     }
     Object listenerKey(Object listener){return ((IInterface)listener).asBinder();}
     void remove(Object key){synchronized(registrations){Registration old=registrations.remove(key);if(old!=null){old.cancelled=true;if(handler!=null)handler.removeCallbacks(old);}}}
@@ -166,5 +178,61 @@ final class LocationSpoof {
         }
         return Reflect.invoke(m,original,a);
     }
-    void install(Reflect.Changes changes){service.install(this::call,changes);}
+    void install(Reflect.Changes changes) {
+        service.install(this::call,changes);
+        // ILocationManager covers the framework API; fused providers (Play services) parcel their own results.
+        try{Creator.enable(this,false,changes);}catch(Throwable e){RuntimeInit.error("location creator",e);}
+    }
+
+    /**
+     * The process-wide Location.CREATOR, shared by the location environment and mock hiding (GoogleIds):
+     * every Location unparcelled in this app (ILocationManager, Play services fused LocationResult, intents,
+     * bundles) passes here once. Each feature switches itself on; time fields are never touched.
+     */
+    static final class Creator implements Parcelable.Creator<Location> {
+        static volatile LocationSpoof spoof;
+        static volatile boolean hideMock;
+        final Parcelable.Creator<Location> original;
+        volatile Method setMock;
+        Creator(Parcelable.Creator<Location> original){this.original=original;}
+        @SuppressWarnings("unchecked")
+        static void enable(LocationSpoof s,boolean mock,Reflect.Changes changes) throws Throwable {
+            Field field=Reflect.field(Location.class,"CREATOR");
+            Creator active;
+            synchronized(Creator.class){
+                Object current=field.get(null);
+                if(current instanceof Creator)active=(Creator)current;
+                else{
+                    active=new Creator((Parcelable.Creator<Location>)current);
+                    changes.field(field,null,active);
+                    if(field.get(null)!=active)throw new IllegalStateException("Location creator is read-only");
+                    forgetCachedCreator(Location.class);
+                }
+            }
+            if(mock&&active.setMock==null)active.setMock=Location.class.getMethod("setMock",boolean.class);
+            if(s!=null){spoof=s;changes.add(()->{if(spoof==s)spoof=null;});}
+            if(mock){hideMock=true;changes.add(()->hideMock=false);}
+        }
+        /** Parcel caches creators per class loader; drop an entry resolved before a CREATOR swap. */
+        static void forgetCachedCreator(Class<?> type) {
+            for(String name:new String[]{"sPairedCreators","mCreators"})try{
+                Object all=Reflect.field(Parcel.class,name).get(null);
+                if(!(all instanceof Map))continue;
+                synchronized(all){for(Object perLoader:((Map<?,?>)all).values())if(perLoader instanceof Map)((Map<?,?>)perLoader).remove(type.getName());}
+            }catch(Throwable ignored){}
+        }
+        @Override public Location createFromParcel(Parcel source) {
+            Location l=original.createFromParcel(source);
+            if(l!=null)try{
+                LocationSpoof s=spoof;if(s!=null)s.rewrite(l);
+                Method m=setMock;
+                if(hideMock&&m!=null){
+                    if(l.isMock())m.invoke(l,false);
+                    Bundle extras=l.getExtras();if(extras!=null&&extras.containsKey("mockLocation"))extras.remove("mockLocation");
+                }
+            }catch(Throwable e){RuntimeInit.error("location creator",e);}
+            return l;
+        }
+        @Override public Location[] newArray(int size){return original.newArray(size);}
+    }
 }

@@ -86,5 +86,7 @@ final class RegionSpoof {
         },changes);
         changes.add(()->{Reflect.invoke(setLocaleList,null,originalLocales);Locale.setDefault(originalLocale);Locale.setDefault(Locale.Category.DISPLAY,originalDisplay);Locale.setDefault(Locale.Category.FORMAT,originalFormat);TimeZone.setDefault(originalZone);});
         defaults();
+        // A system timezone change resets the default zone; keep ours (receiver fallback without the engine).
+        if(HookEngine.ready)try{SystemResets.hookTimeZone(this,changes);}catch(Throwable e){RuntimeInit.error("region timezone hook",e);}
     }
 }

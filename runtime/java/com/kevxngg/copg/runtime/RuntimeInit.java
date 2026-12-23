@@ -1,6 +1,9 @@
 package com.kevxngg.copg.runtime;
 
 import android.util.Log;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import org.json.JSONObject;
 
 /** Loaded only in an exact, opted-in app process, before ActivityThread.main. */
@@ -17,6 +20,7 @@ public final class RuntimeInit {
     private static int requested;
     private static volatile int installed;
     private static boolean finished;
+    private static final List<String> groups=new ArrayList<>();
     private static native void setPropertyMask(int mask);
     static void error(String stage,Throwable error){Log.w("COPGEnvironment",stage+": "+error.getClass().getSimpleName()+": "+error.getMessage());}
     public static int prepare(String pkg,String text,int allowed) {
@@ -49,7 +53,7 @@ public final class RuntimeInit {
     interface Installer {void run(Reflect.Changes changes) throws Throwable;}
     static boolean group(String name,Installer installer) {
         Reflect.Changes changes=new Reflect.Changes();
-        try{installer.run(changes);Log.i("COPGEnvironment",name+" installed");return true;}
+        try{installer.run(changes);Log.i("COPGEnvironment",name+" installed");synchronized(groups){groups.add(name);}return true;}
         catch(Throwable e){changes.rollback();error(name+" install",e);return false;}
     }
     public static int install(int ready) {
@@ -58,7 +62,10 @@ public final class RuntimeInit {
         return group("bootstrap",bootstrap::install)?ready:0;
     }
     /** After bindApplication ran: settings it rewrites (the HTTP proxy properties) go back on. */
-    static void afterBind(){AppTweaks t=tweaks;if(t!=null)try{t.applyProxy();}catch(Throwable e){error("tweaks proxy",e);}}
+    static void afterBind(){
+        AppTweaks t=tweaks;if(t!=null)try{t.applyProxy();}catch(Throwable e){error("tweaks proxy",e);}
+        try{SystemResets.watch(LocationSpoof.application(),t,activeRegion());}catch(Throwable e){error("reset watch",e);}
+    }
     static void finishInstall() {
         if(finished)return;finished=true;
         int mask=0;
@@ -70,10 +77,17 @@ public final class RuntimeInit {
             if(google!=null&&!group("google",google::install))google=null;
             if(signals!=null&&!group("signals",signals::install))signals=null;
             if(widevine!=null&&!group("widevine",widevine::install))widevine=null;
-            if(tweaks!=null&&!group("tweaks",tweaks::install))tweaks=null;
+            if(tweaks!=null){
+                // One group per tweak: a failing hook rolls back only its own tweak.
+                boolean any=false;
+                for(Map.Entry<String,Installer> e:tweaks.installers().entrySet())any|=group("tweak."+e.getKey(),e.getValue());
+                if(!any)tweaks=null;
+            }
             if(identifier!=null||google!=null||signals!=null||widevine!=null||tweaks!=null)mask|=8;
         }
         installed=mask;setPropertyMask(mask);
+        String names;synchronized(groups){names=String.join(",",groups);}
+        Log.i("COPGEnvironment","status mask="+mask+" groups="+names);
     }
     static RegionSpoof activeRegion(){return (installed&4)!=0?region:null;}
     static IdentifierSpoof activeIdentifier(){return (installed&8)!=0?identifier:null;}

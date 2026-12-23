@@ -5,15 +5,13 @@ import android.content.Intent;
 import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.database.MatrixCursor;
-import android.location.Location;
 import android.net.Uri;
 import android.os.Binder;
-import android.os.Bundle;
 import android.os.IBinder;
 import android.os.IInterface;
 import android.os.Parcel;
-import android.os.Parcelable;
 import android.os.RemoteException;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -24,7 +22,7 @@ import org.json.JSONObject;
 /**
  * App-local Google identifiers and mock-location hiding without an ART hook engine.
  * GSF ID: the gservices provider's android_id row. GAID: the adid service binder handed to
- * the app through IServiceConnection. Mock: the process-wide Location.CREATOR.
+ * the app through IServiceConnection. Mock: the process-wide Location.CREATOR (LocationSpoof.Creator).
  * Derived values hash the real value with the package, so they are stable per device and app.
  * Independent implementation of the public adid wire contract (getId is transaction 1).
  */
@@ -93,28 +91,9 @@ final class GoogleIds {
     }
 
     // ---- Mock location ----
+    /** Mock flags cleared in the Location.CREATOR shared with the location environment. */
     void install(Reflect.Changes changes) throws Throwable {
-        if(!hideMock)return;
-        Field creator=Reflect.field(Location.class,"CREATOR");
-        @SuppressWarnings("unchecked") Parcelable.Creator<Location> original=(Parcelable.Creator<Location>)creator.get(null);
-        if(original instanceof MockClearing)return;
-        Method setMock=Location.class.getMethod("setMock",boolean.class);
-        MockClearing replacement=new MockClearing(original,setMock);
-        changes.field(creator,null,replacement);
-        if(creator.get(null)!=replacement)throw new IllegalStateException("Location creator is read-only");
-    }
-    static final class MockClearing implements Parcelable.Creator<Location> {
-        final Parcelable.Creator<Location> original;final Method setMock;
-        MockClearing(Parcelable.Creator<Location> original,Method setMock){this.original=original;this.setMock=setMock;}
-        @Override public Location createFromParcel(Parcel source) {
-            Location l=original.createFromParcel(source);
-            if(l!=null)try{
-                if(l.isMock())setMock.invoke(l,false);
-                Bundle extras=l.getExtras();if(extras!=null&&extras.containsKey("mockLocation"))extras.remove("mockLocation");
-            }catch(Throwable e){RuntimeInit.error("mock clear",e);}
-            return l;
-        }
-        @Override public Location[] newArray(int size){return original.newArray(size);}
+        if(hideMock)LocationSpoof.Creator.enable(null,true,changes);
     }
 
     // ---- GSF ID ----
@@ -178,11 +157,14 @@ final class GoogleIds {
             if(relay!=null)a[i]=relay;
         }
     }
+    /** The relay (the WeakHashMap value) holds the app's connection, which is also the key, only weakly: the
+     *  app's ServiceDispatcher keeps it alive while bound, and after unbind the entry can clear. */
     Object relay(Object connection) {
         IBinder target=((IInterface)connection).asBinder();
         synchronized(relays){
             Object existing=relays.get(target);if(existing!=null)return existing;
             ConnectionRelay binder=new ConnectionRelay(target);
+            WeakReference<Object> app=new WeakReference<>(connection);
             Object proxy=Proxy.newProxyInstance(GoogleIds.class.getClassLoader(),new Class<?>[]{connectionInterface},(self,m,args)->{
                 if(m.getName().equals("asBinder"))return binder;
                 if(m.getDeclaringClass()==Object.class){
@@ -190,17 +172,20 @@ final class GoogleIds {
                     if(m.getName().equals("hashCode"))return System.identityHashCode(self);
                     return "COPG adid connection relay";
                 }
-                return Reflect.invoke(m,connection,args==null?new Object[0]:args);
+                Object live=app.get();
+                return live==null?null:Reflect.invoke(m,live,args==null?new Object[0]:args);
             });
             relays.put(target,proxy);return proxy;
         }
     }
     /** Receives connected() from the system and swaps only the adid service binder. */
     final class ConnectionRelay extends Binder {
-        final IBinder target;
-        ConnectionRelay(IBinder target){this.target=target;attachInterface(null,CONNECTION);}
+        final WeakReference<IBinder> ref;
+        ConnectionRelay(IBinder target){ref=new WeakReference<>(target);attachInterface(null,CONNECTION);}
         @Override protected boolean onTransact(int code,Parcel data,Parcel reply,int flags) throws RemoteException {
             if(code<FIRST_CALL_TRANSACTION||code>LAST_CALL_TRANSACTION)return super.onTransact(code,data,reply,flags);
+            IBinder target=ref.get();
+            if(target==null)return false;  // the app dropped the connection (unbound and collected)
             if(code==FIRST_CALL_TRANSACTION){
                 Parcel out=null;
                 try{out=rewriteConnected(data);}catch(Throwable e){RuntimeInit.error("adid connection",e);}

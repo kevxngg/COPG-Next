@@ -36,9 +36,19 @@ final class SimSpoof {
                     ctor.setAccessible(true);info=(SubscriptionInfo)ctor.newInstance(VIRTUAL_ID,"",0,carrier,carrier,0,0,"",0,null,operator.substring(0,3),operator.substring(3),country,false,null,"");break;
                 }
             }
+            // Android 17 removed the public constructors: only the hidden SubscriptionInfo$Builder remains (14+).
+            if(info==null)info=build(new Object[][]{{"setId",int.class,VIRTUAL_ID},{"setIccId",String.class,""},{"setSimSlotIndex",int.class,0},
+                {"setDisplayName",CharSequence.class,carrier},{"setCarrierName",CharSequence.class,carrier},{"setNumber",String.class,""},
+                {"setMcc",String.class,operator.substring(0,3)},{"setMnc",String.class,operator.substring(3)},{"setCountryIso",String.class,country},{"setCardString",String.class,""}});
             if(info==null)throw new IllegalStateException("Unsupported virtual subscription constructor");
         }
         virtualInfo=info;
+    }
+    static SubscriptionInfo build(Object[][] setters) throws Throwable {
+        Class<?> type;try{type=Reflect.type("android.telephony.SubscriptionInfo$Builder");}catch(ClassNotFoundException e){return null;}
+        Object b=type.getConstructor().newInstance();
+        for(Object[] s:setters)Reflect.invoke(type.getMethod((String)s[0],(Class<?>)s[1]),b,s[2]);
+        return (SubscriptionInfo)Reflect.invoke(type.getMethod("build"),b);
     }
     Object phoneCall(Object original,Method m,Object[] a) throws Throwable {
         Object real=Reflect.invoke(m,original,a); // Keep real slot validation and service security checks.

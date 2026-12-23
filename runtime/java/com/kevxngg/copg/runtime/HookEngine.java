@@ -1,5 +1,6 @@
 package com.kevxngg.copg.runtime;
 
+import android.util.Log;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -37,6 +38,23 @@ public final class HookEngine {
         backup.setAccessible(true);
         hook.backup=backup;hook.isStatic=Modifier.isStatic(target.getModifiers());
         changes.add(()->unhook(target));
+    }
+
+    /** Best effort, after hooking a small framework method: boot-image code that inlined it would keep the
+     *  real body, so the named callers run interpreted (and then reach the hook). Missing classes or methods
+     *  are skipped; abstract/native ones cannot be deoptimized. Logs and returns how many were deoptimized. */
+    static int deoptimize(String className,String... names) {
+        if(!ready)return 0;
+        int done=0,found=0;
+        try{
+            Class<?> c=Class.forName(className,false,HookEngine.class.getClassLoader());
+            for(Method m:c.getDeclaredMethods()){
+                if(Modifier.isAbstract(m.getModifiers())||Modifier.isNative(m.getModifiers()))continue;
+                for(String name:names)if(m.getName().equals(name)){found++;try{if(deoptimize(m))done++;}catch(Throwable ignored){}break;}
+            }
+        }catch(Throwable e){Log.w("COPGEnvironment","deoptimize "+className+": "+e.getClass().getSimpleName());return 0;}
+        Log.i("COPGEnvironment","deoptimized "+done+"/"+found+" "+className+"."+String.join("|",names));
+        return done;
     }
 
     private HookEngine(){}
