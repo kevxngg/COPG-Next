@@ -6,9 +6,19 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 
 ### New
 *   **New logo:** COPG Next has its own mark, a chameleon that changes colour. It replaces the C in the name on the home screen, the opening animation and the banner, and it is the module icon.
+*   **The chip now matches everywhere.** `ro.board.platform`, the property many games use to choose their graphics and FPS options, follows the chip of the device you pick when **COW Prop Spoof** is on. It is left alone on phones that need the real one to load their graphics driver.
+*   **Chip in system files** (`sysfs`, in the editor under **Hardware**): some games read the chip from the phone's own files. This makes the GPU model, chip number, core type and top speed there match the CPU and GPU you chose, for that app only.
+*   **Copy settings to another app**, from the ⋮ menu of a package. IMEI, MACs and other exact IDs are never copied.
+*   The **spoof report** also checks the platform and the system files.
 *   **OnePlus 16** device profile (`PYB110`, China): Snapdragon 8 Elite Extreme Gen 6 (`SM8975`), with its photo.
 *   **Snapdragon 8 Elite Extreme Gen 6** CPU model (`SM8975`), so the OnePlus 16 now gets its own CPU too. It is built from the Gen 5 data until a real dump of the chip is published.
 *   **Adreno 850** GPU model. Its OpenGL driver version is not published yet, so the app keeps seeing your real one.
+
+### Fixes
+*   **Snapdragon 8 Elite and 8 Elite Gen 5:** their CPU profiles listed cores that no real phone has. They now come from real phones (6+2 cores, right identifiers and features).
+*   **RAM:** native games read `/proc/meminfo`, which still showed the real memory. It now shows the RAM you chose, and the total looks like a real phone's instead of a round number.
+*   **GPU:** the EGL version now reads like Android's own text.
+*   The search box in the Library had its focus frame cut on the left.
 
 ## v0.0.9
 *Devices pick their own chip, RAM in one tap, and a spoof report that works with chatty games.*

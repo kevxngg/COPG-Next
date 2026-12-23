@@ -119,13 +119,13 @@ const AppActions = (() => {
     const list = sheet.querySelector('.app-actions__list'); list.replaceChildren();
     const group = () => { const g = document.createElement('div'); g.className = 'app-actions__group'; list.appendChild(g); return g; };
     if (pkg.type === 'catalog' && pkg.deviceKey) group().appendChild(button('activate', 'act_activate', 'act_activate_sub'));
-    group().appendChild(button('edit', 'act_edit_profile', 'act_edit_profile_sub'));
+    const profile = group(); profile.appendChild(button('edit', 'act_edit_profile', 'act_edit_profile_sub'));
+    if (pkg.type !== 'catalog' && window.AppPicker) profile.appendChild(button('copy', 'act_copy', 'act_copy_sub'));
     if (opts.installed && pkg.type !== 'catalog' && window.SpoofReport) group().appendChild(button('report', 'act_report', 'act_report_sub'));
     if (opts.installed) {
       group().append(button('relaunch', 'act_relaunch', 'act_relaunch_sub'), button('stop', 'act_force_stop', 'act_force_stop_sub'), button('info', 'act_app_info', 'act_app_info_sub'));
       group().append(button('clear', 'act_clear_data', 'act_clear_data_sub', true), button('uninstall', 'act_uninstall', 'act_uninstall_sub', true));
     }
-    if (pkg.type !== 'catalog' && window.AppPicker) group().appendChild(button('copy', 'act_copy', 'act_copy_sub'));
     if (opts.onRemove) group().appendChild(button('remove', 'act_remove_entry', 'act_remove_entry_sub', true));
     I18N.apply(sheet);
     const act = sheet.querySelector('[data-action="activate"] [data-i18n="act_activate"]');

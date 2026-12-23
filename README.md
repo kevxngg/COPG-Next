@@ -150,7 +150,8 @@ flowchart TD
 | ✅ | **Device profile** | — | Brand, model, manufacturer, fingerprint, SDK and 16 advanced Build fields. Partial profiles keep your real values for fields they don't set. Picking a device in the editor also turns on its real chip's CPU and GPU when COPG Next ships them (e.g. REDMAGIC 11 Pro → Snapdragon 8 Elite Gen 5 + Adreno 840), and switching to another device switches them too, unless you picked them by hand. |
 | ✅ | **CPU** | `cpu=<model>` | Fake `/proc/cpuinfo` for the app only (e.g. Snapdragon 8 Gen 3, 8 Elite, 8 Elite Gen 5). Also **Block CPU** mode. |
 | ✅ | **GPU** | `gpu=<model>` | GPU name, vendor and IDs in OpenGL ES and Vulkan. Adreno 650–840 and Immortalis G720 / G925. When the model has driver versions, `GL_VERSION`, GLSL, EGL and the Vulkan API version change too. Covers every known read path, including the vendor driver ([list](docs/GPU-HOOKS.md)). `novk` limits it to OpenGL. |
-| ✅ | **System properties** | — | Property editor, private to each process (copy-on-write). |
+| ✅ | **Chip in system files** | `sysfs` | GPU model, chip number, core type and top speed in `/sys`, matching the chosen CPU and GPU. Private to the app. |
+| ✅ | **System properties** | — | Property editor, private to each process (copy-on-write). `ro.board.platform` follows the profile's chip on its own, unless the phone needs the real one to load its graphics driver. |
 | ✅ | **Display** | `refresh=<hz>` `dpi=<n>` | Refresh rate and density the app reads. |
 | ⏳ | Sensors | — | |
 
@@ -216,7 +217,7 @@ flowchart TD
 | | Feature | Tag | Notes |
 |:---:|---|---|---|
 | ✅ | **Do Not Disturb, auto-brightness, keep screen on, stop logging** while a tagged game is open | original tags | Restored when you leave the game. The controller sleeps while no tagged game is open. |
-| ✅ | **RAM** | `ram=<GB>` | Total memory (1–32 GB) and memory class the app reads. Games that pick quality presets by RAM see the new value. |
+| ✅ | **RAM** | `ram=<GB>` | Total memory (1–32 GB) and memory class the app reads, in Android's API and in `/proc/meminfo`. Games that pick quality presets by RAM see the new value. |
 | ✅ | **No thermal throttling hints** | `nothermal` | The app always sees a cool thermal state and battery temperature. The phone's real thermal protection stays on; it may run hotter. |
 | ✅ | **Game mode** | `gamemode` | Android's game mode reads as *performance*. |
 | ✅ | **HDR display** | `hdr` | The app sees an HDR10/HLG, wide-colour screen. |

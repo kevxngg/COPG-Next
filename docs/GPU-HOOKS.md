@@ -20,8 +20,9 @@
 | `vkGetPhysicalDeviceProperties2KHR` (exported) | ➖ | Not exported by Android's loader; covered through `vkGetInstanceProcAddr`. |
 | `vkGetPhysicalDeviceProperties[2][KHR]` from `vkGetInstanceProcAddr` | ✅ | Also when the app asks `vkGetInstanceProcAddr` for itself. |
 | `ro.hardware.egl`, `ro.hardware.vulkan` | ⚠️ | The system uses them to load the GPU driver. Faking them in the app can break OpenGL/Vulkan, so they stay real. |
-| `ro.board.platform`, `ro.hardware`, `ro.soc.*` | ⚠️ | These reveal the chip, not the GPU. Set them per device in the profile's `PROPS` with the `cow` tag if a game needs them. |
-| `/sys/class/misc/mali0/device/gpuinfo`, `/sys/class/kgsl/kgsl-3d0/gpu_model` | ⚠️ | Apps get "permission denied" on Android 10+, so there is nothing to hide. |
+| `ro.board.platform`, `ro.hardware`, `ro.soc.*` | ✅ | They reveal the chip. The `cow` tag sets them from the profile. `ro.board.platform` stays real on phones that load a graphics library through it (`platformSpoofSafe` in `profile_compat.hpp`). |
+| `/sys/class/kgsl/kgsl-3d0/gpu_model` | ✅ | Readable by apps on some phones (seen on a Redmi Note 13, Android 16). The `sysfs` tag shows the chosen model there. |
+| `/sys/class/misc/mali0/device/gpuinfo` | ⚠️ | Not covered. Absent on Adreno phones. |
 | Values a game cached before the profile existed | ⚠️ | Some app SDKs save the GPU in their own files on first launch. Clear the app's data (or that cache file) after turning the spoof on. |
 
 ## Finding where a game reads the GPU
