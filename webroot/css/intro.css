@@ -1,49 +1,60 @@
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    intro.css — Entrada 3D al abrir el módulo (intro.js).
-   Escena con perspectiva: letras con volumen (extrusión por capas) que caen
-   desde la cámara girando sobre su eje, golpean un suelo inclinado, levantan
-   una onda y polvo, y al final la cámara se endereza con un zoom de
-   presentación. Colores del tema y del acento elegidos.
+   Letras sólidas en CSS 3D: cada glifo es una pila de capas desplazadas en Z
+   (cara con degradado del acento, bisel claro, paredes que se oscurecen con la
+   profundidad, trasera). Nada de text-shadow ni filtros en las letras: al
+   girar, los costados son geometría real. Colores del tema y del acento.
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 .intro { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; overflow:hidden;
   background:
-    radial-gradient(120% 70% at 50% 62%, color-mix(in srgb, var(--accent-primary) 10%, var(--bg-base)) 0%, var(--bg-base) 62%);
-  perspective:900px; perspective-origin:50% 38%;
-  transition:opacity 360ms ease; }
+    radial-gradient(120% 70% at 50% 60%, color-mix(in srgb, var(--accent-primary) 12%, var(--bg-base)) 0%, var(--bg-base) 64%);
+  perspective:820px; perspective-origin:50% 42%;
+  transition:opacity 360ms ease;
+  /* Material de las letras (derivado del acento; funciona en claro y oscuro). */
+  --face-hi:  color-mix(in srgb, var(--accent-primary) 45%, #fff);
+  --face:     var(--accent-primary);
+  --face-lo:  color-mix(in srgb, var(--accent-primary) 78%, #000);
+  --rim:      color-mix(in srgb, var(--accent-primary) 35%, #fff);
+  --wall-near:color-mix(in srgb, var(--accent-primary) 66%, #000);
+  --wall-far: color-mix(in srgb, var(--accent-primary) 26%, #000); }
+[data-theme="dark"] .intro, [data-theme="amoled"] .intro {
+  --face-hi:  color-mix(in srgb, var(--accent-primary) 55%, #fff);
+  --face-lo:  color-mix(in srgb, var(--accent-primary) 72%, #000);
+  --wall-near:color-mix(in srgb, var(--accent-primary) 52%, #000);
+  --wall-far: color-mix(in srgb, var(--accent-primary) 18%, #000); }
 .intro.is-out { opacity:0; pointer-events:none; }
-.intro__camera { transform-style:preserve-3d; }
+
+.intro__camera { transform-style:preserve-3d; will-change:transform; }
 .intro__scene { position:relative; display:flex; flex-direction:column; align-items:center; padding:30px 34px;
   transform-style:preserve-3d; }
 .intro__row { position:relative; display:flex; transform-style:preserve-3d; }
-.intro__row--a { --ink:var(--text-primary); --side:color-mix(in srgb, var(--text-primary) 62%, var(--bg-base));
-  font:900 66px/1 var(--font-sans); letter-spacing:-.03em; }
-.intro__row--b { --ink:var(--accent-primary); --side:color-mix(in srgb, var(--accent-primary) 55%, #000);
-  margin-top:14px; gap:.14em; font:850 36px/1 var(--font-sans); letter-spacing:.02em; }
-[data-theme="dark"] .intro__row--b, [data-theme="amoled"] .intro__row--b { --side:color-mix(in srgb, var(--accent-primary) 45%, #000); }
-[data-theme="dark"] .intro__row--a, [data-theme="amoled"] .intro__row--a { --side:color-mix(in srgb, var(--text-primary) 38%, #000); }
+.intro__row--a { font:900 74px/1 var(--font-sans); letter-spacing:-.02em; gap:.02em; }
+.intro__row--b { margin-top:16px; gap:.16em; font:850 38px/1 var(--font-sans); letter-spacing:.02em;
+  --face-hi: color-mix(in srgb, var(--accent-primary) 30%, #fff); }
 
-/* Cada letra: cara + volumen. La extrusión son capas de sombra nítidas (sin desenfoque),
-   pintadas una vez: al animar solo se mueve la capa ya rasterizada. */
+/* Suelo: elipse tumbada bajo la palabra (degradado, sin desenfoque). */
+.intro__floor { position:absolute; left:50%; bottom:10px; width:380px; height:380px; margin:0 0 -190px -190px;
+  border-radius:50%; pointer-events:none; opacity:0;
+  background:radial-gradient(closest-side, color-mix(in srgb, var(--accent-primary) 30%, transparent), transparent 92%); }
+
+/* Glifo: grupo 3D que se mueve entero; las capas son estáticas. */
 .intro__slot { position:relative; display:inline-block; transform-style:preserve-3d; }
-.intro__ch { position:relative; z-index:1; display:inline-block; color:var(--ink); opacity:0;
-  transform-origin:50% 100%; backface-visibility:hidden; will-change:transform;
-  text-shadow:
-    0 1px 0 var(--side), 0 2px 0 var(--side), 0 3px 0 var(--side), 0 4px 0 var(--side),
-    0 5px 0 var(--side), 0 6px 0 var(--side), 0 7px 0 var(--side),
-    0 10px 6px rgba(0,0,0,.14), 0 18px 18px rgba(0,0,0,.10); }
-.intro__row--b .intro__ch { text-shadow:
-    0 1px 0 var(--side), 0 2px 0 var(--side), 0 3px 0 var(--side), 0 4px 0 var(--side),
-    0 7px 5px rgba(0,0,0,.14), 0 12px 12px rgba(0,0,0,.10); }
-
-/* Sombra de contacto y onda sobre el suelo: elipses tumbadas en el plano del suelo. */
-.intro__shadow, .intro__ring { position:absolute; left:50%; bottom:-6px; pointer-events:none; opacity:0;
-  transform-origin:50% 50%; }
-.intro__shadow { width:120%; height:22px; margin-left:-60%; border-radius:50%;
-  background:radial-gradient(closest-side, rgba(0,0,0,.30), rgba(0,0,0,0)); }
-.intro__ring { width:150px; height:150px; margin:0 0 -75px -75px; border-radius:50%;
-  border:2px solid var(--accent-primary); }
-.intro__dust { position:absolute; left:50%; bottom:0; width:5px; height:5px; margin-left:-2.5px; border-radius:50%;
-  background:color-mix(in srgb, var(--text-primary) 40%, transparent); opacity:0; pointer-events:none; }
+.intro__glyph { position:relative; display:inline-block; transform-style:preserve-3d; will-change:transform;
+  transform-origin:50% 50% calc(var(--depth) / -2); }
+.intro__l { position:absolute; left:0; top:0; display:block; white-space:pre; user-select:none;
+  backface-visibility:visible; }
+/* La cara frontal va en flujo y da el tamaño al glifo. */
+.intro__l--face { position:relative;
+  color:var(--face);
+  background:linear-gradient(172deg, var(--face-hi) 8%, var(--face) 52%, var(--face-lo) 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.intro__l--rim  { color:var(--rim); }
+.intro__l--wall { color:var(--wall-near);
+  color:color-mix(in srgb, var(--wall-far) calc(var(--k) * 100%), var(--wall-near)); }
+.intro__l--back { color:var(--wall-far); }
+.intro__l--sheen { opacity:0; pointer-events:none;
+  background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.85) 48%, transparent 62%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; }
 
 /* Tras la entrada, el Inicio entra en cascada (una sola vez). */
 .intro-enter .page--home .scroll-area > * { animation:ixEnter 460ms cubic-bezier(.16,1,.3,1) backwards; }
