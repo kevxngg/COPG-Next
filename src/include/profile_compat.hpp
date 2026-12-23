@@ -76,7 +76,7 @@ struct ChipPlatform { std::string_view soc, platform; };
 inline constexpr ChipPlatform chipPlatforms[] = {
     {"SM8250", "kona"}, {"SM8350", "lahaina"}, {"SM8450", "taro"}, {"SM8475", "taro"}, {"SM8550", "kalama"},
     {"SM8650", "pineapple"}, {"SM8750", "sun"}, {"SM7750", "sun"}, {"SM8850", "canoe"},
-    {"Tensor G4", "zumapro"}, {"Tensor G5", "laguna"}
+    {"MT6983", "mt6983"}, {"MT6899", "mt6899"}, {"Tensor G4", "zumapro"}, {"Tensor G5", "laguna"}
 };
 constexpr std::string_view chipPlatform(std::string_view soc) {
     for (const auto& row : chipPlatforms) if (row.soc == soc) return row.platform;

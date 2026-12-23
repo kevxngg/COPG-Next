@@ -37,6 +37,7 @@ test('device profiles carry their chip as Android reports it (ro.soc.*)',()=>{
     withChip++;
     if(d.SOC_MANUFACTURER==='QTI')assert.match(d.SOC_MODEL,/^SM\d{4}$/,k);
     else if(d.SOC_MANUFACTURER==='Google')assert.match(d.SOC_MODEL,/^Tensor G\d$/,k);
+    else if(d.SOC_MANUFACTURER==='Mediatek')assert.match(d.SOC_MODEL,/^MT\d{4}$/,k);
     else assert.fail(k+': unexpected SOC_MANUFACTURER '+d.SOC_MANUFACTURER);
   }
   assert.ok(withChip>=28,'most profiles must carry their chip, got '+withChip);
@@ -60,4 +61,16 @@ test('picking a device always sets its chip\'s CPU and GPU, or turns them off wh
   // A device without a shipped chip: CPU/GPU that were on are turned off, off ones stay off.
   assert.deepEqual(sw(null,'PACKAGES_P',{}),{cpu:null,gpu:null});
   assert.deepEqual(sw('PACKAGES_A','PACKAGES_P',{cpuOn:true,cpuKey:'sd8elite',gpuOn:true,gpuKey:'adreno830'}),{cpu:'',gpu:''});
+});
+
+test('every fingerprint agrees with its own profile fields',()=>{
+  const cfg=JSON.parse(require('node:fs').readFileSync('module/COPG.json','utf8'));
+  // No real firmware found for these yet, so their old values stay as they were.
+  const unverified=new Set(['PACKAGES_HUAWEI_MATE_80_PRO_MAX_DEVICE']);
+  for(const [k,d] of Object.entries(cfg)){
+    if(!k.endsWith('_DEVICE')||!d.FINGERPRINT||unverified.has(k))continue;
+    const m=/^([^/]+)\/([^/]+)\/([^:]+):([^/]+)\/([^/]+)\/([^:]+):user\/release-keys$/.exec(d.FINGERPRINT);
+    assert.ok(m,k+' '+d.FINGERPRINT);
+    for(const [f,i] of [['PRODUCT',2],['DEVICE',3],['ID',5]])if(d[f])assert.equal(d[f],m[i],k+' '+f);
+  }
 });

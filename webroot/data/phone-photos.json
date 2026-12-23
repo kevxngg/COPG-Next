@@ -1,14 +1,14 @@
 [
 {"name": "REDMAGIC 9 Pro", "aliases": ["RedMagic 9 Pro"], "models": ["NX769J"], "src": "images/phones/redmagic-9-pro.webp", "width": 240, "height": 240},
-{"name": "Black Shark 4", "aliases": ["Black Shark 4 (China)", "SHARK PRS-A0", "SHARK PRS-H0"], "models": ["SHARK PRS-A0", "SHARK PRS-H0", "Shark PRS-H0"], "src": "images/phones/black-shark-4-china.webp", "width": 240, "height": 240},
+{"name": "Black Shark 4", "aliases": ["Black Shark 4 (China)", "SHARK PRS-A0", "SHARK PRS-H0"], "models": ["SHARK PRS-A0", "SHARK PRS-H0", "SHARK PRS-A0", "Shark PRS-H0"], "src": "images/phones/black-shark-4-china.webp", "width": 240, "height": 240},
 {"name": "Xiaomi 11T Pro", "aliases": [], "models": ["2107113SG", "2107113SI", "2107113SR"], "src": "images/phones/xiaomi-11t-pro.webp", "width": 240, "height": 240},
 {"name": "Xiaomi 13 Pro", "aliases": ["Xiaomi 13 pro"], "models": ["2210132C", "2210132G"], "src": "images/phones/xiaomi-13-pro.webp", "width": 240, "height": 240},
-{"name": "Xiaomi 14", "aliases": [], "models": ["23116PN5BC", "23127PN0CC", "23127PN0CG"], "src": "images/phones/xiaomi-14.webp", "width": 240, "height": 279},
+{"name": "Xiaomi 14", "aliases": [], "models": ["23127PN0CC", "23116PN5BC", "23127PN0CC", "23127PN0CG"], "src": "images/phones/xiaomi-14.webp", "width": 240, "height": 279},
 {"name": "OnePlus 8 Pro", "aliases": ["OnePlus 8 Pro 5G"], "models": ["IN2020", "IN2021", "IN2023", "IN2025"], "src": "images/phones/oneplus-8-pro-5g.webp", "width": 240, "height": 290},
-{"name": "ASUS ROG Phone 6D Ultimate", "aliases": ["ROG Phone 6D Ultimate"], "models": ["AI2203", "ASUS_AI2203_C", "ASUS_AI2203_D"], "src": "images/phones/rog-phone-6d-ultimate.webp", "width": 240, "height": 293},
+{"name": "ASUS ROG Phone 6D Ultimate", "aliases": ["ROG Phone 6D Ultimate"], "models": ["ASUS_AI2203_D", "AI2203", "ASUS_AI2203_C", "ASUS_AI2203_D"], "src": "images/phones/rog-phone-6d-ultimate.webp", "width": 240, "height": 293},
 {"name": "ASUS ROG Phone 8", "aliases": ["ROG Phone 8"], "models": ["ASUS_AI2401"], "src": "images/phones/rog-phone-8.webp", "width": 240, "height": 240},
-{"name": "Black Shark 5 Pro", "aliases": ["Black Shark KTUS-A0"], "models": ["Shark KTUS-A0"], "src": "images/phones/black-shark-ktus-a0.webp", "width": 240, "height": 240},
-{"name": "Lenovo Legion Y700", "aliases": ["Legion Y700 (2023)"], "models": ["TB-9707F"], "src": "images/phones/legion-y700-2023.webp", "width": 240, "height": 135},
+{"name": "Black Shark 5 Pro", "aliases": ["Black Shark KTUS-A0"], "models": ["SHARK KTUS-A0", "Shark KTUS-A0"], "src": "images/phones/black-shark-ktus-a0.webp", "width": 240, "height": 240},
+{"name": "Lenovo Legion Y700", "aliases": ["Legion Y700 (2023)"], "models": ["TB320FC", "TB-9707F"], "src": "images/phones/legion-y700-2023.webp", "width": 240, "height": 135},
 {"name": "Xiaomi 13", "aliases": [], "models": ["2211133C", "2211133G"], "src": "images/phones/xiaomi-13.webp", "width": 240, "height": 240},
 {"name": "OnePlus 13", "aliases": [], "models": ["CPH2649", "CPH2653", "CPH2655", "PJZ110"], "src": "images/phones/oneplus-13.webp", "width": 237, "height": 300},
 {"name": "REDMAGIC 11 Pro", "aliases": ["RedMagic 11 Pro"], "models": ["NX809J"], "src": "images/phones/redmagic-11-pro.webp", "width": 240, "height": 240},
@@ -108,5 +108,5 @@
 {"name": "OnePlus 16", "aliases": [], "models": ["PYB110"], "src": "images/phones/oneplus-16.webp", "width": 240, "height": 275},
 {"name": "Xiaomi Redmi K100 Pro Max", "aliases": ["REDMI K100 Pro Max", "Redmi K100 Pro Max"], "models": ["M098FE"], "src": "images/phones/redmi-k100-pro-max.webp", "width": 240, "height": 294},
 {"name": "iQOO 15", "aliases": ["vivo iQOO 15"], "models": ["I2501", "V2505A"], "src": "images/phones/iqoo-15.webp", "width": 240, "height": 223},
-{"name": "ASUS ROG Phone 9 Pro", "aliases": ["ROG Phone 9 Pro"], "models": ["ASUSAI2501", "ASUS_AI2501"], "src": "images/phones/rog-phone-9-pro.webp", "width": 231, "height": 300}
+{"name": "ASUS ROG Phone 9 Pro", "aliases": ["ROG Phone 9 Pro"], "models": ["ASUSAI2501C", "ASUSAI2501", "ASUS_AI2501"], "src": "images/phones/rog-phone-9-pro.webp", "width": 231, "height": 300}
 ]

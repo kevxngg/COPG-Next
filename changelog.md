@@ -11,10 +11,13 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 *   **Copy settings to another app**, from the ⋮ menu of a package. IMEI, MACs and other exact IDs are never copied.
 *   The **spoof report** also checks the platform and the system files.
 *   **Five more CPUs**, taken from real phones: Snapdragon 8 Gen 2, 8+ Gen 1, 8 Gen 1, 888 and 865. The devices with those chips now turn theirs on by themselves.
+*   **Pixel 9 and Pixel 10** now get their own GPU, and the Pixel 10 its Tensor G5 CPU.
 *   **OnePlus 16** device profile (`PYB110`, China), with its photo. Its CPU and GPU stay off until real data for that chip exists.
 
 ### Fixes
 *   **Snapdragon 8 Elite and 8 Elite Gen 5:** their CPU profiles listed cores that no real phone has. They now come from real phones (6+2 cores, right identifiers and features).
+*   **Device profiles checked against real firmware.** 16 of them had a wrong model, code name or fingerprint. For example, the Xiaomi 14 used the 14 Pro's model and the Legion Y700 (2023) used the 2022 tablet's. All the Pixel 9 and 10 now carry their full build data. If you never edited a profile, the WebUI offers you the corrected one.
+*   **Kirin and Xring CPUs, and all the GPUs:** core lists corrected, and the OpenGL text is now complete like on a real phone.
 *   **RAM:** native games read `/proc/meminfo`, which still showed the real memory. It now shows the RAM you chose, and the total looks like a real phone's instead of a round number.
 *   **OnePlus 15:** its fingerprint is longer than a normal system property, so native code still read the phone's real one. Long properties are now written the way Android stores them.
 *   **GPU:** the EGL version now reads like Android's own text.
