@@ -70,6 +70,29 @@ inline std::string deriveAndroidId(std::string_view seed, std::string_view packa
     std::snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(androidIdHash(seed, package)));
     return hex;
 }
+// Chip (ro.soc.model) → ro.board.platform, only values read on real phones. An unknown chip keeps the
+// phone's own value: a made-up platform name would stand out more than the real one.
+struct ChipPlatform { std::string_view soc, platform; };
+inline constexpr ChipPlatform chipPlatforms[] = {
+    {"SM8250", "kona"}, {"SM8350", "lahaina"}, {"SM8450", "taro"}, {"SM8475", "taro"}, {"SM8550", "kalama"},
+    {"SM8650", "pineapple"}, {"SM8750", "sun"}, {"SM7750", "sun"}, {"SM8850", "canoe"},
+    {"Tensor G4", "zumapro"}, {"Tensor G5", "laguna"}
+};
+constexpr std::string_view chipPlatform(std::string_view soc) {
+    for (const auto& row : chipPlatforms) if (row.soc == soc) return row.platform;
+    // "SM8750-AB" is the same chip as "SM8750".
+    const auto dash = soc.find('-');
+    if (dash == std::string_view::npos) return {};
+    for (const auto& row : chipPlatforms) if (row.soc == soc.substr(0, dash)) return row.platform;
+    return {};
+}
+// Android loads "<library>.<ro.board.platform>.so" inside the app when the specific property is empty.
+// The platform may only be faked when no graphics library of this phone is found that way.
+struct PlatformLoaders { bool egl_prop, vulkan_prop, gralloc_prop, egl_file, vulkan_file, gralloc_file, modern_mapper; };
+constexpr bool platformSpoofSafe(const PlatformLoaders& l) {
+    return (l.egl_prop || !l.egl_file) && (l.vulkan_prop || !l.vulkan_file) &&
+           (l.gralloc_prop || !l.gralloc_file || l.modern_mapper);
+}
 struct ExtraBuildField { const char* key; const char* property; bool version; };
 inline constexpr ExtraBuildField extraBuildFields[] = {
     {"BOARD", "ro.product.board", false}, {"HARDWARE", "ro.hardware", false},

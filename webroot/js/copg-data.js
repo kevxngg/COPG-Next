@@ -163,7 +163,7 @@
   /* Per-app device tweaks (engine runtime, AppTweaks.java). Tags use '-' where the value
      needs ':' (the tag separator): wifimac=AA-BB-.., proxy=<host>-<port>. Same limits as the runtime. */
   const TWEAK_VALUE = ['refresh=', 'dpi=', 'imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'proxy=', 'ram='];
-  const TWEAK_FLAG = ['hidevpn', 'allowss', 'nothermal', 'gamemode', 'hdr'];
+  const TWEAK_FLAG = ['hidevpn', 'allowss', 'nothermal', 'gamemode', 'hdr', 'sysfs'];
   const TWEAK_RULES = {
     refresh: v => /^\d{2,3}$/.test(v) && +v >= 24 && +v <= 240,
     dpi: v => /^\d{3}$/.test(v) && +v >= 120 && +v <= 800,
@@ -173,7 +173,7 @@
     ram: v => /^[1-9]\d?$/.test(v) && +v <= 32,   // reported RAM size in GB
   };
   function tweaksOf(pkg) {
-    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', ram: '', hidevpn: false, allowss: false, nothermal: false, gamemode: false, hdr: false };
+    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', ram: '', hidevpn: false, allowss: false, nothermal: false, gamemode: false, hdr: false, sysfs: false };
     for (const t of tagsOf(pkg)) {
       const i = t.indexOf('='); const k = i > 0 ? t.slice(0, i) : t; let v = i > 0 ? t.slice(i + 1) : '';
       if (TWEAK_FLAG.includes(k)) { out[k] = true; continue; }
@@ -899,6 +899,31 @@
       if (i !== -1) config[deviceKey].splice(i, 1);
     }
     if (names[cleanName]) delete names[cleanName];
+  }
+
+  /* Copies an entry's device, options and environment to another app. Values that identify one
+     app or phone (IMEI, MACs, exact IDs…) stay behind: options that can derive their own value
+     per app stay on, the rest are left out. Replaces whatever the other app had. */
+  const PINNED = ['imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'drmid='];
+  function copySettings(from, to) {
+    const target = clean(String(to.pkg || '').trim());
+    if (!target || target === from.clean) throw Error('invalid_copy_target');
+    ensureMutable(); touch(); ensureCpuSpoof();
+    const cpu = config.cpu_spoof;
+    const source = from.type === 'blocked' ? cpu.blacklist : from.type === 'cpu_only' ? cpu.cpu_only_packages : config[from.deviceKey];
+    const raw = Array.isArray(source) && source.find(p => clean(p) === from.clean);
+    if (!raw) throw Error('copy_source_missing');
+    const tags = tagsOf(raw).filter(t => !PINNED.some(p => t.startsWith(p)))
+      .map(t => /^(aid|gsf|gaid)=/.test(t) ? t.slice(0, t.indexOf('=')) : /^bootid=(?!rnd$)/.test(t) ? 'bootid' : t);
+    const entry = join(target, tags.filter((t, i) => tags.indexOf(t) === i));
+    const lists = [cpu.blacklist, cpu.cpu_only_packages, ...Object.keys(config).filter(k => k.startsWith('PACKAGES') && Array.isArray(config[k])).map(k => config[k])];
+    for (const list of lists) for (let i = list.length - 1; i >= 0; i--) if (clean(list[i]) === target) list.splice(i, 1);
+    source.push(entry);
+    names[target] = String(to.name || '').trim() || names[target] || target;
+    const env = config.app_environment && config.app_environment[from.clean];
+    removeEnvironment(target);
+    if (env) config.app_environment[target] = JSON.parse(JSON.stringify(env));
+    return { clean: target };
   }
 
   /* ─── Serialize + persist ─── */
@@ -2031,7 +2056,7 @@
     // helpers exposed for modals/UI
     clean, tagsOf, hasTag, deviceKeyFromName, pkgKeyOf,
     sdkFromAndroid, androidFromSdk, deriveAndroidId,
-    cpuModelOf, setCpuModel, getCpuModels, cpuModelName, importCpuModel, gpuModelOf, getGpuModels, gpuModelName, tweaksOf, tweakTags,
+    cpuModelOf, setCpuModel, getCpuModels, cpuModelName, importCpuModel, gpuModelOf, getGpuModels, gpuModelName, tweaksOf, tweakTags, copySettings,
     // flags / raw access
     get config()    { return config; },
     get keyOrder()  { return keyOrder; },

@@ -175,7 +175,8 @@ final class AppTweaks {
             HookEngine.deoptimize("android.view.Window","addFlags","clearFlags");
         });
         if(ram!=0)out.put("ram",changes->{
-            long total=(long)ram<<30;
+            // Same as ramTotalKb() in cpu_namespace.hpp: a real phone never shows the full amount.
+            long total=(long)ram*1024*1024*94/100*1024;
             HookEngine.install(ActivityManager.class.getMethod("getMemoryInfo",ActivityManager.MemoryInfo.class),new HookEngine.Hook(){@Override Object replace(Object[] a) throws Throwable{
                 Object r=original(a);
                 ActivityManager.MemoryInfo m=(ActivityManager.MemoryInfo)a[1];

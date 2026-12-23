@@ -103,7 +103,7 @@
     return out;
   }
 
-  const KEY_PROPS = ['ro.product.model', 'ro.product.brand', 'ro.product.manufacturer', 'ro.soc.model', 'ro.soc.manufacturer'];
+  const KEY_PROPS = ['ro.product.model', 'ro.product.brand', 'ro.product.manufacturer', 'ro.soc.model', 'ro.soc.manufacturer', 'ro.board.platform'];
   const partsText = parts => parts.map(p => `${p.n}× ${p.part}`).join(', ');
   const sameParts = (a, b) => partsText(a) === partsText(b);
 
@@ -189,6 +189,14 @@
       // The game read the spoofed GPU through a hooked point: the strongest "applied" signal.
       if (read.length) { gpuRow.detail.push({ k: 'rep_gpu_read', v: { via: read.join(', ') } }); if (gpuRow.status === 'fail') gpuRow.status = 'ok'; }
       else if (gpuRow.status !== 'fail') gpuRow.detail.push({ k: 'rep_gpu_not_read', v: {} });
+    }
+
+    // Private /sys and /proc/meminfo files (sysfs tag, ram=<GB>). A phone may not have some of them: only those that exist are counted.
+    if (expect.files) {
+      const files = find(/^\[SYS\] (\d+) of (\d+) system files match the profile$/).map(m => ({ n: +m[1], total: +m[2] })).pop();
+      rows.push(files && files.n
+        ? { key: 'files', status: files.n === files.total ? 'ok' : 'warn', detail: [{ k: 'rep_files', v: files }] }
+        : { key: 'files', status: 'warn', detail: [{ k: 'rep_files_none', v: {} }] });
     }
 
     const installed = p.log.filter(l => l.tag === 'COPGEnvironment' && / installed$/.test(l.msg)).map(l => l.msg.replace(/ installed$/, ''));
@@ -294,7 +302,7 @@
   /* What the saved entry asks for: Java runtime = any Java group (environment, IDs, tweaks…). */
   function expectationOf(pkg) {
     const groups = groupsOf(pkg);
-    return { pkg: pkg.clean, device: pkg.type === 'device' && !!pkg.deviceKey, cpu: pkg.with_cpu ? (pkg.cpuModel || 'default') : '', gpu: pkg.gpuModel || '', java: groups.length > 0, groups };
+    return { pkg: pkg.clean, device: pkg.type === 'device' && !!pkg.deviceKey, cpu: pkg.with_cpu ? (pkg.cpuModel || 'default') : '', gpu: pkg.gpuModel || '', java: groups.length > 0, groups, files: pkg.type === 'device' && !!((pkg.tweaks || {}).ram || ((pkg.tweaks || {}).sysfs && (pkg.with_cpu || pkg.gpuModel))) };
   }
 
   /* ─── Sheet ─── */

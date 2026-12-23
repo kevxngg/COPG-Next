@@ -97,6 +97,7 @@ struct DeviceInfo {
     bool should_spoof_android_id = false;
     std::unordered_map<std::string, std::string> prop_overrides;
     std::unordered_map<std::string, std::string> extra_build;
+    std::string chip_platform;                // ro.board.platform of the profile's chip (empty = keep the real one)
 };
 
 struct PackageFlags {
@@ -123,6 +124,7 @@ struct PackageFlags {
     json tweaks = json::object();
     std::string gpu_model;           // gpu=<key> → GPU/manifest.json identity (hook engine)
     bool gpu_gl_only = false;        // novk → OpenGL ES only, Vulkan stays real (original tag)
+    bool sysfs = false;              // sysfs → /sys names the chosen CPU and GPU too (original tag)
 };
 
 static DeviceInfo current_info;
@@ -346,6 +348,33 @@ static bool ensurePropAreaPrivate(const void* addr) {
     return ok;
 }
 
+// True when no graphics library of this phone is found through ro.board.platform (see platformSpoofSafe).
+static bool platformIsFree() {
+    char platform[PROP_VALUE_MAX]{};
+    if (__system_property_get("ro.board.platform", platform) <= 0) return false;
+    auto set = [](const char* name) { char v[PROP_VALUE_MAX]{}; return __system_property_get(name, v) > 0; };
+    auto file = [&](const char* prefix) {
+        for (const char* root : {"/vendor/lib64/", "/vendor/lib/", "/system/lib64/"})
+            if (access((std::string(root) + prefix + platform + ".so").c_str(), F_OK) == 0) return true;
+        return false;
+    };
+    copg::PlatformLoaders l{};
+    l.egl_prop = set("ro.hardware.egl") || set("persist.graphics.egl");
+    l.vulkan_prop = set("ro.hardware.vulkan");
+    l.gralloc_prop = set("ro.hardware.gralloc");
+    l.egl_file = file("egl/libGLES_") || file("egl/libEGL_");
+    l.vulkan_file = file("hw/vulkan.");
+    l.gralloc_file = file("hw/gralloc.");
+    for (const char* dir : {"/vendor/lib64/hw", "/vendor/lib/hw"}) {
+        DIR* d = opendir(dir); if (!d) continue;
+        while (const dirent* e = readdir(d))
+            if (!strncmp(e->d_name, "mapper.", 7) || !strncmp(e->d_name, "android.hardware.graphics.mapper@4", 34)) { l.modern_mapper = true; break; }
+        closedir(d);
+        if (l.modern_mapper) break;
+    }
+    return copg::platformSpoofSafe(l);
+}
+
 static void forgeProp(const char* name, const char* val) {
     const prop_info* cpi = __system_property_find(name);
     if (!cpi) { LOGW("[PROP] %s: not found, skip", name); return; }
@@ -508,6 +537,10 @@ public:
                 if (flags.needs_cow) {
                     do_prop_cow = true;
                     prop_cow_map = current_info.prop_overrides;  // copy under lock
+                    if (!current_info.chip_platform.empty()) {
+                        if (platformIsFree()) prop_cow_map["ro.board.platform"] = current_info.chip_platform;
+                        else LOGW("[PROP] ro.board.platform kept: this phone loads its graphics libraries by it");
+                    }
                 }
             }
 
@@ -569,7 +602,10 @@ public:
 
             // A fresh, unselected process inherits the real CPU; never unmount globally.
             // The same private-namespace worker also binds a per-app boot ID when requested.
-            const uint32_t namespace_options=(flags.needs_cpu_mount?copg::nsCpu:0u)|(flags.boot_mode?copg::nsBoot:0u);
+            const std::string sysfs_gpu=flags.sysfs?gpu_identity.sysfs_model:std::string();
+            const uint32_t ram=flags.tweaks.value("ram",0u);
+            const bool sysfs=flags.sysfs&&(flags.needs_cpu_mount||!sysfs_gpu.empty());
+            const uint32_t namespace_options=(flags.needs_cpu_mount?copg::nsCpu:0u)|(flags.boot_mode?copg::nsBoot:0u)|(sysfs?copg::nsSys:0u)|(ram?copg::nsMem:0u);
             boot_requested=flags.boot_mode!=0;
             if(namespace_options){
                 LOGI("[CPU] private mount requested options=%u",namespace_options);
@@ -582,7 +618,7 @@ public:
                     if(socket>=0){
                         timeval timeout{3,0};setsockopt(socket,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
                         setsockopt(socket,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
-                        int result=-1;cpu_state=copg::prepareCpuNamespace(socket,namespace_options,flags.cpu_model,flags.boot_mode,flags.boot_id,actual_package,inherited.st_ino,args->uid,result);
+                        int result=-1;cpu_state=copg::prepareCpuNamespace(socket,namespace_options,flags.cpu_model,flags.boot_mode,flags.boot_id,actual_package,inherited.st_ino,args->uid,result,sysfs_gpu,ram);
                         close(socket);LOGI("[CPU] private namespace queued=%d result=%d",cpu_state!=nullptr,result);
                     }else LOGW("[CPU] companion connection unavailable");
                 }
@@ -619,8 +655,9 @@ public:
             // libcutils caches "/dev/ashmem" + boot_id on first use. Resolve it with the real
             // boot ID before the per-app value is bound, or ashmem (and bindApplication) fails.
             if(boot_requested)primeAshmemPath();
-            int phase=copg::cpuPrepare;
-            int result=copg::finishCpuNamespace(cpu_state,&phase);cpu_state=nullptr;
+            int phase=copg::cpuPrepare,sys_done=0,sys_total=0;
+            int result=copg::finishCpuNamespace(cpu_state,&phase,&sys_done,&sys_total);cpu_state=nullptr;
+            if(sys_total)LOGI("[SYS] %d of %d system files match the profile",sys_done,sys_total);
             LOGI("[CPU] private namespace result=%d phase=%s(%d)",result,copg::cpuPhaseName(phase),phase);
         }
         // ANDROID_ID is the only thing deferred to post (it needs the app uid for
@@ -869,6 +906,7 @@ private:
             break;
         }
         flags.gpu_gl_only = tags.count("novk") != 0;
+        flags.sysfs = tags.count("sysfs") != 0;
         // refresh=<hz> dpi=<n> imei= imsi= iccid= wifimac=AA-BB-.. btmac=AA-BB-.. hidevpn proxy=<host>-<port> allowss
         // ram=<GB> nothermal gamemode hdr
         // (':' separates tags, so MACs and the proxy port use '-'; the runtime checks each value again).
@@ -1071,6 +1109,10 @@ private:
                             if(pv.is_string()&&copg::validPropertyOverride(pk,pv.get<std::string>())&&info.prop_overrides.size()<96)info.prop_overrides[pk] = pv.get<std::string>();
                         }
                     }
+
+                    // A profile that sets the platform itself wins; otherwise it follows the profile's chip.
+                    if (!info.prop_overrides.count("ro.board.platform"))
+                        info.chip_platform = std::string(copg::chipPlatform(device.value("SOC_MODEL", "")));
 
                     if (device.contains("ANDROID_VERSION")) {
                         try {

@@ -71,3 +71,23 @@ test('package editor and lang files carry the new tweak rows', () => {
   for (const k of ['pkg_t_ram', 'tw_ram', 'info_ram_msg', 'pkg_t_nothermal', 'info_nothermal_msg', 'pkg_t_gamemode', 'info_gamemode_msg', 'pkg_t_hdr', 'info_hdr_msg']) assert.match(s, new RegExp('\\n\\s*' + k + '\\s*:'), f + ' ' + k);
  }
 });
+test('sysfs round-trips with the other tweaks and is translated', async () => {
+ const c = await loaded();
+ c.COPG.config.PACKAGES_T.push('com.example.app:cpu=sd8elite:gpu=adreno830:hdr:sysfs');
+ const t = c.COPG.listPackages()[0].tweaks; assert.equal(t.sysfs, true);
+ save(c, { tweaks: { ...t, sysfs: false } }); assert.ok(!c.COPG.config.PACKAGES_T[0].includes('sysfs'));
+ save(c, { tweaks: { ...t } }); assert.match(c.COPG.config.PACKAGES_T[0], /:sysfs(:|$)/);
+ assert.match(fs.readFileSync('webroot/js/spoof-groups.js', 'utf8'), /'pfSysfsRow'/);
+ for (const f of fs.readdirSync('webroot/js/lang')) for (const k of ['pkg_t_sysfs', 'info_sysfs_msg', 'rep_row_files', 'rep_files', 'rep_files_none'])
+  assert.match(fs.readFileSync('webroot/js/lang/' + f, 'utf8'), new RegExp('\\n\\s*' + k + '\\s*:'), f + ' ' + k);
+});
+test('copying settings keeps the options but never exact IDs, and replaces the other entry', async () => {
+ const c = await loaded();
+ c.COPG.config.PACKAGES_T.push('com.a.one:cpu=sd8elite:gpu=adreno830:sysfs:aid=0123456789abcdef:gsf=123:bootid=0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0f9:imei=490154203237518:wifimac=02-11-22-33-44-55:drm=L1:drmid=0011:ram=12:future=1', 'com.b.two:hdr');
+ const from = c.COPG.listPackages().find(p => p.clean === 'com.a.one');
+ c.COPG.copySettings(from, { pkg: 'com.b.two', name: 'Two' });
+ assert.deepEqual([...c.COPG.config.PACKAGES_T].slice(1), ['com.b.two:cpu=sd8elite:gpu=adreno830:sysfs:aid:gsf:bootid:drm=L1:ram=12:future=1']);
+ assert.throws(() => c.COPG.copySettings(from, { pkg: 'com.a.one' }), /invalid_copy_target/);
+ for (const f of fs.readdirSync('webroot/js/lang')) for (const k of ['act_copy', 'act_copy_sub', 'act_copy_title', 'act_copy_warn', 'act_copy_ok', 'act_copy_done'])
+  assert.match(fs.readFileSync('webroot/js/lang/' + f, 'utf8'), new RegExp('\\n\\s*' + k + '\\s*:'), f + ' ' + k);
+});

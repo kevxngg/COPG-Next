@@ -27,6 +27,12 @@ static_assert(appPackageFromDataDir("/data/user/10/com.example.app",10123).empty
 static_assert(appPackageFromDataDir("/data/user/0/com.example.app:remote",10123).empty());
 static_assert(appPackageFromDataDir("/data/user/0/com.example.app",1000).empty());
 static_assert(appPackageFromDataDir("/data/user/0/com.example.app",99001).empty());
+static_assert(chipPlatform("SM8650")=="pineapple"&&chipPlatform("SM8750-AB")=="sun"&&chipPlatform("Tensor G5")=="laguna");
+static_assert(chipPlatform("SM8975").empty()&&chipPlatform("").empty()&&chipPlatform("MT6991").empty());
+static_assert(platformSpoofSafe({true,true,false,false,false,true,true}));    // Redmi Note 13: gralloc.bengal.so, mapper 4
+static_assert(!platformSpoofSafe({true,false,true,false,true,false,true}));   // vulkan.<platform>.so with no property
+static_assert(!platformSpoofSafe({true,true,false,false,false,true,false}));  // old gralloc loader
+static_assert(platformSpoofSafe({false,false,false,false,false,false,false}));
 static_assert(shortPropertySerial(0));
 static_assert(!shortPropertySerial(1u<<16));
 static_assert(!shortPropertySerial((80u<<24)|(1u<<16)));
