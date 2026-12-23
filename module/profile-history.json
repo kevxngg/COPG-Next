@@ -17,6 +17,17 @@
         "DEVICE": "PRS-H0",
         "PRODUCT": "PRS-H0",
         "FINGERPRINT": "blackshark/PRS-H0/PRS-H0:13/TQ3A.230805.001/20230315:user/release-keys"
+      },
+      {
+        "NAME": "Black Shark 4 (China)",
+        "BRAND": "blackshark",
+        "MANUFACTURER": "blackshark",
+        "MODEL": "Shark PRS-H0",
+        "DEVICE": "PRS-H0",
+        "PRODUCT": "PRS-H0",
+        "FINGERPRINT": "blackshark/PRS-H0/PRS-H0:13/TQ3A.230805.001/20230315:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8250"
       }
     ],
     "PACKAGES_BLACK_SHARK_KTUS_A0_DEVICE": [
@@ -28,6 +39,17 @@
         "DEVICE": "KTUS-A0",
         "PRODUCT": "KTUS-A0",
         "FINGERPRINT": "blackshark/KTUS-A0/KTUS-A0:13/TQ3A.230805.001/20230601:user/release-keys"
+      },
+      {
+        "NAME": "Black Shark KTUS-A0",
+        "BRAND": "blackshark",
+        "MANUFACTURER": "blackshark",
+        "MODEL": "Shark KTUS-A0",
+        "DEVICE": "KTUS-A0",
+        "PRODUCT": "KTUS-A0",
+        "FINGERPRINT": "blackshark/KTUS-A0/KTUS-A0:13/TQ3A.230805.001/20230601:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8450"
       }
     ],
     "PACKAGES_GALAXY_S25_ULTRA_DEVICE": [
@@ -45,6 +67,22 @@
         "INCREMENTAL": "S938BXXU9CZDP",
         "SECURITY_PATCH": "2026-04-05",
         "SOC_MANUFACTURER": "QTI"
+      },
+      {
+        "NAME": "Galaxy S25 Ultra",
+        "BRAND": "samsung",
+        "MANUFACTURER": "samsung",
+        "MODEL": "SM-S938B",
+        "DEVICE": "pa3q",
+        "PRODUCT": "pa3qxxx",
+        "FINGERPRINT": "samsung/pa3qxxx/pa3q:16/BP4A.251205.006/S938BXXU9CZDP:user/release-keys",
+        "BOARD": "sun",
+        "ID": "BP4A.251205.006",
+        "DISPLAY": "BP4A.251205.006.S938BXXU9CZDP",
+        "INCREMENTAL": "S938BXXU9CZDP",
+        "SECURITY_PATCH": "2026-04-05",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8750"
       }
     ],
     "PACKAGES_GALAXY_TAB_S9_ULTRA_DEVICE": [
@@ -115,6 +153,15 @@
         "MODEL": "Infinix X6891",
         "FINGERPRINT": "Infinix/X6891/Infinix GT 50 Pro 5G:15/AP3A.240617.008/20250520.123456:user/release-keys",
         "PRODUCT": "X6891"
+      },
+      {
+        "NAME": "Infinix GT 50 Pro 5G",
+        "BRAND": "INFINIX",
+        "MANUFACTURER": "INFINIX",
+        "MODEL": "Infinix X6891",
+        "DEVICE": "X6891",
+        "PRODUCT": "X6891",
+        "FINGERPRINT": "Infinix/X6891/X6891:15/AP3A.240617.008/20250520.123456:user/release-keys"
       }
     ],
     "PACKAGES_LEGION_Y700_(2023)_DEVICE": [
@@ -134,6 +181,17 @@
         "DEVICE": "TB-9707F",
         "PRODUCT": "TB-9707F",
         "FINGERPRINT": "Lenovo/TB-9707F/TB-9707F:13/TQ3A.230805.001/20230901:user/release-keys"
+      },
+      {
+        "NAME": "Legion Y700 (2023)",
+        "BRAND": "Lenovo",
+        "MANUFACTURER": "Lenovo",
+        "MODEL": "TB-9707F",
+        "DEVICE": "TB-9707F",
+        "PRODUCT": "TB-9707F",
+        "FINGERPRINT": "Lenovo/TB-9707F/TB-9707F:13/TQ3A.230805.001/20230901:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8475"
       }
     ],
     "PACKAGES_ONEPLUS_13_DEVICE": [
@@ -153,6 +211,17 @@
         "DEVICE": "OP5D0DL1",
         "PRODUCT": "PJZ110",
         "FINGERPRINT": "OnePlus/PJZ110/OP5D0DL1:15/AP3A.240617.008/V.1bd19a1-1-2:user/release-keys"
+      },
+      {
+        "NAME": "OnePlus 13",
+        "BRAND": "OnePlus",
+        "MANUFACTURER": "OnePlus",
+        "MODEL": "PJZ110",
+        "DEVICE": "OP5D0DL1",
+        "PRODUCT": "PJZ110",
+        "FINGERPRINT": "OnePlus/PJZ110/OP5D0DL1:15/AP3A.240617.008/V.1bd19a1-1-2:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8750"
       }
     ],
     "PACKAGES_ONEPLUS_15_DEVICE": [
@@ -172,6 +241,24 @@
         "SOC_MANUFACTURER": "QTI"
       }
     ],
+    "PACKAGES_ONEPLUS_16_DEVICE": [
+      {
+        "NAME": "OnePlus 16",
+        "BRAND": "OnePlus",
+        "MANUFACTURER": "OnePlus",
+        "MODEL": "PYB110",
+        "DEVICE": "PYB110",
+        "PRODUCT": "PYB110",
+        "FINGERPRINT": "OnePlus/PYB110/PYB110:17/CP2A.260605.016/PYB110_17.0.1.201(CN01):user/release-keys",
+        "BOARD": "art",
+        "HARDWARE": "qcom",
+        "ID": "CP2A.260605.016",
+        "DISPLAY": "PYB110_17.0.1.201(CN01)",
+        "INCREMENTAL": "PYB110_17.0.1.201(CN01)",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8975"
+      }
+    ],
     "PACKAGES_ONEPLUS_8_PRO_5G_DEVICE": [
       {
         "BRAND": "OnePlus",
@@ -189,6 +276,17 @@
         "DEVICE": "OnePlus8Pro",
         "PRODUCT": "IN2023",
         "FINGERPRINT": "OnePlus/IN2023/OnePlus8Pro:13/RKQ1.211119.001/20230501:user/release-keys"
+      },
+      {
+        "NAME": "OnePlus 8 Pro 5G",
+        "BRAND": "OnePlus",
+        "MANUFACTURER": "OnePlus",
+        "MODEL": "IN2023",
+        "DEVICE": "OnePlus8Pro",
+        "PRODUCT": "IN2023",
+        "FINGERPRINT": "OnePlus/IN2023/OnePlus8Pro:13/RKQ1.211119.001/20230501:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8250"
       }
     ],
     "PACKAGES_PIXEL_10_DEVICE": [
@@ -200,6 +298,17 @@
         "DEVICE": "frankel",
         "PRODUCT": "frankel",
         "FINGERPRINT": "google/frankel/frankel:16/CP1A.260505.005/15081906:user/release-keys"
+      },
+      {
+        "NAME": "Pixel 10",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel 10",
+        "DEVICE": "frankel",
+        "PRODUCT": "frankel",
+        "FINGERPRINT": "google/frankel/frankel:16/CP1A.260505.005/15081906:user/release-keys",
+        "SOC_MANUFACTURER": "Google",
+        "SOC_MODEL": "Tensor G5"
       }
     ],
     "PACKAGES_PIXEL_10_PRO_DEVICE": [
@@ -211,6 +320,17 @@
         "DEVICE": "blazer",
         "PRODUCT": "blazer",
         "FINGERPRINT": "google/blazer/blazer:16/CP1A.260505.005/15081906:user/release-keys"
+      },
+      {
+        "NAME": "Pixel 10 Pro",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel 10 Pro",
+        "DEVICE": "blazer",
+        "PRODUCT": "blazer",
+        "FINGERPRINT": "google/blazer/blazer:16/CP1A.260505.005/15081906:user/release-keys",
+        "SOC_MANUFACTURER": "Google",
+        "SOC_MODEL": "Tensor G5"
       }
     ],
     "PACKAGES_PIXEL_10_PRO_FOLD_DEVICE": [
@@ -222,6 +342,17 @@
         "DEVICE": "rango",
         "PRODUCT": "rango",
         "FINGERPRINT": "google/rango/rango:16/CP1A.260505.005/15081906:user/release-keys"
+      },
+      {
+        "NAME": "Pixel 10 Pro Fold",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel 10 Pro Fold",
+        "DEVICE": "rango",
+        "PRODUCT": "rango",
+        "FINGERPRINT": "google/rango/rango:16/CP1A.260505.005/15081906:user/release-keys",
+        "SOC_MANUFACTURER": "Google",
+        "SOC_MODEL": "Tensor G5"
       }
     ],
     "PACKAGES_PIXEL_10_PRO_XL_DEVICE": [
@@ -233,6 +364,17 @@
         "DEVICE": "mustang",
         "PRODUCT": "mustang",
         "FINGERPRINT": "google/mustang/mustang:16/CP1A.260505.005/15081906:user/release-keys"
+      },
+      {
+        "NAME": "Pixel 10 Pro XL",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel 10 Pro XL",
+        "DEVICE": "mustang",
+        "PRODUCT": "mustang",
+        "FINGERPRINT": "google/mustang/mustang:16/CP1A.260505.005/15081906:user/release-keys",
+        "SOC_MANUFACTURER": "Google",
+        "SOC_MODEL": "Tensor G5"
       }
     ],
     "PACKAGES_PIXEL_9_DEVICE": [
@@ -244,6 +386,17 @@
         "DEVICE": "tokay",
         "PRODUCT": "tokay",
         "FINGERPRINT": "google/tokay/tokay:16/BP3A.250905.014/13873947:user/release-keys"
+      },
+      {
+        "NAME": "Pixel 9",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel 9",
+        "DEVICE": "tokay",
+        "PRODUCT": "tokay",
+        "FINGERPRINT": "google/tokay/tokay:16/BP3A.250905.014/13873947:user/release-keys",
+        "SOC_MANUFACTURER": "Google",
+        "SOC_MODEL": "Tensor G4"
       }
     ],
     "PACKAGES_PIXEL_9_PRO_DEVICE": [
@@ -255,6 +408,17 @@
         "DEVICE": "caiman",
         "PRODUCT": "caiman",
         "FINGERPRINT": "google/caiman/caiman:16/BP3A.250905.014/13873947:user/release-keys"
+      },
+      {
+        "NAME": "Pixel 9 Pro",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel 9 Pro",
+        "DEVICE": "caiman",
+        "PRODUCT": "caiman",
+        "FINGERPRINT": "google/caiman/caiman:16/BP3A.250905.014/13873947:user/release-keys",
+        "SOC_MANUFACTURER": "Google",
+        "SOC_MODEL": "Tensor G4"
       }
     ],
     "PACKAGES_PIXEL_9_PRO_FOLD_DEVICE": [
@@ -266,6 +430,17 @@
         "DEVICE": "comet",
         "PRODUCT": "comet",
         "FINGERPRINT": "google/comet/comet:16/BP3A.250905.014/13873947:user/release-keys"
+      },
+      {
+        "NAME": "Pixel 9 Pro Fold",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel 9 Pro Fold",
+        "DEVICE": "comet",
+        "PRODUCT": "comet",
+        "FINGERPRINT": "google/comet/comet:16/BP3A.250905.014/13873947:user/release-keys",
+        "SOC_MANUFACTURER": "Google",
+        "SOC_MODEL": "Tensor G4"
       }
     ],
     "PACKAGES_PIXEL_9_PRO_XL_DEVICE": [
@@ -277,6 +452,17 @@
         "DEVICE": "komodo",
         "PRODUCT": "komodo",
         "FINGERPRINT": "google/komodo/komodo:16/BP3A.250905.014/13873947:user/release-keys"
+      },
+      {
+        "NAME": "Pixel 9 Pro XL",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel 9 Pro XL",
+        "DEVICE": "komodo",
+        "PRODUCT": "komodo",
+        "FINGERPRINT": "google/komodo/komodo:16/BP3A.250905.014/13873947:user/release-keys",
+        "SOC_MANUFACTURER": "Google",
+        "SOC_MODEL": "Tensor G4"
       }
     ],
     "PACKAGES_PIXEL_XL_DEVICE": [
@@ -287,6 +473,15 @@
         "MODEL": "marlin",
         "FINGERPRINT": "google/marlin/marlin:10/QP1A.191005.007.A3/5972272:user/release-keys",
         "PRODUCT": "marlin"
+      },
+      {
+        "NAME": "Pixel XL",
+        "BRAND": "google",
+        "MANUFACTURER": "Google",
+        "MODEL": "Pixel XL",
+        "DEVICE": "marlin",
+        "PRODUCT": "marlin",
+        "FINGERPRINT": "google/marlin/marlin:10/QP1A.191005.007.A3/5972272:user/release-keys"
       }
     ],
     "PACKAGES_REALME_15_PRO_5G_DEVICE": [
@@ -326,6 +521,17 @@
         "DEVICE": "NX809J",
         "PRODUCT": "NX809J-UN",
         "FINGERPRINT": "REDMAGIC/NX809J-UN/NX809J:16/BP2A.250605.031.A3/20251017.000000:user/release-keys"
+      },
+      {
+        "NAME": "REDMAGIC 11 Pro",
+        "BRAND": "REDMAGIC",
+        "MANUFACTURER": "Nubia",
+        "MODEL": "NX809J",
+        "DEVICE": "NX809J",
+        "PRODUCT": "NX809J-UN",
+        "FINGERPRINT": "REDMAGIC/NX809J-UN/NX809J:16/BP2A.250605.031.A3/20251017.000000:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8850"
       }
     ],
     "PACKAGES_REDMAGIC_9_PRO_DEVICE": [
@@ -345,6 +551,35 @@
         "DEVICE": "NX769J",
         "PRODUCT": "NX769J",
         "FINGERPRINT": "nubia/NX769J/NX769J:14/UKQ1.230917.001/20240813.173312:user/release-keys"
+      },
+      {
+        "NAME": "REDMAGIC 9 Pro",
+        "BRAND": "nubia",
+        "MANUFACTURER": "ZTE",
+        "MODEL": "NX769J",
+        "DEVICE": "NX769J",
+        "PRODUCT": "NX769J",
+        "FINGERPRINT": "nubia/NX769J/NX769J:14/UKQ1.230917.001/20240813.173312:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8650"
+      }
+    ],
+    "PACKAGES_REDMI_K100_PRO_MAX_DEVICE": [
+      {
+        "NAME": "REDMI K100 Pro Max",
+        "BRAND": "Redmi",
+        "MANUFACTURER": "Xiaomi",
+        "MODEL": "M098FE",
+        "DEVICE": "songyuan",
+        "PRODUCT": "songyuan",
+        "FINGERPRINT": "Redmi/songyuan/songyuan:16/BP2A.250605.031.A3/OS3.0.301.0.WGNCNXM:user/release-keys",
+        "BOARD": "canoe",
+        "ID": "BP2A.250605.031.A3",
+        "DISPLAY": "BP2A.250605.031.A3",
+        "INCREMENTAL": "OS3.0.301.0.WGNCNXM",
+        "SECURITY_PATCH": "2026-06-01",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8850"
       }
     ],
     "PACKAGES_ROG_PHONE_6D_ULTIMATE_DEVICE": [
@@ -355,6 +590,15 @@
         "MODEL": "AI2203",
         "FINGERPRINT": "ASUS/AI2203/ROG Phone 6D:14/UP1A.231005.007/20240315:user/release-keys",
         "PRODUCT": "AI2203"
+      },
+      {
+        "NAME": "ROG Phone 6D Ultimate",
+        "BRAND": "asus",
+        "MANUFACTURER": "asus",
+        "MODEL": "AI2203",
+        "DEVICE": "AI2203",
+        "PRODUCT": "WW_AI2203",
+        "FINGERPRINT": "asus/WW_AI2203/AI2203:14/UP1A.231005.007/20240315:user/release-keys"
       }
     ],
     "PACKAGES_ROG_PHONE_8_DEVICE": [
@@ -366,6 +610,17 @@
         "DEVICE": "AI2401",
         "PRODUCT": "WW_AI2401",
         "FINGERPRINT": "asus/WW_AI2401/AI2401:14/UKQ1.231108.001/20240705:user/release-keys"
+      },
+      {
+        "NAME": "ROG Phone 8",
+        "BRAND": "asus",
+        "MANUFACTURER": "asus",
+        "MODEL": "ASUS_AI2401",
+        "DEVICE": "AI2401",
+        "PRODUCT": "WW_AI2401",
+        "FINGERPRINT": "asus/WW_AI2401/AI2401:14/UKQ1.231108.001/20240705:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8650"
       }
     ],
     "PACKAGES_ROG_PHONE_9_PRO_DEVICE": [
@@ -383,6 +638,22 @@
         "INCREMENTAL": "36.0810.1810.43-0",
         "SECURITY_PATCH": "2025-10-05",
         "SOC_MANUFACTURER": "QTI"
+      },
+      {
+        "NAME": "ROG Phone 9 Pro",
+        "BRAND": "asus",
+        "MANUFACTURER": "asus",
+        "MODEL": "ASUSAI2501",
+        "DEVICE": "ASUSAI2501",
+        "PRODUCT": "WWAI2501",
+        "FINGERPRINT": "asus/WWAI2501/ASUSAI2501:16/BQ2A.250525.001/36.0810.1810.43-0:user/release-keys",
+        "BOARD": "sun",
+        "ID": "BQ2A.250525.001",
+        "DISPLAY": "BQ2A.250525.001.36.0810.1810.43-0 release-keys",
+        "INCREMENTAL": "36.0810.1810.43-0",
+        "SECURITY_PATCH": "2025-10-05",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8750"
       }
     ],
     "PACKAGES_SONY_XPERIA_1_III_DEVICE": [
@@ -410,6 +681,17 @@
         "DEVICE": "pdx215",
         "PRODUCT": "A101SO",
         "FINGERPRINT": "Sony/A101SO/pdx215:13/61.2.B.0.683/0470464051:user/release-keys"
+      },
+      {
+        "NAME": "Sony Xperia 1 III",
+        "BRAND": "Sony",
+        "MANUFACTURER": "Sony",
+        "MODEL": "A101SO",
+        "DEVICE": "pdx215",
+        "PRODUCT": "A101SO",
+        "FINGERPRINT": "Sony/A101SO/pdx215:13/61.2.B.0.683/0470464051:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8350"
       }
     ],
     "PACKAGES_XIAOMI_11T_PRO_DEVICE": [
@@ -429,6 +711,17 @@
         "DEVICE": "vili",
         "PRODUCT": "vili_global",
         "FINGERPRINT": "Xiaomi/vili_global/vili:13/RKQ1.211001.001/20230410:user/release-keys"
+      },
+      {
+        "NAME": "Xiaomi 11T Pro",
+        "BRAND": "Xiaomi",
+        "MANUFACTURER": "Xiaomi",
+        "MODEL": "2107113SG",
+        "DEVICE": "vili",
+        "PRODUCT": "vili_global",
+        "FINGERPRINT": "Xiaomi/vili_global/vili:13/RKQ1.211001.001/20230410:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8350"
       }
     ],
     "PACKAGES_XIAOMI_13_DEVICE": [
@@ -448,6 +741,17 @@
         "DEVICE": "fuxi",
         "PRODUCT": "fuxi_eea",
         "FINGERPRINT": "Xiaomi/fuxi_eea/fuxi:13/TKQ1.221114.001/OS2.0.102.0.VMCEUXM:user/release-keys"
+      },
+      {
+        "NAME": "Xiaomi 13",
+        "BRAND": "Xiaomi",
+        "MANUFACTURER": "Xiaomi",
+        "MODEL": "2211133G",
+        "DEVICE": "fuxi",
+        "PRODUCT": "fuxi_eea",
+        "FINGERPRINT": "Xiaomi/fuxi_eea/fuxi:13/TKQ1.221114.001/OS2.0.102.0.VMCEUXM:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8550"
       }
     ],
     "PACKAGES_XIAOMI_13_PRO_DEVICE": [
@@ -467,6 +771,17 @@
         "DEVICE": "nuwa",
         "PRODUCT": "nuwa_global",
         "FINGERPRINT": "Xiaomi/nuwa_global/nuwa:13/TKQ1.221114.001/V14.0.8.0.TMCMIXM:user/release-keys"
+      },
+      {
+        "NAME": "Xiaomi 13 Pro",
+        "BRAND": "Xiaomi",
+        "MANUFACTURER": "Xiaomi",
+        "MODEL": "2210132G",
+        "DEVICE": "nuwa",
+        "PRODUCT": "nuwa_global",
+        "FINGERPRINT": "Xiaomi/nuwa_global/nuwa:13/TKQ1.221114.001/V14.0.8.0.TMCMIXM:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8550"
       }
     ],
     "PACKAGES_XIAOMI_14_DEVICE": [
@@ -478,6 +793,17 @@
         "DEVICE": "houji",
         "PRODUCT": "houji",
         "FINGERPRINT": "Xiaomi/houji/houji:14/UKQ1.231003.002/OS1.0.30.0.UNCCNXM:user/release-keys"
+      },
+      {
+        "NAME": "Xiaomi 14",
+        "BRAND": "Xiaomi",
+        "MANUFACTURER": "Xiaomi",
+        "MODEL": "23116PN5BC",
+        "DEVICE": "houji",
+        "PRODUCT": "houji",
+        "FINGERPRINT": "Xiaomi/houji/houji:14/UKQ1.231003.002/OS1.0.30.0.UNCCNXM:user/release-keys",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8650"
       }
     ]
   },
