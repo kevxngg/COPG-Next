@@ -79,7 +79,7 @@
               transform var(--dur-fast) var(--spring);
 
 }
-.device-card:hover  { background:var(--glass-bg-hover);border-color:var(--glass-border-active); }
+@media (hover:hover) and (pointer:fine) { .device-card:hover  { background:var(--glass-bg-hover);border-color:var(--glass-border-active); } }
 .device-card:active { transform:scale(.97); }
 .device-card__avatar {
   width:42px;height:42px;border-radius:var(--radius-md);
@@ -107,7 +107,7 @@
               transform var(--dur-fast) var(--spring);
 
 }
-.package-card:hover  { background:var(--glass-bg-hover);border-color:var(--glass-border-active); }
+@media (hover:hover) and (pointer:fine) { .package-card:hover  { background:var(--glass-bg-hover);border-color:var(--glass-border-active); } }
 .package-card:active { transform:scale(.97); }
 .package-card__icon {
   width:45px;height:45px;border-radius:var(--radius-md);
@@ -171,7 +171,7 @@
   transition:background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
              transform var(--dur-fast) var(--spring), color var(--dur-fast) var(--ease-out);
 }
-.add-pill:hover  { background:color-mix(in srgb, var(--accent-primary) 22%, transparent); border-color:var(--glass-border-active); }
+@media (hover:hover) and (pointer:fine) { .add-pill:hover  { background:color-mix(in srgb, var(--accent-primary) 22%, transparent); border-color:var(--glass-border-active); } }
 .add-pill:active { transform:scale(.93); }
 .add-pill svg { width:16px; height:16px; }
 
@@ -198,7 +198,7 @@
   transition:background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--spring), color var(--dur-fast);
 }
 .lib-sort:active { transform:scale(.94); }
-.lib-sort:hover  { background:var(--bg-surface-3); color:var(--text-primary); }
+@media (hover:hover) and (pointer:fine) { .lib-sort:hover  { background:var(--bg-surface-3); color:var(--text-primary); } }
 .lib-sort svg { color:var(--accent-primary); flex-shrink:0; }
 
 .lib-filters { display:flex; align-items:center; gap:6px; flex-shrink:0; }

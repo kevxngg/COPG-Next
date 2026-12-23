@@ -26,6 +26,10 @@
       // COPG's first lines out of the log buffer before a later "logcat -d" could read them.
       'D=/data/adb/copg-next; mkdir -p "$D"; chmod 700 "$D"; L="$D/report.log"',
       'logcat -v brief -s COPGModule:V COPGEngine:V COPGEnvironment:V > "$L" 2>/dev/null & LP=$!',
+      // Bound it even if this shell dies (manager killed while a heavy game starts). The pid
+      // is checked first, so a recycled pid is never hit; the normal path kills it below.
+      // Its own session and no inherited descriptors, or the root bridge waits the 90 s for it.
+      `setsid sh -c 'sleep 90; [ "$(cat /proc/$1/comm 2>/dev/null)" = logcat ] && kill $1' _ "$LP" </dev/null >/dev/null 2>&1 &`,
       'c=$(cmd package resolve-activity --brief "$P" 2>/dev/null | tail -n 1)',
       'case "$c" in "$P"/*) am start -n "$c" >/dev/null 2>&1 ;; *) am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$P" >/dev/null 2>&1 ;; esac',
       'PID=""; i=0',
@@ -80,8 +84,8 @@
         continue;
       }
       if (section === 'LOG') {
-        const m = /^[VDIWEF]\/(COPG\w+)\(\s*\d+\):\s?(.*)$/.exec(line);
-        if (m) out.log.push({ tag: m[1], msg: m[2] });
+        const m = /^([VDIWEF])\/(COPG\w+)\(\s*\d+\):\s?(.*)$/.exec(line);
+        if (m) out.log.push({ level: m[1], tag: m[2], msg: m[3] });
       } else if (section === 'SEEN_CPU') {
         const m = /^mounts\s+(\d+)$/.exec(line);
         if (m) out.seen.mounts = +m[1]; else cpuLine(out.seen, line);
@@ -188,7 +192,8 @@
     }
 
     const installed = p.log.filter(l => l.tag === 'COPGEnvironment' && / installed$/.test(l.msg)).map(l => l.msg.replace(/ installed$/, ''));
-    const javaErrors = p.log.filter(l => l.tag === 'COPGEnvironment' && !/ installed$/.test(l.msg)).length;
+    // Failures are logged as warnings; info lines ("… installed", "status mask=…", "deoptimized …") are not errors.
+    const javaErrors = p.log.filter(l => l.tag === 'COPGEnvironment' && /^[WEF]$/.test(l.level)).length;
     const engineDown = find(/^hook engine unavailable: stage (-?\d+)$/);
     if (expect.java || installed.length || javaErrors || artTaken || engineDown.length) {
       const detail = [];

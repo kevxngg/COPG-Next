@@ -22,7 +22,7 @@ test('a profile that carries its chip gets that chip\'s CPU and GPU without a mo
 });
 test('every chip-based CPU and GPU suggestion ships with the module',()=>{const cpus=new Set(JSON.parse(fs.readFileSync('module/CPU/manifest.json','utf8')).models.map(m=>m.key)),gpus=new Set(JSON.parse(fs.readFileSync('module/GPU/manifest.json','utf8')).map(m=>m.key));for(const v of Object.values(shippedMap('SOC_CPU')))assert.ok(cpus.has(v),v);for(const v of Object.values(shippedMap('SOC_GPU')))assert.ok(gpus.has(v),v);});
 test('the new flagship profiles bring their real chip',async()=>{const cfg=JSON.parse(fs.readFileSync('module/COPG.json','utf8'));const c=setup(cfg);await c.COPG.loadAll();
-  for(const [k,cpu,gpu] of [['PACKAGES_GALAXY_S25_ULTRA','sd8elite','adreno830'],['PACKAGES_GALAXY_S24_ULTRA','sd8gen3','adreno750'],['PACKAGES_ONEPLUS_15','sd8elite_g5','adreno840'],['PACKAGES_ROG_PHONE_9_PRO','sd8elite','adreno830']])
+  for(const [k,cpu,gpu] of [['PACKAGES_GALAXY_S25_ULTRA','sd8elite','adreno830'],['PACKAGES_GALAXY_S24_ULTRA','sd8gen3','adreno750'],['PACKAGES_ONEPLUS_15','sd8elite_g5','adreno840'],['PACKAGES_ROG_PHONE_9_PRO','sd8elite','adreno830'],['PACKAGES_ONEPLUS_16','sd8elite_x_g6','adreno850']])
     assert.deepEqual([c.COPG.deviceCpuOf(k),c.COPG.deviceGpuOf(k)],[cpu,gpu],k);
   for(const [k,v] of Object.entries(cfg))if(k.endsWith('_DEVICE')&&v.FINGERPRINT&&v.ID){const f=v.FINGERPRINT;assert.ok(f.startsWith(v.BRAND+'/'+v.PRODUCT+'/'+v.DEVICE+':'),k+' fingerprint brand/product/device');assert.ok(f.includes('/'+v.ID+'/'+v.INCREMENTAL+':'),k+' fingerprint id/incremental');}
 });

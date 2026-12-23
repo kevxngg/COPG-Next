@@ -732,9 +732,10 @@
   // Picking a device sets the CPU and GPU of its chip: games that pick their FPS tier
   // from /proc/cpuinfo or the GPU name otherwise still see the real phone. Every pick
   // replaces them (turned off when the chip isn't shipped); the user can change them
-  // afterwards. Block CPU is kept (COPG.deviceHardwareSwitch).
+  // afterwards. Block CPU is kept (COPG.deviceHardwareSwitch). Tapping the device that is
+  // already selected changes nothing, so a hand-picked CPU/GPU survives.
   function matchDeviceHardware(prevKey, pkgKey) {
-    if (currentType() !== 'device' || !COPG.deviceHardwareSwitch) return;
+    if (currentType() !== 'device' || !COPG.deviceHardwareSwitch || (prevKey && prevKey === pkgKey)) return;
     const next = COPG.deviceHardwareSwitch(prevKey && prevKey !== pkgKey ? prevKey : null, pkgKey, {
       cpuOn: $m('#pfWithCpu').checked, cpuKey: $m('#pfCpuModel').dataset.cpuKey || '', blocked: $m('#pfBlock').checked,
       gpuOn: $m('#pfGpu').checked, gpuKey: $m('#pfGpuModel').dataset.gpuKey || '',

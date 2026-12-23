@@ -499,7 +499,13 @@ function renderPackages() {
     // chips: tags + installed (type now shown above the name, not as a chip)
     const chips = card.querySelector('.package-card__chips');
     if(pkg.type==='catalog')chips.appendChild(chip('chip--tweak',I18N.t('catalog_inactive')));
-    if (pkg.with_cpu)    chips.appendChild(chip('chip--withcpu', pkg.cpuModel ? COPG.cpuModelName(pkg.cpuModel) : I18N.t('tag_withcpu')));
+    if (pkg.with_cpu) {
+      // The chip drops the maker ("Snapdragon 8 Elite Extreme Gen 6") so the generation still fits; full name in the tooltip.
+      const full = pkg.cpuModel ? COPG.cpuModelName(pkg.cpuModel) : '';
+      const c = chip('chip--withcpu', full ? full.replace(/^(Qualcomm|MediaTek|HiSilicon|Xiaomi) /, '') : I18N.t('tag_withcpu'));
+      if (full) c.title = full;
+      chips.appendChild(c);
+    }
     if (pkg.gpuModel) {
       // Known model → "Adreno 840"; a key the manifest no longer has → plain "GPU" (raw key in the tooltip).
       const full = COPG.gpuModelName(pkg.gpuModel);

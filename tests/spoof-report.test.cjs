@@ -225,4 +225,7 @@ test('spoof report: ram, thermal, game mode and HDR tweaks are Java runtime grou
  const log = [...LOG.slice(0, -1), V('tweak.ram installed'), V('tweak.hdr installed'), V('status mask=3 groups=tweak.ram,tweak.hdr')];
  const f = byKey(R.evaluate(R.parse(out(log)), { ...expect, groups: ['tweak.ram', 'tweak.hdr'] })).features;
  assert.equal(f.status, 'ok');
+ // The final "status mask=…" summary and other info lines are not runtime errors.
+ const java = byKey(R.evaluate(R.parse(out([...log, V('deoptimized 2/2 a.B.c')])), { ...expect, groups: ['tweak.ram', 'tweak.hdr'] })).java;
+ assert.ok(!java.detail.some(d => d.k === 'rep_java_errors'), JSON.stringify(java));
 });
