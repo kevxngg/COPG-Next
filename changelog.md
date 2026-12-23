@@ -10,6 +10,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 *   **Chip in system files** (`sysfs`, in the editor under **Hardware**): some games read the chip from the phone's own files. This makes the GPU model, chip number, core type and top speed there match the CPU and GPU you chose, for that app only.
 *   **Copy settings to another app**, from the ⋮ menu of a package. IMEI, MACs and other exact IDs are never copied.
 *   The **spoof report** also checks the platform and the system files.
+*   **Five more CPUs**, taken from real phones: Snapdragon 8 Gen 2, 8+ Gen 1, 8 Gen 1, 888 and 865. The devices with those chips now turn theirs on by themselves.
 *   **OnePlus 16** device profile (`PYB110`, China): Snapdragon 8 Elite Extreme Gen 6 (`SM8975`), with its photo.
 *   **Snapdragon 8 Elite Extreme Gen 6** CPU model (`SM8975`), so the OnePlus 16 now gets its own CPU too. It is built from the Gen 5 data until a real dump of the chip is published.
 *   **Adreno 850** GPU model. Its OpenGL driver version is not published yet, so the app keeps seeing your real one.
@@ -17,6 +18,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 ### Fixes
 *   **Snapdragon 8 Elite and 8 Elite Gen 5:** their CPU profiles listed cores that no real phone has. They now come from real phones (6+2 cores, right identifiers and features).
 *   **RAM:** native games read `/proc/meminfo`, which still showed the real memory. It now shows the RAM you chose, and the total looks like a real phone's instead of a round number.
+*   **OnePlus 15:** its fingerprint is longer than a normal system property, so native code still read the phone's real one. Long properties are now written the way Android stores them.
 *   **GPU:** the EGL version now reads like Android's own text.
 *   The search box in the Library had its focus frame cut on the left.
 

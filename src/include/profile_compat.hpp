@@ -14,7 +14,7 @@ constexpr bool validExactAndroidId(std::string_view id) {
     return true;
 }
 constexpr bool validPropertyOverride(std::string_view key,std::string_view value) {
-    if(key.empty()||key.size()>128||value.size()>91)return false;
+    if(key.empty()||key.size()>128||value.size()>(key.substr(0,3)=="ro."?255u:91u))return false;   // only ro. can be long
     for(char c:key)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='.'||c=='-'))return false;
     for(unsigned char c:value)if(c<32||c==127)return false;
     return true;

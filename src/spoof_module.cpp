@@ -317,8 +317,8 @@ static void forgeAndroidId(JNIEnv* env, const char* fakeId) {
 // overwrite the value inline, then DLCLOSE. Covers BOTH __system_property_get
 // and __system_property_read_callback (same data). prop_info (short props):
 //   atomic_uint32 serial; char value[PROP_VALUE_MAX]; char name[];
-// Only EXISTING short props, value len <= PROP_VALUE_MAX-1. Layout is stable
-// bionic; fails-safe (logs + keeps real value) if a prop is missing/long.
+// Only EXISTING props; ro. values may be long (see longPropSlot). Layout is stable
+// bionic; fails-safe (logs + keeps real value) if a prop is missing.
 static std::vector<std::pair<uintptr_t, uintptr_t>> g_priv_prop_ranges;
 
 static bool ensurePropAreaPrivate(const void* addr) {
@@ -375,31 +375,62 @@ static bool platformIsFree() {
     return copg::platformSpoofSafe(l);
 }
 
+// Values of PROP_VALUE_MAX or more live outside prop_info on a real phone (long ro. properties): the entry
+// keeps bionic's notice for old readers and an offset to the text. The text goes to the unused end of the
+// same private area. Returns the text's address, or nullptr when there is no room.
+static char* longPropSlot(const prop_info* pi, size_t size) {
+    static uintptr_t lowest = 0, area = 0;
+    for (const auto& range : g_priv_prop_ranges) {
+        if ((uintptr_t)pi < range.first || (uintptr_t)pi >= range.second) continue;
+        const uint32_t used = *(const uint32_t*)range.first;               // prop_area::bytes_used_, after a 128-byte header
+        if (area != range.first || lowest > range.second) { area = range.first; lowest = range.second; }
+        const uintptr_t slot = (lowest - size) & ~(uintptr_t)7;
+        if (slot >= lowest || slot < range.first + 128 + used + 4096 || slot - (uintptr_t)pi > UINT32_MAX) return nullptr;
+        lowest = slot;
+        return (char*)slot;
+    }
+    return nullptr;
+}
+
 static void forgeProp(const char* name, const char* val) {
     const prop_info* cpi = __system_property_find(name);
     if (!cpi) { LOGW("[PROP] %s: not found, skip", name); return; }
-    if(!copg::shortPropertySerial(__system_property_serial(cpi))){LOGW("[PROP] %s: original long property kept",name);return;}
-    size_t len = strlen(val);
-    if (len >= PROP_VALUE_MAX) { LOGW("[PROP] %s: value len %zu >= %d (long prop), skip", name, len, PROP_VALUE_MAX); return; }
+    const size_t len = strlen(val);
+    const bool wants_long = len >= PROP_VALUE_MAX;
+    if (wants_long && (strncmp(name, "ro.", 3) != 0 || len > 255)) { LOGW("[PROP] %s: value len %zu >= %d (long prop), skip", name, len, PROP_VALUE_MAX); return; }
     if (!ensurePropAreaPrivate(cpi)) { LOGE("[PROP] %s: COW remap failed", name); return; }
-    // The private copy stays read-only except during this write, like the shared original.
     const long page = sysconf(_SC_PAGESIZE);
-    const uintptr_t first = (uintptr_t)cpi & ~(uintptr_t)(page - 1);
-    const uintptr_t last = ((uintptr_t)cpi + sizeof(uint32_t) + PROP_VALUE_MAX + page - 1) & ~(uintptr_t)(page - 1);
-    if (mprotect((void*)first, last - first, PROT_READ | PROT_WRITE) != 0) { LOGE("[PROP] %s: mprotect failed errno=%d", name, errno); return; }
+    auto access_for = [&](uintptr_t from, size_t size, int prot) {
+        const uintptr_t first = from & ~(uintptr_t)(page - 1), last = (from + size + page - 1) & ~(uintptr_t)(page - 1);
+        return mprotect((void*)first, last - first, prot) == 0;
+    };
+    char* text = nullptr;
+    if (wants_long) {
+        text = longPropSlot(cpi, len + 1);
+        if (!text || !access_for((uintptr_t)text, len + 1, PROT_READ | PROT_WRITE)) { LOGW("[PROP] %s: value len %zu >= %d (long prop), skip", name, len, PROP_VALUE_MAX); return; }
+        memcpy(text, val, len + 1);
+        access_for((uintptr_t)text, len + 1, PROT_READ);
+    }
+    // The private copy stays read-only except during this write, like the shared original.
+    if (!access_for((uintptr_t)cpi, sizeof(uint32_t) + PROP_VALUE_MAX, PROT_READ | PROT_WRITE)) { LOGE("[PROP] %s: mprotect failed errno=%d", name, errno); return; }
     volatile uint32_t* serial = (volatile uint32_t*)cpi;
     char* value = (char*)cpi + sizeof(uint32_t);
-    uint32_t old = *serial;
+    static const char notice[] = "Must use __system_property_read_callback() to read";   // bionic's kLongLegacyError
+    const char* inline_text = wants_long ? notice : val;
+    const size_t inline_len = strlen(inline_text);
+    const uint32_t old = *serial;
     *serial = old | 1;                                   // mark dirty (readers retry)
     __sync_synchronize();
-    memcpy(value, val, len); value[len] = '\0';
+    memcpy(value, inline_text, inline_len + 1);
+    if (wants_long) { const uint32_t offset = (uint32_t)((uintptr_t)text - (uintptr_t)cpi); memcpy(value + 56, &offset, sizeof(offset)); }
     __sync_synchronize();
-    *serial = ((uint32_t)len << 24) | (((old & 0x00FFFFFFu) + 2) & 0x00FFFFFFu);  // len + bumped gen, bit0=0
+    // len + bumped counter, bit0=0; bit 16 is bionic's kLongFlag.
+    *serial = ((uint32_t)inline_len << 24) | (wants_long ? 1u << 16 : 0u) | (((old & 0x0000FFFFu) + 2) & 0x0000FFFEu);
     __sync_synchronize();
-    mprotect((void*)first, last - first, PROT_READ);
-    char rb[PROP_VALUE_MAX] = {0};
-    __system_property_get(name, rb);
-    LOGI("[PROP] %s -> '%s' (read-back '%s')", name, val, rb);
+    access_for((uintptr_t)cpi, sizeof(uint32_t) + PROP_VALUE_MAX, PROT_READ);
+    std::string back;
+    __system_property_read_callback(cpi, [](void* cookie, const char*, const char* v, uint32_t) { *(std::string*)cookie = v; }, &back);
+    LOGI("[PROP] %s -> '%s' (read-back '%s')", name, val, back.c_str());
 }
 
 static void environmentApplyProperties(JNIEnv*,jclass,jint requested) {

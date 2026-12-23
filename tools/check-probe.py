@@ -39,10 +39,21 @@ if G:
     row('GL renderer','gpu/gl',G['renderer'],lambda g:G['renderer'] in json.dumps(g) and (get(P,'gpu/gl/renderer') or 'Adreno (TM) 610') not in json.dumps(g))
     row('Vulkan name','gpu/vk',G['renderer'],lambda g:G['renderer'] in json.dumps(g) and 'Adreno (TM) 610' not in json.dumps(g))
 if T.get('sysfs'):
-    n='/sys/class/kgsl/kgsl-3d0/gpu_model';got,real=[(get(x,'gpu/system/files') or {}).get(n) for x in (F,P)];rows.append(('OK' if got==G.get('sysfs_model') else 'REAL' if got==real else 'DIFF','/sys gpu_model',G.get('sysfs_model'),got,real))
-    for k,v in (get(F,'gpu/system/files') or {}).items():
-        real=(get(P,'gpu/system/files') or {}).get(k)
-        if any(x in k for x in ('soc_id','max_freq','midr')):rows.append(('OK' if v!=real else 'REAL',k.replace('/sys/devices/',''),'chosen chip',v,real))
+    files,real=[get(x,'gpu/system/files') or {} for x in (F,P)]
+    n='/sys/class/kgsl/kgsl-3d0/gpu_model'
+    if G.get('sysfs_model') and real.get(n) not in (None,'absent','denied'):rows.append(('OK' if files.get(n)==G['sysfs_model'] else 'REAL' if files.get(n)==real[n] else 'DIFF','/sys gpu_model',G['sysfs_model'],files.get(n),real[n]))
+    if isinstance(T.get('cpu'),str):
+        # Core type always comes from the cpuinfo text; clocks and chip number only for chips in sysChips.
+        table=open('src/include/cpu_namespace.hpp',encoding='utf-8').read().split('sysChips[]={')[1].split('};')[0]
+        known={m[0]:(m[1],m[2].split(',')) for m in re.findall(r'\{"([^"]+)",(\d+),\d+,\{([^}]*)\}',table)}.get(T['cpu'])
+        i=ids(open('module/CPU/cpuinfo_'+T['cpu'],encoding='utf-8').read())
+        for cpu in (0,7):
+            n=f'/sys/devices/system/cpu/cpu{cpu}/regs/identification/midr_el1'
+            if n in files and real.get(n) not in ('absent','denied'):
+                im,va,pa,rev=[int(x,0) for x in i[cpu*4:cpu*4+4]];want='0x%016x'%(im<<24|va<<20|0xf0000|pa<<4|rev);rows.append(('OK' if files[n]==want else 'REAL' if files[n]==real[n] else 'DIFF',f'/sys cpu{cpu} core type',want,files[n],real[n]))
+        if known:
+            for n,want in [('/sys/devices/soc0/soc_id',known[0])]+[(f'/sys/devices/system/cpu/cpu{cpu}/cpufreq/{f}',known[1][k]) for cpu,k in ((7,7),) for f in ('cpuinfo_max_freq','scaling_max_freq')]:
+                if real.get(n) not in (None,'absent','denied') and want!='0':rows.append(('OK' if files.get(n)==want else 'REAL' if files.get(n)==real[n] else 'DIFF',n.replace('/sys/devices/',''),want,files.get(n),real[n]))
 row('Android ID',A+'android_id',T.get('aid'));row('Android ID (call)',A+'android_id_call',T.get('aid'));row('Boot ID',A+'boot_id',T.get('bootid'));row('GSF ID',A+'gsf_id',T.get('gsf'))
 row('Advertising ID','gaid',T.get('gaid'),lambda g:str(T['gaid']) in json.dumps(g))
 if T.get('hidedev'):
@@ -74,5 +85,5 @@ if reg.get('enabled'):
 def show(v):
     v=v if isinstance(v,str) else json.dumps(v,ensure_ascii=False);v=v.replace('\n',' ');return v if len(v)<58 else v[:55]+'...'
 bad=[r for r in rows if r[0]!='OK']
-for state,name,want,got,real in rows:print(f'{state:5}{name:34}{show(want):60}'+('' if state=='OK' else f' got={show(got)} real={show(real)}'))
+for state,name,want,got,real in rows:print(f'{state:5}{name:46}{show(want):60}'+('' if state=='OK' else f' got={show(got)} real={show(real)}'))
 print(f'{len(rows)-len(bad)} of {len(rows)} sections read the profile');sys.exit(bool(bad))

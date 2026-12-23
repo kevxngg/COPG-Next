@@ -43,15 +43,16 @@ test('device profiles carry their chip as Android reports it (ro.soc.*)',()=>{
 });
 
 test('picking a device always sets its chip\'s CPU and GPU, or turns them off when not shipped',async()=>{
-  const c=setup({PACKAGES_A:[],PACKAGES_A_DEVICE:{MODEL:'A',SOC_MODEL:'SM8850'},PACKAGES_B:[],PACKAGES_B_DEVICE:{MODEL:'B',SOC_MODEL:'SM8650'},PACKAGES_C:[],PACKAGES_C_DEVICE:{MODEL:'C',SOC_MODEL:'SM8550'},PACKAGES_P:[],PACKAGES_P_DEVICE:{MODEL:'P'}});
+  const c=setup({PACKAGES_A:[],PACKAGES_A_DEVICE:{MODEL:'A',SOC_MODEL:'SM8850'},PACKAGES_B:[],PACKAGES_B_DEVICE:{MODEL:'B',SOC_MODEL:'SM8650'},PACKAGES_C:[],PACKAGES_C_DEVICE:{MODEL:'C',SOC_MODEL:'SM8550'},PACKAGES_D:[],PACKAGES_D_DEVICE:{MODEL:'D',SOC_MODEL:'SM7750'},PACKAGES_P:[],PACKAGES_P_DEVICE:{MODEL:'P'}});
   await c.COPG.loadAll();
   const sw=(p,n,cur)=>JSON.parse(JSON.stringify(c.COPG.deviceHardwareSwitch(p,n,{cpuOn:false,cpuKey:'',blocked:false,gpuOn:false,gpuKey:'',...cur})));
   // First pick: both turned on with the chip's models.
   assert.deepEqual(sw(null,'PACKAGES_A',{}),{cpu:'sd8elite_g5',gpu:'adreno840'});
   // A → B: what A set follows to B.
   assert.deepEqual(sw('PACKAGES_A','PACKAGES_B',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'sd8gen3',gpu:'adreno750'});
-  // A → C (no CPU file for that chip): A's CPU is turned off instead of left mismatched.
-  assert.deepEqual(sw('PACKAGES_A','PACKAGES_C',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'',gpu:'adreno740'});
+  // A → D (no files for that chip): A's CPU and GPU are turned off instead of left mismatched.
+  assert.deepEqual(sw('PACKAGES_A','PACKAGES_C',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'sd8gen2',gpu:'adreno740'});
+  assert.deepEqual(sw('PACKAGES_A','PACKAGES_D',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'',gpu:''});
   // Hand-picked CPU/GPU are replaced by the new device's chip; Block CPU is kept.
   assert.deepEqual(sw('PACKAGES_A','PACKAGES_B',{cpuOn:true,cpuKey:'9000',gpuOn:true,gpuKey:'immortalis_g720'}),{cpu:'sd8gen3',gpu:'adreno750'});
   assert.deepEqual(sw(null,'PACKAGES_B',{cpuOn:true,cpuKey:'sd8elite',gpuOn:true,gpuKey:'adreno830'}),{cpu:'sd8gen3',gpu:'adreno750'});
