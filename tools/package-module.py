@@ -1,5 +1,5 @@
 """Package a COPG Next test ZIP (arm64, optional armeabi-v7a) with the WebUI and no active app targets."""
-import argparse,hashlib,json,re,stat,subprocess,tempfile,zipfile
+import argparse,gzip,hashlib,json,re,stat,subprocess,tempfile,zipfile
 from pathlib import Path
 
 p=argparse.ArgumentParser(description=__doc__)
@@ -19,6 +19,8 @@ for folder in ['module','webroot']:
  for f in (root/folder).rglob('*'):
   if f.is_file():files[f.relative_to(root/folder).as_posix() if folder=='module' else f.relative_to(root).as_posix()]=f.read_bytes()
 if any(n.startswith('webroot/device-cache/') for n in files):raise ValueError('Do not publish a phone cache')
+# City catalogs ship gzipped (~5x smaller on the phone); place-data.js inflates them.
+for n in [n for n in files if n.startswith('webroot/data/places/cities/') and n.endswith('.json')]:files[n+'.gz']=gzip.compress(files.pop(n),9,mtime=0)
 config=json.loads(files['COPG.json'])
 if any(v for k,v in config.items() if k.startswith('PACKAGES_') and isinstance(v,list)) or config.get('app_environment') or any(config.get('cpu_spoof',{}).get(k) for k in ['blacklist','cpu_only_packages']):raise ValueError('Package defaults must have zero active targets')
 scratch=root/'.build';scratch.mkdir(exist_ok=True)

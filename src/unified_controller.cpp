@@ -107,6 +107,9 @@ class Controller {
 public:
     // package -> tweak tags it requests while running
     std::map<std::string, std::set<std::string>> wanted;
+    // package -> its app ID (uid % 100000), from the owner of /data/data/<pkg>. A process only counts
+    // when its uid matches: any app can name its process after a tagged game, but not take its uid.
+    std::map<std::string, uid_t> app_ids;
     std::set<std::string> applied;
 
     bool loadConfig() {
@@ -134,8 +137,18 @@ public:
                 take(config["cpu_spoof"]["cpu_only_packages"]);
         }
         wanted.swap(next);
+        resolveAppIds();
         log("Config loaded: " + std::to_string(wanted.size()) + " app(s) with tweaks");
         return true;
+    }
+
+    void resolveAppIds() {
+        app_ids.clear();
+        for (const auto& [pkg, tags] : wanted) {
+            if (pkg.find('/') != std::string::npos || pkg.find("..") != std::string::npos) continue;
+            struct stat st{};
+            if (stat(("/data/data/" + pkg).c_str(), &st) == 0 && st.st_uid >= 10000) app_ids[pkg] = st.st_uid % 100000;
+        }
     }
 
     // Union of the tweaks of every tagged app that has a non-cached process.
@@ -154,6 +167,16 @@ public:
             if (colon != std::string::npos) name.resize(colon);
             auto it = wanted.find(name);
             if (it == wanted.end()) continue;
+            auto id = app_ids.find(name);
+            if (id == app_ids.end()) {
+                // Installed after the config was read: resolve it now (cheap, rare).
+                const_cast<Controller*>(this)->resolveAppIds();
+                id = app_ids.find(name);
+                if (id == app_ids.end()) continue;
+            }
+            snprintf(path, sizeof path, "/proc/%s", e->d_name);
+            struct stat owner{};
+            if (stat(path, &owner) != 0 || owner.st_uid % 100000 != id->second) continue;
             bool subset = true;
             for (const auto& t : it->second) if (!out.count(t)) { subset = false; break; }
             if (subset) continue;

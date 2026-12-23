@@ -2,3 +2,5 @@
 .build/
 *.zip
 __pycache__/
+# editor settings with local paths
+.vscode/

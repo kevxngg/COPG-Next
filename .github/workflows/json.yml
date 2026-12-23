@@ -195,6 +195,8 @@ jobs:
           # Other files (COPG.json, list.json, META-INF already live under module/)
           # No system/ — COPG is fully systemless (no /system mount, no metamodule).
           cp -r webroot/* module/webroot/ 2>/dev/null || true
+          # City catalogs ship gzipped (~30 MB -> ~6 MB on the phone); place-data.js inflates them.
+          find module/webroot/data/places/cities -name '*.json' -exec gzip -9 -n {} +
           cp LICENSE NOTICE.txt module/
 
           chmod 755 module/customize.sh module/service.sh module/uninstall.sh module/META-INF/com/google/android/update-binary
