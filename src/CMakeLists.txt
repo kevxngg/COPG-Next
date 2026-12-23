@@ -26,6 +26,7 @@ target_include_directories(spoof PRIVATE
 
 target_link_libraries(spoof ${log-lib})
 
+# 16 KB page devices (Android 15+): align segments explicitly, whatever the NDK default.
 set_target_properties(spoof PROPERTIES
-    LINK_FLAGS "-Wl,--exclude-libs,ALL"
+    LINK_FLAGS "-Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384"
 )

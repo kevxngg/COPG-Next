@@ -141,7 +141,6 @@ static jfieldID serialField = nullptr;
 
 static time_t last_config_mtime = 0;
 static const std::string config_path = "/data/adb/modules/COPG/COPG.json";
-static const std::string cpu_profile_dir = "/data/adb/modules/COPG/CPU/cpuinfo_";
 
 static std::unordered_set<std::string> cpu_blacklist;
 static std::unordered_map<std::string, PackageFlags> cpu_only_packages;
@@ -188,33 +187,6 @@ static jstring environmentPropertyGet(JNIEnv* env,jclass cls,jstring key,jstring
 }
 
 // ─────────────────────────────────────────
-// IPC helpers
-// ─────────────────────────────────────────
-static bool ipc_writeStr(int fd, const std::string& s) {
-    uint32_t len = s.size();
-    if (write(fd, &len, 4) != 4) return false;
-    if (len > 0 && (size_t)write(fd, s.data(), len) != len) return false;
-    return true;
-}
-
-static bool ipc_readStr(int fd, std::string& s) {
-    uint32_t len = 0;
-    if (read(fd, &len, 4) != 4) return false;
-    if (len == 0) { s.clear(); return true; }
-    s.resize(len);
-    return (size_t)read(fd, s.data(), len) == len;
-}
-
-static bool ipc_writeU64(int fd, uint64_t v) {
-    return write(fd, &v, 8) == 8;
-}
-
-static bool ipc_readU64(int fd, uint64_t& v) {
-    return read(fd, &v, 8) == 8;
-}
-
-
-// ─────────────────────────────────────────
 // Companion (runs as root)
 // ─────────────────────────────────────────
 static void companion(int fd) {
@@ -248,9 +220,27 @@ static void companion(int fd) {
 // (AOSPA) framework.jar; falls back to the real value if any class/field/ctor
 // doesn't resolve (older/newer ART). Value is per-device: COPG.json's
 // PACKAGES_<KEY>_DEVICE.ANDROID_ID, applied to every app on that profile.
+// Hidden-API checks also apply to JNI on Android 10-11: exempt the few classes this needs, then clear it again.
+static bool setHiddenApiExemptions(JNIEnv* env, std::initializer_list<const char*> prefixes) {
+    auto clr = [&]{ bool e = env->ExceptionCheck(); if (e) env->ExceptionClear(); return !e; };
+    jclass vm = env->FindClass("dalvik/system/VMRuntime"); if (!clr() || !vm) return false;
+    jmethodID get = env->GetStaticMethodID(vm, "getRuntime", "()Ldalvik/system/VMRuntime;");
+    jmethodID set = env->GetMethodID(vm, "setHiddenApiExemptions", "([Ljava/lang/String;)V");
+    if (!clr() || !get || !set) return false;
+    jobject runtime = env->CallStaticObjectMethod(vm, get); if (!clr() || !runtime) return false;
+    jclass str = env->FindClass("java/lang/String"); if (!clr() || !str) return false;
+    jobjectArray array = env->NewObjectArray((jsize)prefixes.size(), str, nullptr); if (!clr() || !array) return false;
+    jsize i = 0;
+    for (const char* p : prefixes) { jstring v = env->NewStringUTF(p); env->SetObjectArrayElement(array, i++, v); env->DeleteLocalRef(v); }
+    env->CallVoidMethod(runtime, set, array);
+    return clr();
+}
+
 static void forgeAndroidId(JNIEnv* env, const char* fakeId) {
     if (!fakeId || !*fakeId) return;
     auto clr = [&]{ if (env->ExceptionCheck()) env->ExceptionClear(); };
+    const bool exempted = setHiddenApiExemptions(env, {"Landroid/provider/Settings", "Landroid/util/MemoryIntArray"});
+    struct Restore { JNIEnv* env; bool on; ~Restore() { if (on) setHiddenApiExemptions(env, {}); } } restore{env, exempted};
 
     jclass secCls = env->FindClass("android/provider/Settings$Secure");           clr();
     jclass nvcCls = env->FindClass("android/provider/Settings$NameValueCache");   clr();
@@ -261,19 +251,23 @@ static void forgeAndroidId(JNIEnv* env, const char* fakeId) {
         return;
     }
 
+    // This path only runs on Android 10-11 (12+ uses the Java runtime). There mValues is a HashMap (10)
+    // or ArrayMap (11) and the cache has ONE tracker, mGenerationTracker; 14+ keeps one per key.
     jfieldID cacheFld  = env->GetStaticFieldID(secCls, "sNameValueCache", "Landroid/provider/Settings$NameValueCache;"); clr();
     jfieldID valuesFld = env->GetFieldID(nvcCls, "mValues", "Landroid/util/ArrayMap;");                                  clr();
+    if (!valuesFld) { valuesFld = env->GetFieldID(nvcCls, "mValues", "Ljava/util/HashMap;");                             clr(); }
     jfieldID tracksFld = env->GetFieldID(nvcCls, "mGenerationTrackers", "Landroid/util/ArrayMap;");                      clr();
-    if (!cacheFld || !valuesFld || !tracksFld) {
-        LOGE("[AID] field resolve fail (cache=%p values=%p tracks=%p)", cacheFld, valuesFld, tracksFld);
+    jfieldID singleFld = tracksFld ? nullptr : env->GetFieldID(nvcCls, "mGenerationTracker", "Landroid/provider/Settings$GenerationTracker;"); clr();
+    if (!cacheFld || !valuesFld || (!tracksFld && !singleFld)) {
+        LOGE("[AID] field resolve fail (cache=%p values=%p tracks=%p single=%p)", cacheFld, valuesFld, tracksFld, singleFld);
         return;
     }
 
     jobject cache = env->GetStaticObjectField(secCls, cacheFld); clr();
     if (!cache) { LOGE("[AID] sNameValueCache null"); return; }
     jobject values = env->GetObjectField(cache, valuesFld); clr();
-    jobject tracks = env->GetObjectField(cache, tracksFld); clr();
-    if (!values || !tracks) { LOGE("[AID] maps null (values=%p tracks=%p)", values, tracks); return; }
+    jobject tracks = tracksFld ? env->GetObjectField(cache, tracksFld) : nullptr; clr();
+    if (!values || (tracksFld && !tracks)) { LOGE("[AID] maps null (values=%p tracks=%p)", values, tracks); return; }
 
     // Private MemoryIntArray(1), [0]=0 → our tracker's generation never changes.
     jmethodID miaCtor = env->GetMethodID(miaCls, "<init>", "(I)V"); clr();
@@ -284,10 +278,16 @@ static void forgeAndroidId(JNIEnv* env, const char* fakeId) {
 
     jstring key = env->NewStringUTF("android_id");
 
-    // GenerationTracker(String name, MemoryIntArray arr, int index, int curGen, Consumer errorHandler)
+    // GenerationTracker(String name, MemoryIntArray arr, int index, int curGen, Consumer errorHandler) on 15+;
+    // GenerationTracker(MemoryIntArray arr, int index, int curGen, Runnable errorHandler) up to 14.
+    jobject tracker = nullptr;
     jmethodID gtCtor = env->GetMethodID(gtCls, "<init>",
         "(Ljava/lang/String;Landroid/util/MemoryIntArray;IILjava/util/function/Consumer;)V"); clr();
-    jobject tracker = gtCtor ? env->NewObject(gtCls, gtCtor, key, mia, (jint)0, (jint)0, (jobject)nullptr) : nullptr; clr();
+    if (gtCtor) { tracker = env->NewObject(gtCls, gtCtor, key, mia, (jint)0, (jint)0, (jobject)nullptr); clr(); }
+    else {
+        gtCtor = env->GetMethodID(gtCls, "<init>", "(Landroid/util/MemoryIntArray;IILjava/lang/Runnable;)V"); clr();
+        if (gtCtor) { tracker = env->NewObject(gtCls, gtCtor, mia, (jint)0, (jint)0, (jobject)nullptr); clr(); }
+    }
     if (!tracker) { LOGE("[AID] GenerationTracker create fail"); return; }
 
     // ArrayMap.put(Object,Object) via the Map interface signature.
@@ -298,7 +298,9 @@ static void forgeAndroidId(JNIEnv* env, const char* fakeId) {
 
     jstring fakeStr = env->NewStringUTF(fakeId);
     jobject p1 = env->CallObjectMethod(values, putMid, key, fakeStr);  clr(); if (p1) env->DeleteLocalRef(p1);
-    jobject p2 = env->CallObjectMethod(tracks, putMid, key, tracker);  clr(); if (p2) env->DeleteLocalRef(p2);
+    if (tracks) { jobject p2 = env->CallObjectMethod(tracks, putMid, key, tracker); clr(); if (p2) env->DeleteLocalRef(p2); }
+    // Single shared tracker (10-11): values cached before this stay cached for this app; other keys still load.
+    else { env->SetObjectField(cache, singleFld, tracker); clr(); }
 
     LOGI("[AID] forged android_id -> %s (synchronous, no thread)", fakeId);
 }
@@ -325,7 +327,7 @@ static bool ensurePropAreaPrivate(const void* addr) {
     char line[512];
     bool ok = false;
     while (fgets(line, sizeof(line), f)) {
-        uintptr_t s, e; unsigned long long off; char perms[8]; char path[256];
+        unsigned long s, e; unsigned long long off; char perms[8]; char path[256];
         path[0] = 0;
         if (sscanf(line, "%lx-%lx %7s %llx %*x:%*x %*u %255[^\n]", &s, &e, perms, &off, path) < 4) continue;
         if (t < s || t >= e) continue;
@@ -333,7 +335,7 @@ static bool ensurePropAreaPrivate(const void* addr) {
         if (strncmp(p, "/dev/__properties__", 19) != 0) break;   // not a prop area
         int fd = open(p, O_RDONLY);
         if (fd >= 0) {
-            void* r = mmap((void*)s, (size_t)(e - s), PROT_READ | PROT_WRITE,
+            void* r = mmap((void*)s, (size_t)(e - s), PROT_READ,
                            MAP_PRIVATE | MAP_FIXED, fd, (off_t)off);
             close(fd);
             if (r != MAP_FAILED) { g_priv_prop_ranges.push_back({s, e}); ok = true; }
@@ -351,6 +353,11 @@ static void forgeProp(const char* name, const char* val) {
     size_t len = strlen(val);
     if (len >= PROP_VALUE_MAX) { LOGW("[PROP] %s: value len %zu >= %d (long prop), skip", name, len, PROP_VALUE_MAX); return; }
     if (!ensurePropAreaPrivate(cpi)) { LOGE("[PROP] %s: COW remap failed", name); return; }
+    // The private copy stays read-only except during this write, like the shared original.
+    const long page = sysconf(_SC_PAGESIZE);
+    const uintptr_t first = (uintptr_t)cpi & ~(uintptr_t)(page - 1);
+    const uintptr_t last = ((uintptr_t)cpi + sizeof(uint32_t) + PROP_VALUE_MAX + page - 1) & ~(uintptr_t)(page - 1);
+    if (mprotect((void*)first, last - first, PROT_READ | PROT_WRITE) != 0) { LOGE("[PROP] %s: mprotect failed errno=%d", name, errno); return; }
     volatile uint32_t* serial = (volatile uint32_t*)cpi;
     char* value = (char*)cpi + sizeof(uint32_t);
     uint32_t old = *serial;
@@ -360,6 +367,7 @@ static void forgeProp(const char* name, const char* val) {
     __sync_synchronize();
     *serial = ((uint32_t)len << 24) | (((old & 0x00FFFFFFu) + 2) & 0x00FFFFFFu);  // len + bumped gen, bit0=0
     __sync_synchronize();
+    mprotect((void*)first, last - first, PROT_READ);
     char rb[PROP_VALUE_MAX] = {0};
     __system_property_get(name, rb);
     LOGI("[PROP] %s -> '%s' (read-back '%s')", name, val, rb);
@@ -388,12 +396,6 @@ public:
         reloadIfNeeded(true);
     }
 
-    void onUnload() {
-        std::lock_guard<std::mutex> lock(info_mutex);
-        if (buildClass) { env->DeleteGlobalRef(buildClass); buildClass = nullptr; }
-        if (versionClass) { env->DeleteGlobalRef(versionClass); versionClass = nullptr; }
-    }
-
     void preAppSpecialize(zygisk::AppSpecializeArgs* args) override {
         if (!args || !args->app_data_dir) {
             api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
@@ -413,18 +415,13 @@ public:
         do_prop_cow   = false;
         do_environment = false;
         do_gpu = false;
+        reapply_post = false;
         boot_requested = false;
         environment_props.clear();
         environment_mask = 0;
         keep_environment_native = false;
 
-        // Reset build class for forked process
-        buildClass = nullptr;
-        versionClass = nullptr;
-        modelField = brandField = deviceField = manufacturerField = fingerprintField = productField = nullptr;
-        releaseField = sdkIntField = nullptr;
-        
-        // ✅ Reload config every time (in case it changed)
+        // onLoad already loaded the config in this process; re-read only if the file changed since.
         reloadIfNeeded(false);
 
         PackageFlags flags;
@@ -498,6 +495,9 @@ public:
             if (flags.needs_device_spoof) {
                 ensureBuildClass();
                 spoofDevice(current_info);
+                // Android 15+: for apps in DeviceConfig appcompat_sysprop_override_pkgs the zygote reloads the
+                // property areas and Build constants AFTER this hook, so apply again in post.
+                reapply_post = access("/dev/__properties__/appcompat_override", F_OK) == 0;
                 // ANDROID_ID is forged in postAppSpecialize (the MemoryIntArray
                 // wants the app's uid / SELinux domain); just flag it here.
 
@@ -601,13 +601,20 @@ public:
         for(auto& p:environment_props)if(p.present){char value[PROP_VALUE_MAX]{};__system_property_get(p.name.c_str(),value);p.original=value;}
 
         // Stealth Mode: close now unless ANDROID_ID still needs postAppSpecialize.
-        if (!do_android_id && !do_environment && !keep_environment_native && !cpu_state && !do_gpu) {
+        if (!do_android_id && !do_environment && !keep_environment_native && !cpu_state && !do_gpu && !reapply_post) {
             PKG_LOG("%s: No deferred work, closing module for stealth", package_name);
             api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
         }
     }
 
     void postAppSpecialize(const zygisk::AppSpecializeArgs* args) override {
+        if (reapply_post) {
+            g_priv_prop_ranges.clear();  // a reload maps the areas again: old private ranges are gone
+            ensureBuildClass();
+            spoofDevice(current_info);
+            if (do_prop_cow) for (auto& kv : prop_cow_map) forgeProp(kv.first.c_str(), kv.second.c_str());
+            LOGI("[PROP] re-applied after appcompat reload");
+        }
         if(cpu_state){
             // libcutils caches "/dev/ashmem" + boot_id on first use. Resolve it with the real
             // boot ID before the per-app value is bound, or ashmem (and bindApplication) fails.
@@ -653,6 +660,7 @@ private:
     bool do_prop_cow = false;    // cow tag → stealth COW prop spoof
     bool do_environment = false;
     bool do_gpu = false;
+    bool reapply_post = false;   // appcompat_override present: Build/props again in post
     copg::GpuIdentity gpu_identity;
     uint32_t gpu_options = 0;
     bool keep_environment_native = false;
@@ -862,6 +870,7 @@ private:
         }
         flags.gpu_gl_only = tags.count("novk") != 0;
         // refresh=<hz> dpi=<n> imei= imsi= iccid= wifimac=AA-BB-.. btmac=AA-BB-.. hidevpn proxy=<host>-<port> allowss
+        // ram=<GB> nothermal gamemode hdr
         // (':' separates tags, so MACs and the proxy port use '-'; the runtime checks each value again).
         for (const auto& tag : tags) {
             auto value = [&](const char* key) -> std::string { size_t n = strlen(key); return tag.size() > n && tag.compare(0, n, key) == 0 ? tag.substr(n) : std::string(); };
@@ -875,6 +884,10 @@ private:
             else if (!(v = value("wifimac=")).empty()) { std::replace(v.begin(), v.end(), '-', ':'); flags.tweaks["wifi_mac"] = v; }
             else if (!(v = value("btmac=")).empty()) { std::replace(v.begin(), v.end(), '-', ':'); flags.tweaks["bt_mac"] = v; }
             else if (!(v = value("proxy=")).empty()) { size_t d = v.rfind('-'); if (d != std::string::npos) v[d] = ':'; flags.tweaks["proxy"] = v; }
+            else if (!(v = value("ram=")).empty()) { if (long n = num(v, 1, 32)) flags.tweaks["ram"] = n; else LOGW("[TWEAK] invalid ram"); }
+            else if (tag == "nothermal") flags.tweaks["thermal_off"] = true;
+            else if (tag == "gamemode") flags.tweaks["game_mode"] = true;
+            else if (tag == "hdr") flags.tweaks["hdr"] = true;
             else if (tag == "hidevpn") flags.tweaks["hide_vpn"] = true;
             else if (tag == "allowss") flags.tweaks["allow_screenshots"] = true;
         }
@@ -909,16 +922,6 @@ private:
         if(!create){LOGW("[BOOT] ashmem_create_region unavailable");return;}
         int fd=create("copg-boot-prime",4096);
         if(fd>=0)close(fd);else LOGW("[BOOT] ashmem prime failed errno=%d",errno);
-    }
-
-    bool executeCompanionCommand(const std::string& command) {
-        auto fd = api->connectCompanion();
-        if (fd < 0) return false;
-        write(fd, command.c_str(), command.size());
-        int result = -1;
-        read(fd, &result, sizeof(result));
-        close(fd);
-        return result == 0;
     }
 
     void ensureBuildClass() {
@@ -963,7 +966,7 @@ private:
     // Newer Zygisk Next releases no longer let zygote search /data/adb, so opening the
     // absolute path fails with EACCES there and every app looked "not in config".
     // The absolute path stays as a fallback for loaders without getModuleDir().
-    bool readConfigText(std::string& text, time_t& mtime) {
+    bool readConfigText(std::string& text, time_t& mtime, time_t known = 0) {
         int fd=-1;
         int module=api?api->getModuleDir():-1;
         if(module>=0){fd=openat(module,"COPG.json",O_RDONLY|O_CLOEXEC);close(module);}
@@ -976,6 +979,7 @@ private:
         struct stat st{};
         if(fstat(fd,&st)!=0||st.st_size>(4<<20)){close(fd);return false;}
         mtime=st.st_mtime;
+        if(known&&mtime==known){close(fd);return false;}  // unchanged: skip reading and parsing
         text.clear();text.reserve(static_cast<size_t>(st.st_size));
         char buf[8192];ssize_t n;
         while((n=::read(fd,buf,sizeof(buf)))>0)text.append(buf,static_cast<size_t>(n));
@@ -985,8 +989,7 @@ private:
 
     void reloadIfNeeded(bool force = false) {
         std::string text;time_t current_mtime=0;
-        if (!readConfigText(text, current_mtime)) return;
-        if (!force && current_mtime == last_config_mtime) return;
+        if (!readConfigText(text, current_mtime, force ? 0 : last_config_mtime)) return;
 
         CONFIG_LOG("Loading config...");
 

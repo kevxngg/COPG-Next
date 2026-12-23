@@ -223,8 +223,10 @@ inline void cpuNamespaceWorker(const CpuNamespaceRequest& request,CpuSharedState
                 if(!cpuFdPath(localBoot,bootSource,sizeof(bootSource))){result=-EINVAL;break;}
             }
             // This is only the worker's verified app namespace; the companion never calls mount/setns.
+            // Only /proc (where both binds land) is made private, so the binds never propagate to a
+            // peer, while the app keeps receiving storage mounts (SD card, USB) on the rest of its tree.
             cpuStore(&state->phase,cpuPropagation);
-            if(mount(nullptr,"/",nullptr,MS_REC|MS_PRIVATE,nullptr)){result=-errno;break;}
+            if(mount(nullptr,"/proc",nullptr,MS_PRIVATE,nullptr)){result=-errno;break;}
             if(!cpuTaskAlive(pidfd)||cpuLoad(&state->ready)!=1){result=-ECANCELED;break;}
             cpuStore(&state->phase,cpuBind);
             result=0;

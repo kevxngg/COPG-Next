@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <cerrno>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace copg {
@@ -48,13 +49,24 @@ class HookEngineLoader {
         close(fd);bytes.clear();bytes.shrink_to_fit();return h;
     }
 public:
+    // engine/<abi>/ (arm64-v8a, armeabi-v7a); the flat engine/ layout of 0.0.7 and older is arm64 only.
     bool read(int moduleFd){
-#if !defined(__aarch64__)
-        (void)moduleFd;return false;  // the engine is built for arm64-v8a only
+#if defined(__aarch64__)
+        static const char* const dirs[]={"engine/arm64-v8a/","engine/"};
+#elif defined(__arm__)
+        static const char* const dirs[]={"engine/armeabi-v7a/"};
+#else
+        (void)moduleFd;return false;  // ShadowHook has no x86 backend
 #endif
+#if defined(__aarch64__)||defined(__arm__)
         if(requested())return true;
-        if(slurp(moduleFd,"engine/liblsplant.so",lsplant)&&slurp(moduleFd,"engine/libcopghook.so",bridge))return true;
-        lsplant.clear();bridge.clear();return false;
+        for(const char* dir:dirs){
+            std::string a=std::string(dir)+"liblsplant.so",b=std::string(dir)+"libcopghook.so";
+            if(slurp(moduleFd,a.c_str(),lsplant)&&slurp(moduleFd,b.c_str(),bridge))return true;
+            lsplant.clear();bridge.clear();
+        }
+        return false;
+#endif
     }
     bool requested() const {return handle||!bridge.empty();}
     void requestJava(){java=true;}
