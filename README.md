@@ -11,7 +11,7 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 
 [![Release](https://img.shields.io/github/v/release/kevxngg/COPG-Next?style=for-the-badge&color=818cf8&label=version)](https://github.com/kevxngg/COPG-Next/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kevxngg/COPG-Next/total?style=for-the-badge&color=f59e0b)](https://github.com/kevxngg/COPG-Next/releases)
-[![Zygisk](https://img.shields.io/badge/Zygisk-Next%20%7C%20ReZygisk-34d399?style=for-the-badge)](#-requirements)
+[![Zygisk](https://img.shields.io/badge/Zygisk-Next%20%7C%20ReZygisk%20%7C%20NeoZygisk%20%7C%20Magisk-34d399?style=for-the-badge)](#-requirements)
 [![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](#-requirements)
 [![License](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=for-the-badge)](LICENSE)
 
@@ -32,12 +32,29 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 
 ---
 
-## 📰 Latest release — v0.0.7
+## 📰 Latest release — v0.0.8
 
 | Type | What changed |
 |---|---|
-| 🐞 **Fix** | **No profile applied with Zygisk Next 1.5.3.** That version no longer lets zygote read `/data/adb`, so COPG Next could not load its configuration and every app started untouched (device, CPU and GPU); the log said *Not in config*. The configuration is now read through the module folder Zygisk provides, which works with every Zygisk Next and ReZygisk version. |
-| 🔎 **Improved** | **Spoof report history:** the last five reports of each app are saved with their date, shown again when you reopen the report (even after closing the game or the WebUI), and **Saved reports** opens earlier runs to compare. |
+| 🔋 **Fix** | **Battery drain:** the background controller polled the system several times a second, even with no game open. It now sleeps until the config changes or a tagged game starts, and only counts a game when the process really belongs to that app. A watchdog restarts it if it ever stops. |
+| 🧩 **New** | **32-bit games:** the GPU and identifier engine now also ships for `armeabi-v7a`. |
+| 🎛️ **New** | **4 tweaks:** `ram=<GB>` (memory the app sees), `nothermal` (no thermal throttling warnings), `gamemode` (Android game mode set to performance) and `hdr` (HDR display). |
+| 📍 **Improved** | **Location** now also reaches apps that use Google Play services (fused location). Proxy and time zone stay applied when the system changes them. |
+| 🎨 **Improved** | **More believable GPU:** Vulkan also reports the driver of the spoofed GPU vendor. |
+| 💾 **New** | **Safer WebUI:** automatic config backups (last 10, root-only), **Undo** after a save, rollback and a clear error if a save fails, a config that can't be read is never overwritten, **Relaunch now** after editing a running app, and a richer spoof report. Typing no longer stutters. |
+| 📦 **Improved** | **Installer:** its own screen with device, root and Zygisk info and a file check; accepts NeoZygisk and Magisk's built-in Zygisk. New 3D opening animation. |
+
+<details>
+<summary><b>v0.0.7</b></summary>
+
+<br>
+
+| Type | What changed |
+|---|---|
+| 🐞 **Fix** | **No profile applied with Zygisk Next 1.5.3.** The configuration is now read through the module folder Zygisk provides, which works with every Zygisk Next and ReZygisk version. |
+| 🔎 **Improved** | **Spoof report history:** the last five reports of each app are saved with their date. |
+
+</details>
 
 <details>
 <summary><b>v0.0.6</b></summary>
@@ -167,7 +184,7 @@ flowchart TD
 | | Feature | Tag | Notes |
 |:---:|---|---|---|
 | ✅ | **SIM / carrier** | — | Country, carrier (MCC/MNC) and name, with a virtual SIM if you have none. |
-| ✅ | **Location** | — | Country, city (offline) or a point on the map. |
+| ✅ | **Location** | — | Country, city (offline) or a point on the map. Also applies to locations from Google Play services (fused location). |
 | ✅ | **Region** | — | Language and time zone per app, linked to the country. |
 | ✅ | **Cell tower** | `cell=<lac>,<ci>` | Registered cell only. |
 | ✅ | **Per-app proxy** | `proxy=<host>-<port>` | Used by HttpURLConnection and OkHttp. Apps with their own network stack ignore it. |
@@ -198,7 +215,11 @@ flowchart TD
 
 | | Feature | Tag | Notes |
 |:---:|---|---|---|
-| ✅ | **Do Not Disturb, auto-brightness, keep screen on, stop logging** while a tagged game is open | original tags | Restored when you leave the game. |
+| ✅ | **Do Not Disturb, auto-brightness, keep screen on, stop logging** while a tagged game is open | original tags | Restored when you leave the game. The controller sleeps while no tagged game is open. |
+| ✅ | **RAM** | `ram=<GB>` | Total memory (1–32 GB) and memory class the app reads. Games that pick quality presets by RAM see the new value. |
+| ✅ | **No thermal throttling hints** | `nothermal` | The app always sees a cool thermal state and battery temperature. The phone's real thermal protection stays on; it may run hotter. |
+| ✅ | **Game mode** | `gamemode` | Android's game mode reads as *performance*. |
+| ✅ | **HDR display** | `hdr` | The app sees an HDR10/HLG, wide-colour screen. |
 
 </details>
 
@@ -253,14 +274,11 @@ New devices and games are added to this repo over time; the WebUI offers them on
 
 | | You need |
 |---|---|
-| **Android** | 10 or newer. Identifiers and region need Android 12+. |
-| **Architecture** | ARM64 (`arm64-v8a`). The GPU and identifier engine is 64-bit only. |
+| **Android** | 10 to 17. Identifiers and region need Android 12+. |
+| **Architecture** | ARM64 (`arm64-v8a`) or 32-bit ARM (`armeabi-v7a`). 32-bit games are supported on both. |
 | **Root** | ![KernelSU](https://img.shields.io/badge/KernelSU-7D4698?style=flat) ![APatch](https://img.shields.io/badge/APatch-4285F4?style=flat) ![Magisk](https://img.shields.io/badge/Magisk-00B39B?style=flat) — only one of them installed. |
-| **Zygisk** | [Zygisk Next](https://github.com/Dr-TSNG/ZygiskNext) or [ReZygisk](https://github.com/PerformanC/ReZygisk). |
+| **Zygisk** | [Zygisk Next](https://github.com/Dr-TSNG/ZygiskNext), [ReZygisk](https://github.com/PerformanC/ReZygisk), [NeoZygisk](https://github.com/JingMatrix/NeoZygisk) or Magisk's built-in Zygisk. |
 | **WebUI** | KernelSU or APatch manager, or [KsuWebUI](https://github.com/5ec1cff/KsuWebUIStandalone) / [MMRL](https://github.com/MMRLApp/MMRL) on Magisk. |
-
-> [!IMPORTANT]
-> On Magisk, the built-in Zygisk must be **off**. Use Zygisk Next or ReZygisk instead.
 
 ### 🚀 Steps
 
@@ -275,7 +293,7 @@ New devices and games are added to this repo over time; the WebUI offers them on
 
 <br>
 
-The installer **stops with a clear message** if something is missing: recovery mode, Android older than 10, more than one root solution, Zygisk Next / ReZygisk not active, or Magisk's built-in Zygisk still on. It also detects the CPU architecture to install the right controller.
+The installer shows the phone (model, Android, architecture), the root manager and the Zygisk in use, then a checklist: every file is verified against its checksum, the engine and controller for your architecture are installed and the others removed, and your config is kept. It **stops with a clear message** if something is wrong: recovery mode, Android older than 10, more than one root solution, no Zygisk active, or a damaged download.
 
 </details>
 
@@ -292,6 +310,7 @@ A no-reboot control panel built into the module. On **KernelSU** and **APatch** 
 - ⋮ **Per-app actions** — spoof report, edit, relaunch with profile, force stop, clear data or uninstall. Destructive actions always ask first.
 - 🔎 **Spoof report** — opens the app for a few seconds and shows what it really sees (device, CPU, GPU, Java runtime), what isn't applied and why, and modules that get in the way, such as an LSPosed/Vector module scoping the same app.
 - 🎨 **Settings** — light, dark or AMOLED theme, 13 accent colours (including a neutral Graphite) plus a **Custom** colour slider, opening animation on/off, 8 languages, **Check for new content** and **Check now**, integration status (Zygisk, root, engine), backup and a one-tap **bug report** that redacts fixed IDs.
+- 💾 **Safe saves** — every save is checked and written in one step; if it fails you see why and nothing is lost. The last 10 configs are backed up automatically to a root-only folder, a save can be undone from the snackbar, and editing an app that is running offers **Relaunch now**.
 
 ### 🆕 Online content updates
 
@@ -376,7 +395,7 @@ Open the WebUI with internet (or tap <b>Settings → Check now</b>). If this rep
 <details>
 <summary><b>📱 Will it work on my ROM?</b></summary>
 <br>
-It's tested on ARM64 with Android 13 and 16, KernelSU and Zygisk Next. Other setups may work but aren't certified.
+It's tested on ARM64 with Android 13 and 16 (most recently a Redmi Note 13 on Android 16 with KernelSU 3.3 and Zygisk Next 1.5.3, playing Fortnite). Other setups, including 32-bit phones and Android 17, may work but aren't certified.
 </details>
 
 ---

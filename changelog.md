@@ -2,6 +2,42 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## v0.0.8
+*No more battery drain in the background, 32-bit games, four new game tweaks, location for apps that use Google Play services, and a WebUI that never loses your config.*
+
+### Fixes
+*   **Battery drain:** the background controller checked the running apps several times a second, all the time, even with no game open. It now sleeps until the config changes or a game with comfort tweaks starts, and checks every two seconds only while one is open. It also only counts a game when the process really belongs to that app, so another process with the same name can't turn the tweaks on. When the controller stops, it restores your settings.
+*   **Controller watchdog:** if the controller ever stops, it is started again (waiting longer each time if it keeps failing). Its log is rotated so it can't grow without limit.
+*   **Never overwrite an unreadable config:** if the WebUI can't read `COPG.json`, it shows a warning and saves nothing, instead of saving an empty config over yours.
+*   **Failed saves:** a save that fails now says why and puts everything back as it was. A save is written in one step, so a half-written config can't happen.
+*   **Logs:** opening the log or running the spoof report no longer clears the phone's whole system log.
+*   **Typing in the WebUI:** opening the keyboard no longer stutters, and the bottom bar hides while you type.
+*   **CPU spoof:** the per-app mount is now private only for `/proc`, so other modules' mounts in the app are left alone.
+*   **Spoofed properties** are kept read-only in the app's memory, and are applied again on Android 15–17 after the system reloads them.
+*   **Android ID on Android 10 and 11** works again with newer system versions.
+
+### New
+*   **32-bit games:** the GPU and identifier engine now also ships for `armeabi-v7a`, on 64-bit and 32-bit phones.
+*   **Four new tweaks**, in the editor under **Hardware**:
+    *   **RAM** (`ram=<GB>`): the total memory and memory class the app reads (1–32 GB).
+    *   **No thermal hints** (`nothermal`): the app always sees a cool thermal state and battery temperature. The phone's own thermal protection keeps working, but it may run hotter.
+    *   **Game mode** (`gamemode`): Android's game mode reads as *performance*.
+    *   **HDR** (`hdr`): the app sees an HDR10/HLG, wide-colour screen.
+*   **Automatic backups:** every save keeps a copy of the previous config (the last 10) in a folder only root can read. They appear under **Backup & Sync → Import & restore** next to your manual exports.
+*   **Undo:** after a save, **Undo** in the snackbar puts the previous config back.
+*   **Relaunch now:** saving a profile for an app that is running offers to relaunch it so the change applies.
+*   **New installer screen:** shows the phone, root manager and Zygisk, verifies every file against its checksum, and lists each check. NeoZygisk and Magisk's built-in Zygisk are now accepted.
+*   **New opening animation** with solid 3D letters.
+
+### Improved
+*   **Location** also reaches apps that read it from Google Play services (fused location).
+*   **Proxy and time zone** stay applied when the system changes them while the app is open.
+*   **More believable GPU:** Vulkan also reports the driver ID and name of the spoofed GPU's vendor.
+*   **Spoof report:** one line per feature, including each tweak, so it is clear what applied.
+*   **Android 17:** identifiers and SIM spoofing follow the changes in Android 17.
+*   **Faster WebUI:** languages load only when picked, lists don't redraw when nothing changed, and the city catalogs ship compressed (smaller module).
+
+---
 ## v0.0.7
 *Profiles apply again with the newest Zygisk Next, and the spoof report keeps its results.*
 
