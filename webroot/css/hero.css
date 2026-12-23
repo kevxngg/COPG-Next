@@ -2,8 +2,25 @@
 .hero__content { padding:24px; }
 .hero__title-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:10px; }
 .hero__name { font-size:2rem; line-height:1.15; font-weight:750; letter-spacing:-.035em; color:var(--text-primary); direction:ltr; }
-/* The chameleon stands in for the C of "COPG Next". */
-.hero__logo { height:1.12em; width:auto; margin-inline-end:.05em; vertical-align:-.23em; }
+/* Same solid 3D lettering as the opening animation (intro.css), as a still: the text is the
+   extruded wall, ::after is the lit face. The chameleon stands in for the C of "COPG Next". */
+.hero__word { display:inline-flex; align-items:baseline; direction:ltr; font-weight:900; letter-spacing:-.02em; white-space:nowrap;
+  transform:perspective(420px) rotateX(8deg) rotateY(-14deg); transform-origin:0 50%; margin-inline-end:.55em;
+  --face-hi:color-mix(in srgb, var(--accent-primary) 45%, #fff);
+  --face-lo:color-mix(in srgb, var(--accent-primary) 78%, #000);
+  --wall-near:color-mix(in srgb, var(--accent-primary) 60%, #000);
+  --wall-far:color-mix(in srgb, var(--accent-primary) 30%, #000); }
+[data-theme="dark"] .hero__word, [data-theme="amoled"] .hero__word {
+  --wall-near:color-mix(in srgb, var(--accent-primary) 46%, #000);
+  --wall-far:color-mix(in srgb, var(--accent-primary) 24%, #000); }
+.hero__logo { height:1.3em; width:auto; margin-inline-end:.04em; align-self:center;
+  filter:drop-shadow(.5px .5px 0 var(--wall-near)) drop-shadow(1px 1px 0 var(--wall-near)) drop-shadow(1.5px 1.5px 0 var(--wall-far)); }
+.hero__3d { position:relative; font-size:1.18em; line-height:1.1; color:var(--wall-near);
+  text-shadow:.5px .5px 0 var(--wall-near), 1px 1px 0 var(--wall-near), 1.5px 1.5px 0 var(--wall-near), 2px 2px 0 var(--wall-far), 2.5px 2.5px 0 var(--wall-far), 3px 3px 0 var(--wall-far); }
+.hero__3d::after { content:attr(data-t); position:absolute; left:0; top:0; text-shadow:none;
+  background:linear-gradient(172deg, var(--face-hi) 12%, var(--accent-primary) 55%, var(--face-lo) 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.hero__3d--next { margin-inline-start:.42em; font-size:.74em; letter-spacing:.06em; }
 .hero__version-badge { font:500 .7rem var(--font-mono); padding:4px 8px; background:var(--bg-surface-2); border-radius:6px; color:var(--text-secondary); }
 .hero__sub { font-size:.85rem; color:var(--text-secondary); line-height:1.5; margin-bottom:20px; }
 .hero__badges { display:flex; flex-wrap:wrap; gap:8px; }
