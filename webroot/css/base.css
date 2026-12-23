@@ -82,7 +82,7 @@ body {
               border-color var(--dur-fast) var(--ease-out);
 }
 .page-header__action svg { width: 20px; height: 20px; }
-.page-header__action:hover  { background: color-mix(in srgb, var(--accent-primary) 22%, transparent); border-color: var(--glass-border-active); }
+@media (hover:hover) and (pointer:fine) { .page-header__action:hover  { background: color-mix(in srgb, var(--accent-primary) 22%, transparent); border-color: var(--glass-border-active); } }
 .page-header__action:active { transform: scale(.92); }
 
 /* ── Glass card ── */
@@ -112,7 +112,7 @@ body {
               border-color var(--dur-fast) var(--ease-out);
   outline: none; appearance: none; -webkit-appearance: none;
 }
-.icon-btn:hover { background: var(--glass-bg-hover); color: var(--text-primary); border-color: var(--glass-border-active); }
+@media (hover:hover) and (pointer:fine) { .icon-btn:hover { background: var(--glass-bg-hover); color: var(--text-primary); border-color: var(--glass-border-active); } }
 .icon-btn:active { transform: scale(0.88); }
 
 /* ── Animations ── */

@@ -95,6 +95,8 @@ html, body { transition:none; }
 
 .lib-search:focus-within { outline:2px solid var(--accent-primary); outline-offset:2px; }
 .lib-search__input:focus-visible { outline:none; }
+/* Search boxes whose container already shows the focus ring: no second, square ring on the input. */
+.picker-search input:focus-visible, .tfilter input:focus-visible { outline:none; }
 
 /* Two bounded scroll surfaces keep their layout between tab changes. Only
    opacity/stacking changes; the opaque active surface receives all touches. */

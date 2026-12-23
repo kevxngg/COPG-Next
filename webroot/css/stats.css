@@ -18,7 +18,7 @@
               transform var(--dur-fast) var(--spring);
 }
 .stat-card:active  { transform:scale(0.96); }
-.stat-card:hover   { background:var(--glass-bg-hover); border-color:var(--glass-border-active); }
+@media (hover:hover) and (pointer:fine) { .stat-card:hover   { background:var(--glass-bg-hover); border-color:var(--glass-border-active); } }
 
 .stat-card__icon {
   width:34px;height:34px;border-radius:var(--radius-sm);

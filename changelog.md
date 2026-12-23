@@ -2,6 +2,26 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## Unreleased
+
+### New
+*   **OnePlus 16** device profile (`PYB110`, China): Snapdragon 8 Elite Extreme Gen 6 (`SM8975`), with its photo.
+*   **Snapdragon 8 Elite Extreme Gen 6** CPU model (`SM8975`), so the OnePlus 16 now gets its own CPU too. It is built from the Gen 5 data until a real dump of the chip is published.
+*   **Adreno 850** GPU model. Its OpenGL driver version is not published yet, so the app keeps seeing your real one.
+*   **Picking a device sets its chip:** the CPU and GPU switch to that phone's own chip when COPG has it, and turn off when it doesn't (for example ASUS ROG Phone 6D Ultimate or Infinix GT 50 Pro, which use MediaTek chips COPG doesn't ship). You can still change them afterwards. **Block CPU** is kept.
+*   **RAM** is now chosen from 4, 6, 8, 12, 16, 24 or 32 GB buttons (12 GB by default).
+
+### Fixes
+*   **Device and CPU search** matches every word in any order, so `rog 6d` finds the ROG Phone 6D Ultimate. When nothing matches it says **No matches** instead of "No apps found".
+*   The search box in the pickers no longer shows a second, square focus outline.
+*   **Spoof report** said "COPG did not load in this app" for games that write a lot to the system log while starting (for example Delta Force): COPG's first lines were pushed out of the log before the report read them. The report now listens from before the app opens.
+*   **Spoof report** counted COPG's normal start-up line as a Java error ("1 error") when RAM, HDR or other tweaks were on.
+*   **Snapdragon 8 Elite Gen 5** CPU profile now uses the real kernel format of `/proc/cpuinfo`.
+*   **Buttons stayed highlighted** after a tap (for example **Check again** looked greyed out); hover effects now only apply with a mouse.
+*   The **CPU tag** on an app card was cut in the middle of a letter; it now shows the chip name without the maker, and the full name on long-press.
+*   The **kernel version** in system info is no longer cut off.
+*   Tapping the device that is already chosen no longer resets a CPU or GPU you picked by hand.
+
 ## v0.0.8
 *No more battery drain in the background, 32-bit games, four new game tweaks, location for apps that use Google Play services, and a WebUI that never loses your config.*
 

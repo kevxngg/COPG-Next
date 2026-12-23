@@ -250,6 +250,7 @@
   const BUILTIN_CPU_MODELS = [
     { key: 'sd8elite',   name: 'Qualcomm Snapdragon 8 Elite' },
     { key: 'sd8elite_g5',name: 'Qualcomm Snapdragon 8 Elite Gen 5' },
+    { key: 'sd8elite_x_g6',name: 'Qualcomm Snapdragon 8 Elite Extreme Gen 6' },
     { key: 'sd8gen3',    name: 'Qualcomm Snapdragon 8 Gen 3' },
     { key: '9000',       name: 'HiSilicon Kirin 9000' },
     { key: '9000s',      name: 'HiSilicon Kirin 9000S' },
@@ -535,8 +536,8 @@
   /* Profiles that carry their real chip (SOC_MODEL, e.g. "SM8750") get its CPU and
      GPU even when the model isn't listed above: profiles that arrive online need no
      module update. Only chips whose CPU/GPU ship with COPG Next are listed. */
-  const SOC_CPU={'SM8850':'sd8elite_g5','SM8750':'sd8elite','SM8650':'sd8gen3'};
-  const SOC_GPU={'SM8850':'adreno840','SM8750':'adreno830','SM8650':'adreno750','SM8550':'adreno740',
+  const SOC_CPU={'SM8975':'sd8elite_x_g6','SM8850':'sd8elite_g5','SM8750':'sd8elite','SM8650':'sd8gen3'};
+  const SOC_GPU={'SM8975':'adreno850','SM8850':'adreno840','SM8750':'adreno830','SM8650':'adreno750','SM8550':'adreno740',
     'SM8475':'adreno730','SM8450':'adreno730','SM8350':'adreno660','SM8250':'adreno650'};
   const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const profileOf=pkgKey=>(pkgKey&&isPlainObject(config[pkgKey+'_DEVICE']))?config[pkgKey+'_DEVICE']:{};
@@ -544,16 +545,15 @@
   const socOf=pkgKey=>{const s=profileOf(pkgKey).SOC_MODEL;return typeof s==='string'?s.trim().toUpperCase().split('-')[0]:'';};
   function deviceCpuOf(pkgKey){const model=modelOf(pkgKey),soc=socOf(pkgKey);return has(DEVICE_CPU,model)?DEVICE_CPU[model]:has(SOC_CPU,soc)?SOC_CPU[soc]:'';}
   function deviceGpuOf(pkgKey){const model=modelOf(pkgKey),soc=socOf(pkgKey);return has(DEVICE_GPU,model)?DEVICE_GPU[model]:has(SOC_GPU,soc)?SOC_GPU[soc]:'';}
-  /* Editor: the app's profile changes from prevKey to nextKey. CPU and GPU follow the
-     new device's chip when they are off or still what the previous device set; a choice
-     the user made by hand (or Block CPU) is kept. Returns the keys to set, or null to keep. */
-  function deviceHardwareSwitch(prevKey,nextKey,cur){
-    const follows=(on,key,prev)=>!on||(!!prev&&key===prev);
-    const cpu=deviceCpuOf(nextKey),gpu=deviceGpuOf(nextKey),prevCpu=prevKey?deviceCpuOf(prevKey):'',prevGpu=prevKey?deviceGpuOf(prevKey):'';
-    const out={cpu:null,gpu:null};
-    if(!cur.blocked&&follows(cur.cpuOn,cur.cpuKey,prevCpu))out.cpu=cpu||(cur.cpuOn?'':null);
-    if(follows(cur.gpuOn,cur.gpuKey,prevGpu))out.gpu=gpu||(cur.gpuOn?'':null);
-    return out;
+  /* Editor: the user picks nextKey as the app's device. Its chip's CPU and GPU are always
+     set, replacing whatever was there (the user can change them afterwards); when COPG Next
+     doesn't ship that chip's CPU or GPU, that one is turned off so the app never sees a chip
+     the phone doesn't have. Block CPU is kept: it is the opposite of a CPU spoof, not a model.
+     Returns the keys to set ('' = turn off), or null to leave as is. prevKey is unused and
+     kept for callers. */
+  function deviceHardwareSwitch(_prevKey,nextKey,cur){
+    const cpu=deviceCpuOf(nextKey),gpu=deviceGpuOf(nextKey);
+    return {cpu:cur.blocked?null:(cpu||(cur.cpuOn?'':null)),gpu:gpu||(cur.gpuOn?'':null)};
   }
 
   /* Flat package list across devices + cpu_spoof, deduped by clean name.

@@ -87,7 +87,7 @@
   transition:background var(--dur-fast),color var(--dur-fast);
   outline:none;appearance:none;-webkit-appearance:none;
 }
-.sheet-header__close:hover { background:var(--glass-bg-hover);color:var(--text-primary); }
+@media (hover:hover) and (pointer:fine) { .sheet-header__close:hover { background:var(--glass-bg-hover);color:var(--text-primary); } }
 
 .sheet-body { padding:4px 12px 20px; }
 

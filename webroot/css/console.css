@@ -28,7 +28,7 @@
              border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--spring);
 }
 .con-btn:active { transform:scale(.94); }
-.con-btn:hover  { background:var(--glass-bg-hover); color:var(--text-primary); }
+@media (hover:hover) and (pointer:fine) { .con-btn:hover  { background:var(--glass-bg-hover); color:var(--text-primary); } }
 .con-dot {
   width:7px; height:7px; border-radius:50%; flex-shrink:0;
   background:var(--text-tertiary); transition:background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast);
