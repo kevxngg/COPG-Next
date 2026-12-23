@@ -465,4 +465,13 @@ I18N.register('id', {
   rep_cmp_conflicts_new: "Konflik baru: {n}",
   rep_cmp_conflicts_gone: "Konflik terselesaikan: {n}",
   rep_cmp_same: "Tidak ada perubahan sejak pemeriksaan sebelumnya.",
+  pkg_t_ram: "Palsukan Ukuran RAM",
+  tw_ram: "RAM yang dilaporkan (GB, 1–32)",
+  info_ram_msg: "Aplikasi membaca total RAM yang kamu pilih (info memori ActivityManager dan /proc/meminfo) dan memilih tingkat kualitasnya dari situ. Memori asli tidak berubah. Ukuran umum: 4, 6, 8, 12, 16, 24 GB. Mulai ulang aplikasi untuk menerapkan.",
+  pkg_t_nothermal: "Sembunyikan Throttling Termal",
+  info_nothermal_msg: "Aplikasi selalu melihat perangkat yang dingin: status termal, headroom, dan peringatan throttling melaporkan tidak ada throttling, jadi aplikasi tidak menurunkan FPS atau grafis sendiri. Sistem tetap melindungi perangkat keras, tetapi perangkat bisa lebih panas. Mulai ulang aplikasi untuk menerapkan.",
+  pkg_t_gamemode: "Mode Game: Performa",
+  info_gamemode_msg: "GameManager memberi tahu aplikasi bahwa ia berjalan dalam mode game performa, sehingga game yang memeriksanya dapat membuka pengaturan lebih tinggi. Tidak mengubah clock CPU atau GPU. Mulai ulang aplikasi untuk menerapkan.",
+  pkg_t_hdr: "Palsukan Layar HDR",
+  info_hdr_msg: "Layar melaporkan dukungan HDR10 dan HLG serta gamut warna luas ke aplikasi ini, sehingga game dapat menawarkan opsi HDR. Panel asli tidak berubah dan mungkin tidak menampilkan rentang tambahan. Mulai ulang aplikasi untuk menerapkan.",
 });

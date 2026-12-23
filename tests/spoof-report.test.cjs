@@ -216,3 +216,13 @@ test('spoof report: requested Java groups come from the saved entry',()=>{
   // environment-only entries (no device profile) still ask for their environment groups
   assert.deepEqual(R2.groupsOf({clean:PKG,type:'environment',environment:{location:{enabled:true}}}),['location']);
 });
+
+test('spoof report: ram, thermal, game mode and HDR tweaks are Java runtime groups', () => {
+ const entry = { clean: PKG, type: 'device', deviceKey: 'PACKAGES_X', tweaks: { refresh: '', ram: '12', nothermal: true, gamemode: true, hdr: true, hidevpn: false } };
+ assert.deepEqual(R2.groupsOf(entry), ['tweak.ram', 'tweak.thermal', 'tweak.game_mode', 'tweak.hdr']);
+ assert.equal(R.expectationOf({ ...entry, tweaks: { gamemode: true } }).java, true);
+ const V = m => `I/COPGEnvironment(  901): ${m}`;
+ const log = [...LOG.slice(0, -1), V('tweak.ram installed'), V('tweak.hdr installed'), V('status mask=3 groups=tweak.ram,tweak.hdr')];
+ const f = byKey(R.evaluate(R.parse(out(log)), { ...expect, groups: ['tweak.ram', 'tweak.hdr'] })).features;
+ assert.equal(f.status, 'ok');
+});

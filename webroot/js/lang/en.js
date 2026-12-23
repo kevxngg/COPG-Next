@@ -633,4 +633,13 @@ I18N.register('en', {
   rep_cmp_conflicts_new: "New conflicts: {n}",
   rep_cmp_conflicts_gone: "Conflicts resolved: {n}",
   rep_cmp_same: "No changes since the previous run.",
+  pkg_t_ram: "RAM Size Spoof",
+  tw_ram: "Reported RAM (GB, 1–32)",
+  info_ram_msg: "The app reads the total RAM you choose (ActivityManager memory info and /proc/meminfo) and picks its quality tier from it. Real memory does not change. Common sizes: 4, 6, 8, 12, 16, 24 GB. Restart the app to apply.",
+  pkg_t_nothermal: "Hide Thermal Throttling",
+  info_nothermal_msg: "The app always sees a cool device: thermal status, headroom and throttling warnings report no throttling, so it does not lower FPS or graphics on its own. The system still protects the hardware, but the device may run hotter. Restart the app to apply.",
+  pkg_t_gamemode: "Game Mode: Performance",
+  info_gamemode_msg: "GameManager tells the app it runs in performance game mode, so games that check it can unlock higher settings. It does not change CPU or GPU clocks. Restart the app to apply.",
+  pkg_t_hdr: "HDR Display Spoof",
+  info_hdr_msg: "The display reports HDR10 and HLG support and a wide color gamut to this app, so games can offer their HDR options. The real panel does not change and may not show the extra range. Restart the app to apply.",
 });

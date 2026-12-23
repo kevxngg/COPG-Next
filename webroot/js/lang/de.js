@@ -465,4 +465,13 @@ I18N.register('de', {
   rep_cmp_conflicts_new: "Neue Konflikte: {n}",
   rep_cmp_conflicts_gone: "Behobene Konflikte: {n}",
   rep_cmp_same: "Keine Änderungen seit der vorherigen Prüfung.",
+  pkg_t_ram: "RAM-Größe vortäuschen",
+  tw_ram: "Gemeldeter RAM (GB, 1–32)",
+  info_ram_msg: "Die App liest den von dir gewählten Gesamt-RAM (ActivityManager-Speicherinfo und /proc/meminfo) und wählt danach ihre Qualitätsstufe. Der echte Speicher ändert sich nicht. Übliche Größen: 4, 6, 8, 12, 16, 24 GB. Starte die App neu, um es anzuwenden.",
+  pkg_t_nothermal: "Thermische Drosselung verbergen",
+  info_nothermal_msg: "Die App sieht immer ein kühles Gerät: Thermalstatus, Reserve und Drosselungswarnungen melden keine Drosselung, daher senkt sie FPS oder Grafik nicht selbst. Das System schützt die Hardware weiterhin, aber das Gerät kann wärmer werden. Starte die App neu, um es anzuwenden.",
+  pkg_t_gamemode: "Spielmodus: Leistung",
+  info_gamemode_msg: "GameManager meldet der App den Spielmodus „Leistung“, sodass Spiele, die das prüfen, höhere Einstellungen freischalten können. CPU- und GPU-Takt ändern sich nicht. Starte die App neu, um es anzuwenden.",
+  pkg_t_hdr: "HDR-Display vortäuschen",
+  info_hdr_msg: "Das Display meldet dieser App HDR10- und HLG-Unterstützung sowie einen großen Farbraum, damit Spiele ihre HDR-Optionen anbieten. Das echte Panel ändert sich nicht und zeigt den zusätzlichen Umfang eventuell nicht an. Starte die App neu, um es anzuwenden.",
 });

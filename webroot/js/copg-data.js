@@ -35,6 +35,7 @@
   const CONFIG_PATH = `${MODULE_DIR}/COPG.json`;
   const LIST_PATH   = `${MODULE_DIR}/list.json`;
   const BACKUP_DIR  = '/sdcard/Download/COPG';
+  const AUTO_BACKUP_DIR = '/data/adb/copg-next/backups';   // root-only: automatic copies hold device IDs
   const LOG_DIR     = '/sdcard/Download/COPG/LOGS';
   // GitHub "Sync" — same source the module's update_config.sh pulls from
   // (AlirezaParsi/COPG, JSON branch). Downloaded straight to stdout, parsed +
@@ -161,20 +162,21 @@
   const BUILTIN_GPU_MODELS = [{ key: 'adreno830', name: 'Adreno 830 (Snapdragon 8 Elite)', renderer: 'Adreno (TM) 830' }, { key: 'adreno840', name: 'Adreno 840 (Snapdragon 8 Elite Gen 5)', renderer: 'Adreno (TM) 840' }];
   /* Per-app device tweaks (engine runtime, AppTweaks.java). Tags use '-' where the value
      needs ':' (the tag separator): wifimac=AA-BB-.., proxy=<host>-<port>. Same limits as the runtime. */
-  const TWEAK_VALUE = ['refresh=', 'dpi=', 'imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'proxy='];
-  const TWEAK_FLAG = ['hidevpn', 'allowss'];
+  const TWEAK_VALUE = ['refresh=', 'dpi=', 'imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'proxy=', 'ram='];
+  const TWEAK_FLAG = ['hidevpn', 'allowss', 'nothermal', 'gamemode', 'hdr'];
   const TWEAK_RULES = {
     refresh: v => /^\d{2,3}$/.test(v) && +v >= 24 && +v <= 240,
     dpi: v => /^\d{3}$/.test(v) && +v >= 120 && +v <= 800,
     imei: v => /^\d{14,17}$/.test(v), imsi: v => /^\d{6,15}$/.test(v), iccid: v => /^\d{18,22}$/.test(v),
     wifimac: v => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v), btmac: v => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v),
     proxy: v => { const m = /^([A-Za-z0-9.-]{1,253}):(\d{1,5})$/.exec(v); return !!m && +m[2] >= 1 && +m[2] <= 65535; },
+    ram: v => /^[1-9]\d?$/.test(v) && +v <= 32,   // reported RAM size in GB
   };
   function tweaksOf(pkg) {
-    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', hidevpn: false, allowss: false };
+    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', ram: '', hidevpn: false, allowss: false, nothermal: false, gamemode: false, hdr: false };
     for (const t of tagsOf(pkg)) {
       const i = t.indexOf('='); const k = i > 0 ? t.slice(0, i) : t; let v = i > 0 ? t.slice(i + 1) : '';
-      if (k === 'hidevpn' || k === 'allowss') { out[k] = true; continue; }
+      if (TWEAK_FLAG.includes(k)) { out[k] = true; continue; }
       if (!(k in TWEAK_RULES) || !v) continue;
       if (k === 'wifimac' || k === 'btmac') v = v.replace(/-/g, ':').toUpperCase();
       if (k === 'proxy') { const d = v.lastIndexOf('-'); if (d > 0) v = v.slice(0, d) + ':' + v.slice(d + 1); }
@@ -1099,18 +1101,27 @@
 
   /* ─── Automatic backups ───
      Before Sync, Restore and online content updates the files on disk are copied to
-     BACKUP_DIR as COPG-auto-<ts>.json / list-auto-<ts>.json (restorable from the same
-     list as manual backups). Only the newest AUTO_KEEP sets are kept; manual backups
-     (COPG-<ts>.json) are never touched. Best effort: a failure is logged, not fatal. */
+     AUTO_BACKUP_DIR as COPG-auto-<ts>.json / list-auto-<ts>.json. The config can carry
+     exact Android IDs, IMEI/IMSI/ICCID and MACs, so these copies live in a root-only
+     directory (0700, files 0600, owned by root), never on shared storage where any app
+     with storage access could read them. They are listed and restorable next to the manual
+     exports in BACKUP_DIR. Only the newest AUTO_KEEP sets are kept; manual backups are never
+     touched. Auto copies an older build left in BACKUP_DIR are removed. Best effort: a
+     failure is logged, not fatal. */
   const AUTO_KEEP = 10;
+  const AUTO_NAME = /^(COPG|list)-auto-(\d{8}-\d{6})\.json$/i;
   function autoBackupScript(ts) {
-    const q = s => "'" + shq(s) + "'", cfg = `${BACKUP_DIR}/COPG-auto-${ts}.json`, lst = `${BACKUP_DIR}/list-auto-${ts}.json`;
+    const q = s => "'" + shq(s) + "'", D = q(AUTO_BACKUP_DIR), cfg = `${AUTO_BACKUP_DIR}/COPG-auto-${ts}.json`, lst = `${AUTO_BACKUP_DIR}/list-auto-${ts}.json`;
+    const copy = (src, dst) => `if [ -s ${q(src)} ]; then cp ${q(src)} ${q(dst + '.part')} && chmod 0600 ${q(dst + '.part')} && chown root:root ${q(dst + '.part')} 2>/dev/null; mv -f ${q(dst + '.part')} ${q(dst)} && n=$((n+1)); fi`;
     return [
-      `mkdir -p ${q(BACKUP_DIR)} || exit 1`,
+      'umask 077',
+      `mkdir -p ${D} || exit 1`,
+      `chown root:root ${D} 2>/dev/null; chmod 0700 ${D} || exit 1`,
       'n=0',
-      `if [ -s ${q(CONFIG_PATH)} ]; then cp ${q(CONFIG_PATH)} ${q(cfg + '.part')} && mv -f ${q(cfg + '.part')} ${q(cfg)} && n=$((n+1)); fi`,
-      `if [ -s ${q(LIST_PATH)} ]; then cp ${q(LIST_PATH)} ${q(lst + '.part')} && mv -f ${q(lst + '.part')} ${q(lst)} && n=$((n+1)); fi`,
-      `ls -1 ${q(BACKUP_DIR)} 2>/dev/null | sed -n -E 's/^(COPG|list)-auto-([0-9]{8}-[0-9]{6})\\.json$/\\2/p' | sort -u -r | tail -n +${AUTO_KEEP + 1} | while read t; do rm -f ${q(BACKUP_DIR)}/COPG-auto-$t.json ${q(BACKUP_DIR)}/list-auto-$t.json; done`,
+      copy(CONFIG_PATH, cfg),
+      copy(LIST_PATH, lst),
+      `ls -1 ${D} 2>/dev/null | sed -n -E 's/^(COPG|list)-auto-([0-9]{8}-[0-9]{6})\\.json$/\\2/p' | sort -u -r | tail -n +${AUTO_KEEP + 1} | while read t; do rm -f ${D}/COPG-auto-$t.json ${D}/list-auto-$t.json; done`,
+      `rm -f ${q(BACKUP_DIR)}/COPG-auto-*.json ${q(BACKUP_DIR)}/list-auto-*.json 2>/dev/null`,
       'echo "auto $n"',
     ].join('\n');
   }
@@ -1123,15 +1134,20 @@
       return ts;
     } catch (e) { dlog('Auto-backup before ' + (reason || 'change') + ' failed: ' + e, 'warn'); return null; }
   }
+  // Where a backup file lives: automatic copies in the root-only dir, everything else in BACKUP_DIR.
+  const backupPathOf = name => (AUTO_NAME.test(name) ? AUTO_BACKUP_DIR : BACKUP_DIR) + '/' + name;
 
-  // Device-only: list *.json in BACKUP_DIR, grouped into restorable sets.
-  // Timestamped COPG-/list- files pair up by their <ts>; any other *.json file
-  // is its own single-file entry (kind auto-detected at restore time).
+  // Device-only: list *.json in BACKUP_DIR (manual exports) and the automatic sets in
+  // AUTO_BACKUP_DIR, grouped into restorable sets. Timestamped COPG-/list- files pair up
+  // by their <ts>; any other *.json file is its own single-file entry (kind auto-detected).
   async function listBackups() {
     if (!hasBridge()) return [];
     let out = '';
-    try { out = await execCommand(`ls -1 ${BACKUP_DIR}`); } catch (_) { return []; }
-    const files = String(out).split('\n').map(s => s.trim()).filter(s => /\.json$/i.test(s));
+    try { out = await execCommand(`ls -1 ${BACKUP_DIR} 2>/dev/null; echo @@AUTO; ls -1 ${AUTO_BACKUP_DIR} 2>/dev/null; true`); } catch (_) { return []; }
+    const [shared, root = ''] = String(out).split('@@AUTO');
+    const names = s => s.split('\n').map(x => x.trim()).filter(x => /\.json$/i.test(x));
+    // auto-named files only count from the root-only dir (an old copy on shared storage is not offered)
+    const files = [...names(shared).filter(n => !AUTO_NAME.test(n)), ...names(root).filter(n => AUTO_NAME.test(n))];
     const sets = new Map();
     files.forEach(name => {
       // COPG-<ts>.json (manual) and COPG-auto-<ts>.json (automatic) pair with their list file
@@ -1155,7 +1171,7 @@
   async function readBackupFile(name, forcedKind) {
     ensureMutable();
     if(typeof name!=='string'||!name.endsWith('.json')||/[\\/\u0000-\u001f]/.test(name))throw Error('Invalid backup filename');
-    const text = await execCommand(`cat '${shq(BACKUP_DIR+'/'+name)}'`);
+    const text = await execCommand(`cat '${shq(backupPathOf(name))}'`);
     const obj  = JSON.parse(text);                       // throws on malformed → caller catches
     if(!isPlainObject(obj))throw Error('Not a JSON object');
     const kind = forcedKind || detectKind(obj).kind;
@@ -1990,7 +2006,7 @@
   }
 
   w.COPG = {
-    MODULE_DIR, CONFIG_PATH, LIST_PATH, BACKUP_DIR,
+    MODULE_DIR, CONFIG_PATH, LIST_PATH, BACKUP_DIR, AUTO_BACKUP_DIR,
     execCommand, hasBridge,
     loadAll,
     // selectors

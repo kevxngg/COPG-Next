@@ -465,4 +465,13 @@ I18N.register('zh', {
   rep_cmp_conflicts_new: "新冲突：{n}",
   rep_cmp_conflicts_gone: "已解决的冲突：{n}",
   rep_cmp_same: "与上一次检查相比没有变化。",
+  pkg_t_ram: "伪装内存大小",
+  tw_ram: "报告的内存（GB，1–32）",
+  info_ram_msg: "应用读取你选择的总内存（ActivityManager 内存信息和 /proc/meminfo），并据此选择画质档位。实际内存不变。常见大小：4、6、8、12、16、24 GB。重启应用后生效。",
+  pkg_t_nothermal: "隐藏温控降频",
+  info_nothermal_msg: "应用始终认为设备温度正常：温控状态、余量和降频警告都显示未降频，因此不会自行降低帧率或画质。系统仍会保护硬件，但设备可能更热。重启应用后生效。",
+  pkg_t_gamemode: "游戏模式：性能",
+  info_gamemode_msg: "GameManager 告诉应用当前处于性能游戏模式，检查此项的游戏可能会解锁更高设置。不会改变 CPU 或 GPU 频率。重启应用后生效。",
+  pkg_t_hdr: "伪装 HDR 屏幕",
+  info_hdr_msg: "屏幕向此应用报告支持 HDR10 和 HLG 以及广色域，游戏因此可以提供 HDR 选项。实际屏幕不变，可能无法显示额外的范围。重启应用后生效。",
 });

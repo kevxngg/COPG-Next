@@ -261,7 +261,7 @@
   const STATE_OF = { rep_feat_ok: 'ok', rep_feat_fail: 'fail', rep_feat_missing: 'fail', rep_feat_unknown: 'warn' };
 
   /* Runtime group names (RuntimeInit.java / AppTweaks.installers()) per editor tweak field. */
-  const TWEAK_GROUP = { refresh: 'refresh', dpi: 'dpi', imei: 'imei', imsi: 'imsi', iccid: 'iccid', wifimac: 'wifi_mac', btmac: 'bt_mac', proxy: 'proxy', hidevpn: 'hide_vpn', allowss: 'allow_screenshots' };
+  const TWEAK_GROUP = { refresh: 'refresh', dpi: 'dpi', imei: 'imei', imsi: 'imsi', iccid: 'iccid', wifimac: 'wifi_mac', btmac: 'bt_mac', proxy: 'proxy', hidevpn: 'hide_vpn', allowss: 'allow_screenshots', ram: 'ram', nothermal: 'thermal', gamemode: 'game_mode', hdr: 'hdr' };
   /* Java groups the saved entry asks for, in the order the runtime installs them. */
   function groupsOf(pkg) {
     const on = v => v === true || !!(v && typeof v === 'object' && v.on);

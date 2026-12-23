@@ -28,6 +28,11 @@
   const TWEAK_ROWS = [
     TW_ROW('Screen', 'pkg_t_screen', 'screen'),
     TW_SUB('Screen', [TW_FIELD('pfTwRefresh', 'tw_refresh', 'inputmode="numeric" maxlength="3" placeholder="120"'), TW_FIELD('pfTwDpi', 'tw_dpi', 'inputmode="numeric" maxlength="3" placeholder="480"')]),
+    TW_ROW('Hdr', 'pkg_t_hdr', 'hdr'),
+    TW_ROW('Ram', 'pkg_t_ram', 'ram'),
+    TW_SUB('Ram', [TW_FIELD('pfTwRam', 'tw_ram', 'inputmode="numeric" maxlength="2" placeholder="12" list="pfTwRamList"') + '<datalist id="pfTwRamList">' + [4, 6, 8, 12, 16, 24].map(n => `<option value="${n}"></option>`).join('') + '</datalist>']),
+    TW_ROW('Nothermal', 'pkg_t_nothermal', 'nothermal'),
+    TW_ROW('Gamemode', 'pkg_t_gamemode', 'gamemode'),
     TW_ROW('Tel', 'pkg_t_tel', 'tel'),
     TW_SUB('Tel', [TW_FIELD('pfTwImei', 'tw_imei', 'inputmode="numeric" maxlength="17" placeholder="356938035643809"', true), TW_FIELD('pfTwImsi', 'tw_imsi', 'inputmode="numeric" maxlength="15" placeholder="214070123456789"'), TW_FIELD('pfTwIccid', 'tw_iccid', 'inputmode="numeric" maxlength="22" placeholder="8934071234567890123"')]),
     TW_ROW('Mac', 'pkg_t_mac', 'mac'),
@@ -684,8 +689,8 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow', 'pfScreenRow', 'pfTelRow', 'pfMacRow', 'pfProxyRow', 'pfHidevpnRow', 'pfAllowssRow'];
-  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm', 'pfGpu', 'pfScreen', 'pfTel', 'pfMac', 'pfProxy', 'pfHidevpn', 'pfAllowss'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow', 'pfScreenRow', 'pfTelRow', 'pfMacRow', 'pfProxyRow', 'pfHidevpnRow', 'pfAllowssRow', 'pfHdrRow', 'pfRamRow', 'pfNothermalRow', 'pfGamemodeRow'];
+  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm', 'pfGpu', 'pfScreen', 'pfTel', 'pfMac', 'pfProxy', 'pfHidevpn', 'pfAllowss', 'pfHdr', 'pfRam', 'pfNothermal', 'pfGamemode'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
   function setType(type) {
@@ -786,6 +791,10 @@
     proxy:    ['pkg_t_proxy',         'info_proxy_msg'],
     hidevpn:  ['pkg_t_hidevpn',       'info_hidevpn_msg'],
     allowss:  ['pkg_t_allowss',       'info_allowss_msg'],
+    ram:      ['pkg_t_ram',           'info_ram_msg'],
+    nothermal:['pkg_t_nothermal',     'info_nothermal_msg'],
+    gamemode: ['pkg_t_gamemode',      'info_gamemode_msg'],
+    hdr:      ['pkg_t_hdr',           'info_hdr_msg'],
   };
   function openInfo(el, e) {
     e.preventDefault(); e.stopPropagation();    // don't let the row's label toggle the checkbox
@@ -979,8 +988,8 @@
   });
   /* Per-app tweaks: a row's toggle reveals its fields; saving reads only rows that are on. */
   const TW_FIELDS = { Screen: { refresh: 'pfTwRefresh', dpi: 'pfTwDpi' }, Tel: { imei: 'pfTwImei', imsi: 'pfTwImsi', iccid: 'pfTwIccid' },
-    Mac: { wifimac: 'pfTwWifimac', btmac: 'pfTwBtmac' }, Proxy: { proxy: 'pfTwProxy' } };
-  const TW_FLAGS = { Hidevpn: 'hidevpn', Allowss: 'allowss' };
+    Mac: { wifimac: 'pfTwWifimac', btmac: 'pfTwBtmac' }, Proxy: { proxy: 'pfTwProxy' }, Ram: { ram: 'pfTwRam' } };
+  const TW_FLAGS = { Hidevpn: 'hidevpn', Allowss: 'allowss', Nothermal: 'nothermal', Gamemode: 'gamemode', Hdr: 'hdr' };
   const TW_ID = Object.assign({}, ...Object.values(TW_FIELDS));
   function syncTweaks() {
     for (const row of Object.keys(TW_FIELDS)) $m('#pf' + row + 'Sub').style.display = currentType() === 'device' && $m('#pf' + row).checked ? '' : 'none';

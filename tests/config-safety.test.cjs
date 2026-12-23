@@ -8,12 +8,12 @@ function setup({files={},failCommit=false}={}){
   const commands=[];const c={console,setTimeout,clearTimeout,btoa:s=>Buffer.from(s,'binary').toString('base64')};c.window=c;
   const state={files:{[CFG]:JSON.stringify(ORIGINAL),[LST]:'{"com.test.mine":"My name"}',...files},failCommit};
   c.ksu={exec(cmd,opts,cb){commands.push(cmd);let out='',errno=0,err='';
-    const cat=/^cat (\S+)$/.exec(cmd),probe=/^if \[ -e (\S+) \]; then echo yes; else echo no; fi$/.exec(cmd);
+    const cat=/^cat '?([^'\s]+)'?$/.exec(cmd),probe=/^if \[ -e (\S+) \]; then echo yes; else echo no; fi$/.exec(cmd);
     if(cat){const f=state.files[cat[1]];if(f===undefined){errno=1;err='cat: '+cat[1]+': No such file or directory';}else if(typeof f==='object'){errno=1;err=f.error;}else out=f;}
     else if(probe){const f=state.files[probe[1]];out=f===undefined?'no\n':'yes\n';}
     else if(cmd.includes('# COPG_ATOMIC_COMMIT')&&state.failCommit){errno=1;err='injected commit failure';}
     else if(/^(curl|wget|busybox wget) /.test(cmd))out=JSON.stringify(cmd.includes('package-presets.json')?{packages:[]}:cmd.includes('list.json')?{}:{PACKAGES_NEW_DEVICE:{MODEL:'New'}});
-    else if(cmd.startsWith('ls -1 /sdcard/Download/COPG'))out=state.ls||'';
+    else if(cmd.startsWith('ls -1 /sdcard/Download/COPG'))out=(state.ls||'')+(cmd.includes('@@AUTO')?'@@AUTO\n'+(state.autoLs||''):'');
     setImmediate(()=>c[cb](errno,out,err));}};
   vm.createContext(c);vm.runInContext(fs.readFileSync('webroot/js/copg-data.js','utf8'),c);
   return {c,COPG:c.COPG,commands,state};
@@ -160,18 +160,41 @@ test('sync, restore and content updates take an automatic backup first; only 10 
   assert.ok(auto>=0&&auto<commit,'auto-backup runs before the files are replaced');
   assert.match(commands[auto],/tail -n \+11/);
   assert.match(commands[auto],/cp '\/data\/adb\/modules\/COPG\/COPG\.json'/);
+  // root-only: never on shared storage; private dir and files
+  const script=commands[auto];
+  assert.ok(script.includes("'/data/adb/copg-next/backups/COPG-auto-"),'auto copy goes to the root-only dir');
+  assert.ok(!/cp [^\n]*'\/sdcard\//.test(script),'nothing is copied to /sdcard');
+  assert.match(script,/umask 077/);
+  assert.match(script,/chmod 0700 '\/data\/adb\/copg-next\/backups'/);
+  assert.match(script,/chmod 0600 '[^']+COPG-auto-[^']+\.part'/);
+  assert.match(script,/chown root:root/);
+  assert.match(script,/ls -1 '\/data\/adb\/copg-next\/backups' [^\n]*tail -n \+11/,'pruning runs in the root-only dir');
+  assert.match(script,/rm -f '\/sdcard\/Download\/COPG'\/COPG-auto-\*\.json/,'old shared-storage auto copies are removed');
   const n=commands.length;
   await COPG.restoreFromText(JSON.stringify(ORIGINAL),'config');
   assert.ok(commands.slice(n).some(x=>x.includes('COPG-auto-')));
 });
 
-test('auto-backups are listed with their list file and marked automatic',async()=>{
-  const {COPG,state}=setup();
-  state.ls='COPG-20261201-101010.json\nlist-20261201-101010.json\nCOPG-auto-20261202-090000.json\nlist-auto-20261202-090000.json\n';
+test('backups are listed from both places: manual from Download/COPG, automatic from the root-only dir',async()=>{
+  const {COPG,state,commands}=setup();
+  // a stale auto copy on shared storage is not offered; the root-only one is
+  state.ls='COPG-20261201-101010.json\nlist-20261201-101010.json\nCOPG-auto-20261130-080000.json\n';
+  state.autoLs='COPG-auto-20261202-090000.json\nlist-auto-20261202-090000.json\n';
   const sets=plain(await COPG.listBackups());
   assert.equal(sets.length,2);
   assert.deepEqual(sets[0],{ts:'20261202-090000',auto:true,configFile:'COPG-auto-20261202-090000.json',listFile:'list-auto-20261202-090000.json',file:null});
   assert.equal(sets[1].auto,false);
+  // reading (and so restoring) resolves each name to its own directory
+  const AUTO='/data/adb/copg-next/backups';
+  assert.equal(COPG.AUTO_BACKUP_DIR,AUTO);
+  state.files[AUTO+'/COPG-auto-20261202-090000.json']=JSON.stringify(ORIGINAL);
+  state.files['/sdcard/Download/COPG/COPG-20261201-101010.json']=JSON.stringify(ORIGINAL);
+  await COPG.loadAll();
+  assert.equal((await COPG.restoreBackup({configFile:'COPG-auto-20261202-090000.json'})).saved,true);
+  assert.equal((await COPG.restoreBackup({configFile:'COPG-20261201-101010.json'})).saved,true);
+  assert.ok(commands.includes(`cat '${AUTO}/COPG-auto-20261202-090000.json'`));
+  assert.ok(commands.includes("cat '/sdcard/Download/COPG/COPG-20261201-101010.json'"));
+  await assert.rejects(COPG.restoreBackup({file:'../COPG.json'}),/Invalid backup filename/);
 });
 
 test('CPU import is one atomic transaction (cpuinfo 0444 + manifest + custom list)',async()=>{

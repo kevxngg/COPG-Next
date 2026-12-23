@@ -632,4 +632,13 @@ I18N.register('es', {
   rep_cmp_conflicts_new: "Conflictos nuevos: {n}",
   rep_cmp_conflicts_gone: "Conflictos resueltos: {n}",
   rep_cmp_same: "Sin cambios desde la revisión anterior.",
+  pkg_t_ram: "Falsear tamaño de RAM",
+  tw_ram: "RAM informada (GB, 1–32)",
+  info_ram_msg: "La app lee la RAM total que elijas (información de memoria de ActivityManager y /proc/meminfo) y elige su nivel de calidad según ella. La memoria real no cambia. Tamaños habituales: 4, 6, 8, 12, 16, 24 GB. Reinicia la app para aplicarlo.",
+  pkg_t_nothermal: "Ocultar limitación térmica",
+  info_nothermal_msg: "La app siempre ve un dispositivo frío: el estado térmico, el margen y los avisos de limitación indican que no hay limitación, así que no baja los FPS ni los gráficos por su cuenta. El sistema sigue protegiendo el hardware, pero el dispositivo puede calentarse más. Reinicia la app para aplicarlo.",
+  pkg_t_gamemode: "Modo de juego: rendimiento",
+  info_gamemode_msg: "GameManager le dice a la app que funciona en el modo de juego de rendimiento, así que los juegos que lo comprueban pueden desbloquear ajustes más altos. No cambia las frecuencias de CPU ni GPU. Reinicia la app para aplicarlo.",
+  pkg_t_hdr: "Falsear pantalla HDR",
+  info_hdr_msg: "La pantalla le indica a esta app compatibilidad con HDR10 y HLG y una gama de color amplia, así que los juegos pueden ofrecer sus opciones HDR. El panel real no cambia y puede que no muestre el rango extra. Reinicia la app para aplicarlo.",
 });
