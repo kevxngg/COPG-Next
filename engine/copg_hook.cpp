@@ -185,6 +185,7 @@ int Attach(JNIEnv* env, jclass engine) {
 // reads the GPU somewhere new, add a row here, its hooker, and a reading for it in the diagnostic probe.
 // The real driver, extensions and limits are untouched: only the identity strings/IDs change.
 namespace gpu {
+void Copy(char* dst, size_t cap, const char* src);
 constexpr unsigned kGlVendor = 0x1F00, kGlRenderer = 0x1F01, kGlVersion = 0x1F02, kGlslVersion = 0x8B8C;
 constexpr int kEglVersion = 0x3054;
 char vendor[64], renderer[128], vk_name[256], gl_version[128], glsl_version[64], egl_version[64];
@@ -267,8 +268,40 @@ void Patch(Point p, VkProps* v) {
     if (vk_api) v->api = vk_api;
     if (vk_driver) v->driver = vk_driver;
 }
+// vkGetPhysicalDeviceProperties2 also reports the driver in its pNext chain (VkPhysicalDeviceDriverProperties and
+// VkPhysicalDeviceVulkan12Properties share this prefix). A Mali phone posing as an Adreno must not answer "ARM".
+// Only a fake vendor with a known driver identity is rewritten; same-vendor spoofs keep the real driver.
+struct VkDriverPrefix { int32_t s_type; void* next; uint32_t driver_id; char name[256]; char info[256]; };
+constexpr int32_t kVkDriverProps = 1000196000, kVkVulkan12Props = 52;
+void PatchDriver(void* chain, uint32_t real_vendor) {
+    if (!vk_ids || vk_vendor == real_vendor) return;
+    const char* name = nullptr;
+    uint32_t id = 0;
+    if (vk_vendor == 0x5143) { id = 8; name = "Qualcomm Technologies Inc. Adreno Vulkan Driver"; }  // QUALCOMM_PROPRIETARY
+    else if (vk_vendor == 0x13B5) { id = 9; }                                                      // ARM_PROPRIETARY
+    else if (vk_vendor == 0x144D) { id = 21; }                                                     // SAMSUNG_PROPRIETARY
+    else if (vk_vendor == 0x1010) { id = 7; }                                                      // IMAGINATION_PROPRIETARY
+    if (!id) return;
+    for (int guard = 0; chain && guard < 64; guard++) {
+        auto* d = static_cast<VkDriverPrefix*>(chain);
+        if (d->s_type == kVkDriverProps || d->s_type == kVkVulkan12Props) {
+            d->driver_id = id;
+            if (name) { Copy(d->name, sizeof d->name, name); }
+            // The real driverInfo names the real driver build ("v1.r44p1..." on Mali); keep only the fake GL build tag.
+            const char* tag = strstr(gl_version, "V@");
+            Copy(d->info, sizeof d->info, tag ? tag : "");
+        }
+        chain = d->next;
+    }
+}
 template <Point P> void PropsAt(void* dev, VkProps* v) { if (vk_props[P]) vk_props[P](dev, v); Patch(P, v); }
-template <Point P> void Props2At(void* dev, VkProps2* v) { if (vk_props2[P]) vk_props2[P](dev, v); if (v) Patch(P, &v->props); }
+template <Point P> void Props2At(void* dev, VkProps2* v) {
+    if (vk_props2[P]) vk_props2[P](dev, v);
+    if (!v) return;
+    const uint32_t real_vendor = v->props.vendor_id;
+    Patch(P, &v->props);
+    PatchDriver(v->next, real_vendor);
+}
 
 template <typename F> void Remember(F& slot, Proc found) { if (!slot) slot = reinterpret_cast<F>(found); }
 Proc GipaHook(void* instance, const char* name) {
@@ -294,8 +327,11 @@ int hooked = 0;
 //             `autiasp` first, and the original is called through a shim that runs `paciasp` (the trampoline
 //             starts after the pad, and the function's epilogue authenticates LR before returning).
 //   pacibsp or anything unexpected after a pad → not hooked.
+#if defined(__aarch64__)
 constexpr uint32_t kBtiC = 0xd503245f, kBtiJc = 0xd50324df, kPaciasp = 0xd503233f, kPacibsp = 0xd503237f;
+#endif
 }  // namespace gpu
+#if defined(__aarch64__)
 // slot[2*i] = C hooker, slot[2*i+1] = ShadowHook trampoline (original after the pad).
 extern "C" { __attribute__((visibility("hidden"), used)) void* copg_gpu_slots[2 * gpu::kSlots] = {}; }
 #define COPG_PAC_SHIMS(N)                                                                                  \
@@ -319,6 +355,9 @@ static_assert(kSlots == 11, "one COPG_PAC_SHIMS(N) per inline hook point");
 void* const kEnter[kSlots] = {COPG_SHIM_ROW(copg_pac_enter_)};
 void* const kOrig[kSlots] = {COPG_SHIM_ROW(copg_pac_orig_)};
 #undef COPG_SHIM_ROW
+}  // namespace gpu
+#endif
+namespace gpu {
 
 // Hooks `sym` of `lib` at point `p` (also its PAC shim slot). `force` loads a public NDK library if it is
 // not loaded yet; vendor drivers are only hooked when the process already has them (never force-loaded).
@@ -330,17 +369,19 @@ template <typename F> void HookSym(Point p, const char* lib, const char* sym, vo
     auto* target = static_cast<uint32_t*>(xdl_sym(handle, sym, nullptr));
     xdl_close(handle);
     if (!target) { state[p] = kAbsent; return; }
-    const uint32_t first = target[0];
     void* at = target;
     void* entry = hooker;
     bool pac = false;
-    if (first == kBtiC || first == kBtiJc) at = target + 1;
-    else if (first == kPaciasp) { at = target + 1; entry = kEnter[p]; pac = true; }
-    else if (first == kPacibsp) { LOGW("gpu: %s!%s uses B-key PAC, not hooked", lib, sym); state[p] = kFailed; return; }
     // ShadowHook stores the trampoline through `orig_addr` before it patches the target, so the hooker can
     // never run with an empty original. PAC path: the hooker reads `orig`, which points at the shim.
     void** orig_addr = reinterpret_cast<void**>(&orig);
+#if defined(__aarch64__)
+    const uint32_t first = target[0];
+    if (first == kBtiC || first == kBtiJc) at = target + 1;
+    else if (first == kPaciasp) { at = target + 1; entry = kEnter[p]; pac = true; }
+    else if (first == kPacibsp) { LOGW("gpu: %s!%s uses B-key PAC, not hooked", lib, sym); state[p] = kFailed; return; }
     if (pac) { copg_gpu_slots[2 * p] = hooker; orig = reinterpret_cast<F>(kOrig[p]); orig_addr = &copg_gpu_slots[2 * p + 1]; }
+#endif  // arm32 (Thumb/ARM): ShadowHook handles the instruction set from the symbol address itself.
     void* stub = shadowhook_hook_func_addr(at, entry, orig_addr);
     if (!stub) {
         if (pac) orig = nullptr;

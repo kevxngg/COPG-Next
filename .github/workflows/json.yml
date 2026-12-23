@@ -110,8 +110,8 @@ jobs:
             -I src/include src/unified_controller.cpp -o controller_x86_64
 
           echo "Stripping and compressing binaries..."
+          # No UPX: packed executables are a root-detection / antivirus signal and can fail on new Android.
           ${{ env.NDK_PATH }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded controller_*
-          upx --best --lzma -q controller_* 2>/dev/null || echo "UPX optimization skipped for some binaries"
 
           echo "Controller built successfully:"
           ls -lh controller_*
@@ -152,12 +152,15 @@ jobs:
       - name: Build per-app environment runtime
         run: python3 runtime/build.py --sdk "$ANDROID_HOME" --jdk "$JAVA_HOME" --output build/runtime
 
-      - name: Build hook engine from pinned sources (arm64-v8a)
+      - name: Build hook engine from pinned sources (arm64-v8a + armeabi-v7a)
         run: |
           python3 tools/fetch-engine.py
           python3 tools/build-engine.py --ndk "${{ env.NDK_PATH }}" --out build/engine
 
       - name: Prepare module structure
+        env:
+          IN_VERSION: ${{ github.event.inputs.custom_version }}
+          IN_VERSION_CODE: ${{ github.event.inputs.custom_version_code }}
         run: |
           mkdir -p module/zygisk module/webroot module/common
           mkdir -p module/runtime
@@ -168,9 +171,12 @@ jobs:
           cp runtime/NOTICE.md module/runtime/NOTICE.md
           cp -r runtime/third_party module/runtime/third_party
 
-          # Hook engine: loaded only by apps with an engine feature (Widevine). LGPL notice ships with it.
-          mkdir -p module/engine
-          cp build/engine/liblsplant.so build/engine/libcopghook.so module/engine/
+          # Hook engine (engine/<abi>/): loaded only by apps with an engine feature (GPU, DRM, tweaks).
+          # LGPL notice ships with it.
+          for abi in arm64-v8a armeabi-v7a; do
+            mkdir -p module/engine/$abi
+            cp build/engine/$abi/liblsplant.so build/engine/$abi/libcopghook.so module/engine/$abi/
+          done
           cp engine/NOTICE.md engine/sources.json module/engine/
           cp -r engine/licenses module/engine/licenses
 
@@ -193,8 +199,11 @@ jobs:
 
           chmod 755 module/customize.sh module/service.sh module/uninstall.sh module/META-INF/com/google/android/update-binary
 
-          VERSION="${{ github.event.inputs.custom_version || '0.3.0-test1' }}"
-          VERSION_CODE="${{ github.event.inputs.custom_version_code || '6' }}"
+          # Passed through env (not pasted into the script) and validated: an empty or lower
+          # versionCode would look like a downgrade to the root managers.
+          VERSION="$IN_VERSION"; VERSION_CODE="$IN_VERSION_CODE"
+          echo "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$' || { echo "custom_version must look like 0.0.8"; exit 1; }
+          echo "$VERSION_CODE" | grep -Eq '^[0-9]+$' || { echo "custom_version_code is required (e.g. 48)"; exit 1; }
           cat > module/module.prop << EOF
           id=COPG
           name=COPG Next
@@ -214,6 +223,9 @@ jobs:
           VERSION=$(grep "version=" module/module.prop | cut -d'=' -f2)
           ZIP_NAME="COPG-Next-v$VERSION.zip"
           cd module
+          # Checksums of every shipped file, verified by customize.sh before installing.
+          rm -f checksums.sha256
+          find . -type f ! -path './META-INF/*' | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum > checksums.sha256
           zip -r "../$ZIP_NAME" .
           cd ..
           echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
