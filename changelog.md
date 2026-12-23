@@ -11,9 +11,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 *   **Copy settings to another app**, from the ⋮ menu of a package. IMEI, MACs and other exact IDs are never copied.
 *   The **spoof report** also checks the platform and the system files.
 *   **Five more CPUs**, taken from real phones: Snapdragon 8 Gen 2, 8+ Gen 1, 8 Gen 1, 888 and 865. The devices with those chips now turn theirs on by themselves.
-*   **OnePlus 16** device profile (`PYB110`, China): Snapdragon 8 Elite Extreme Gen 6 (`SM8975`), with its photo.
-*   **Snapdragon 8 Elite Extreme Gen 6** CPU model (`SM8975`), so the OnePlus 16 now gets its own CPU too. It is built from the Gen 5 data until a real dump of the chip is published.
-*   **Adreno 850** GPU model. Its OpenGL driver version is not published yet, so the app keeps seeing your real one.
+*   **OnePlus 16** device profile (`PYB110`, China), with its photo. Its CPU and GPU stay off until real data for that chip exists.
 
 ### Fixes
 *   **Snapdragon 8 Elite and 8 Elite Gen 5:** their CPU profiles listed cores that no real phone has. They now come from real phones (6+2 cores, right identifiers and features).
