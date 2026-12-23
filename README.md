@@ -18,6 +18,7 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 <a href="#-install"><img src="https://img.shields.io/badge/⬇_Install-818cf8?style=for-the-badge" alt="Install" /></a>
 <a href="#-features"><img src="https://img.shields.io/badge/🧰_Features-1f2937?style=for-the-badge" alt="Features" /></a>
 <a href="#-webui"><img src="https://img.shields.io/badge/🖥_WebUI-1f2937?style=for-the-badge" alt="WebUI" /></a>
+<a href="https://kevxngg.github.io/copg-next-site/webui/"><img src="https://img.shields.io/badge/📖_Guide-1f2937?style=for-the-badge" alt="WebUI guide" /></a>
 <a href="#-faq"><img src="https://img.shields.io/badge/❓_FAQ-1f2937?style=for-the-badge" alt="FAQ" /></a>
 <a href="https://github.com/kevxngg/COPG-Next/issues"><img src="https://img.shields.io/badge/🐞_Report_a_bug-1f2937?style=for-the-badge" alt="Issues" /></a>
 
@@ -288,20 +289,6 @@ New devices and games are added to this repo over time; the WebUI offers them on
       <br><sub><b>Library</b> · Devices</sub>
     </td>
     <td align="center" width="25%">
-      <img src="docs/screenshots/packages.jpg" alt="Library: Games &amp; apps" />
-      <br><sub><b>Library</b> · Games &amp; apps</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/actions.jpg" alt="⋮ menu: Per-app actions" />
-      <br><sub><b>⋮ menu</b> · Per-app actions</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/editor.jpg" alt="Editor: Per-app profile" />
-      <br><sub><b>Editor</b> · Per-app profile</sub>
-    </td>
-    <td align="center" width="25%">
       <img src="docs/screenshots/hardware.jpg" alt="Hardware: CPU, GPU &amp; RAM" />
       <br><sub><b>Hardware</b> · CPU, GPU &amp; RAM</sub>
     </td>
@@ -309,15 +296,26 @@ New devices and games are added to this repo over time; the WebUI offers them on
       <img src="docs/screenshots/report.jpg" alt="Spoof report: What the app really sees" />
       <br><sub><b>Spoof report</b> · What the app really sees</sub>
     </td>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/settings.jpg" alt="Settings: Theme &amp; tools" />
-      <br><sub><b>Settings</b> · Theme &amp; tools</sub>
-    </td>
   </tr>
 </table>
 </div>
 
-<div align="center"><sub>v0.1.0 on a Redmi Note 13, dark theme with the Indigo accent.</sub></div>
+### 📖 [WebUI guide — every option explained](https://kevxngg.github.io/copg-next-site/webui/)
+
+What each option is for and how it works, in plain words and with more screenshots. The page opens in your browser's language (12 available).
+
+| Section | What you'll find |
+|---|---|
+| [Start here](https://kevxngg.github.io/copg-next-site/webui/#start) | Choosing a device profile, and the Device, CPU Spoof and Block CPU Spoof types |
+| [Hardware](https://kevxngg.github.io/copg-next-site/webui/#hardware) | CPU, GPU, chip in system files, display, HDR, RAM, thermal, game mode |
+| [Identifiers](https://kevxngg.github.io/copg-next-site/webui/#ids) | Android ID, Boot ID, GSF, advertising ID, Widevine, IMEI / IMSI / ICCID, MAC |
+| [SIM, place & network](https://kevxngg.github.io/copg-next-site/webui/#network) | Carrier, location, language and time zone, cell tower, proxy, VPN |
+| [System & app](https://kevxngg.github.io/copg-next-site/webui/#system) | COW Prop Spoof, developer options, mock location, install source, screenshots |
+| [While you play](https://kevxngg.github.io/copg-next-site/webui/#comfort) | Do Not Disturb, brightness, screen on, logging |
+| [The ⋮ menu](https://kevxngg.github.io/copg-next-site/webui/#actions) | Edit, copy settings, relaunch, force stop, clear data, remove |
+| [Spoof report](https://kevxngg.github.io/copg-next-site/webui/#report) | How to read it and compare runs |
+| [Devices](https://kevxngg.github.io/copg-next-site/webui/#devices) | Add, edit, share, import and receive new ones |
+| [Settings](https://kevxngg.github.io/copg-next-site/webui/#settings) | Theme, animation, language, new content, backup, bug report |
 
 ---
 
@@ -356,7 +354,7 @@ The installer shows the phone (model, Android, architecture), the root manager a
 
 ## 🖥️ WebUI
 
-A no-reboot control panel built into the module. On **KernelSU** and **APatch** it opens straight from the manager.
+A no-reboot control panel built into the module. On **KernelSU** and **APatch** it opens straight from the manager. Every option is explained in the [WebUI guide](https://kevxngg.github.io/copg-next-site/webui/).
 
 - 🏠 **Home** — module, Zygisk, root and kernel status, profile count, and a **New content available** card when the repo has something new.
 - 📋 **Library** — devices and packages with search, brand filters and sorting. **Share** a device as a JSON file and **import** it on another phone (serials and Android ID are left out).
