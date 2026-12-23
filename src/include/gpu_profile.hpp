@@ -14,7 +14,14 @@ struct GpuIdentity {
     // Optional driver strings and Vulkan versions (empty / 0 = keep the real value).
     std::string gl_version, glsl_version, egl_version;
     uint32_t vk_api = 0, vk_driver = 0;
+    std::string sysfs_model;                // /sys/class/kgsl/kgsl-3d0/gpu_model, e.g. "Adreno750v2"
 };
+
+constexpr bool validGpuSysfs(std::string_view model) {
+    if (model.empty() || model.size() > 23) return false;
+    for (char c : model) if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return false;
+    return true;
+}
 
 constexpr bool validGpuKey(std::string_view key) {
     if (key.empty() || key.size() > 32) return false;
@@ -81,6 +88,7 @@ inline bool findGpuModel(const std::string& manifest, std::string_view key, GpuI
         if (!text("gl_version", g.gl_version, 127) || !text("glsl_version", g.glsl_version, 63) ||
             !text("egl_version", g.egl_version, 63) || !id("vk_driver_version", g.vk_driver)) return false;
         if (row.contains("vk_api_version") && !(row["vk_api_version"].is_string() && parseVkVersion(row["vk_api_version"].get<std::string>(), g.vk_api))) return false;
+        if (!text("sysfs_model", g.sysfs_model, 23) || (!g.sysfs_model.empty() && !validGpuSysfs(g.sysfs_model))) return false;
         if (g.renderer.empty() && g.vendor.empty()) return false;
         out = g;
         return true;

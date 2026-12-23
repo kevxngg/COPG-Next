@@ -27,6 +27,7 @@
   const RAM_CHOICES = [4, 6, 8, 12, 16, 24, 32], RAM_DEFAULT = '12';
   const TW_SUB = (id, fields) => `<div class="trow-sub trow-sub--stack" id="pf${id}Sub" style="display:none">${fields.join('')}</div>`;
   const TWEAK_ROWS = [
+    TW_ROW('Sysfs', 'pkg_t_sysfs', 'sysfs'),
     TW_ROW('Screen', 'pkg_t_screen', 'screen'),
     TW_SUB('Screen', [TW_FIELD('pfTwRefresh', 'tw_refresh', 'inputmode="numeric" maxlength="3" placeholder="120"'), TW_FIELD('pfTwDpi', 'tw_dpi', 'inputmode="numeric" maxlength="3" placeholder="480"')]),
     TW_ROW('Hdr', 'pkg_t_hdr', 'hdr'),
@@ -694,7 +695,7 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow', 'pfScreenRow', 'pfTelRow', 'pfMacRow', 'pfProxyRow', 'pfHidevpnRow', 'pfAllowssRow', 'pfHdrRow', 'pfRamRow', 'pfNothermalRow', 'pfGamemodeRow'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow', 'pfScreenRow', 'pfTelRow', 'pfMacRow', 'pfProxyRow', 'pfHidevpnRow', 'pfAllowssRow', 'pfHdrRow', 'pfSysfsRow', 'pfRamRow', 'pfNothermalRow', 'pfGamemodeRow'];
   const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm', 'pfGpu', 'pfScreen', 'pfTel', 'pfMac', 'pfProxy', 'pfHidevpn', 'pfAllowss', 'pfHdr', 'pfRam', 'pfNothermal', 'pfGamemode'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
@@ -802,6 +803,7 @@
     nothermal:['pkg_t_nothermal',     'info_nothermal_msg'],
     gamemode: ['pkg_t_gamemode',      'info_gamemode_msg'],
     hdr:      ['pkg_t_hdr',           'info_hdr_msg'],
+    sysfs:    ['pkg_t_sysfs',         'info_sysfs_msg'],
   };
   function openInfo(el, e) {
     e.preventDefault(); e.stopPropagation();    // don't let the row's label toggle the checkbox
@@ -996,7 +998,7 @@
   /* Per-app tweaks: a row's toggle reveals its fields; saving reads only rows that are on. */
   const TW_FIELDS = { Screen: { refresh: 'pfTwRefresh', dpi: 'pfTwDpi' }, Tel: { imei: 'pfTwImei', imsi: 'pfTwImsi', iccid: 'pfTwIccid' },
     Mac: { wifimac: 'pfTwWifimac', btmac: 'pfTwBtmac' }, Proxy: { proxy: 'pfTwProxy' }, Ram: { ram: 'pfTwRam' } };
-  const TW_FLAGS = { Hidevpn: 'hidevpn', Allowss: 'allowss', Nothermal: 'nothermal', Gamemode: 'gamemode', Hdr: 'hdr' };
+  const TW_FLAGS = { Hidevpn: 'hidevpn', Allowss: 'allowss', Nothermal: 'nothermal', Gamemode: 'gamemode', Hdr: 'hdr', Sysfs: 'sysfs' };
   const TW_ID = Object.assign({}, ...Object.values(TW_FIELDS));
   function syncTweaks() {
     for (const row of Object.keys(TW_FIELDS)) $m('#pf' + row + 'Sub').style.display = currentType() === 'device' && $m('#pf' + row).checked ? '' : 'none';

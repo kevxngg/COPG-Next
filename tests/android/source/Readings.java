@@ -28,6 +28,16 @@ final class Readings {
   put(j,"wifi_mac",()->{for(java.net.NetworkInterface i:java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))if(i.getName().startsWith("wlan")&&i.getHardwareAddress()!=null){byte[] b=i.getHardwareAddress();StringBuilder s2=new StringBuilder();for(byte x:b)s2.append(String.format("%02X:",x));return s2.substring(0,s2.length()-1);}return null;});
   put(j,"bt_mac",()->android.bluetooth.BluetoothAdapter.getDefaultAdapter().getAddress());
   put(j,"vpn_transport",()->{android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);android.net.NetworkCapabilities nc=cm.getNetworkCapabilities(cm.getActiveNetwork());return nc==null?null:nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN);});
+  put(j,"ram_total",()->{ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();a.getSystemService(ActivityManager.class).getMemoryInfo(m);return m.totalMem;});
+  put(j,"ram_advertised",()->{ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();a.getSystemService(ActivityManager.class).getMemoryInfo(m);return Build.VERSION.SDK_INT>=34?m.advertisedMem:0;});
+  put(j,"memory_class",()->a.getSystemService(ActivityManager.class).getMemoryClass());
+  put(j,"meminfo",()->{try(BufferedReader r=new BufferedReader(new FileReader("/proc/meminfo"))){return r.readLine();}});
+  put(j,"thermal_status",()->a.getSystemService(PowerManager.class).getCurrentThermalStatus());
+  put(j,"thermal_headroom",()->(double)a.getSystemService(PowerManager.class).getThermalHeadroom(0));
+  put(j,"battery_temp",()->{Intent i=a.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));return i==null?null:i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,-1);});
+  if(Build.VERSION.SDK_INT>=31)put(j,"game_mode",()->a.getSystemService(android.app.GameManager.class).getGameMode());
+  put(j,"hdr_types",()->{android.view.Display.HdrCapabilities h=d.getHdrCapabilities();return h==null?null:new JSONArray(h.getSupportedHdrTypes());});
+  put(j,"wide_color",()->d.isWideColorGamut());put(j,"hdr_display",()->d.isHdr());
   put(j,"proxy",()->System.getProperty("http.proxyHost")+":"+System.getProperty("http.proxyPort"));
   return j;
  }
@@ -38,6 +48,7 @@ final class Readings {
   put(j,"resources",()->c.getResources().getConfiguration().getLocales().toLanguageTags());put(j,"system_resources",()->Resources.getSystem().getConfiguration().getLocales().toLanguageTags());put(j,"timezone",()->TimeZone.getDefault().getID());put(j,"zone_id",()->ZoneId.systemDefault().getId());
   if(Build.VERSION.SDK_INT>=33){put(j,"locale_manager_system",()->c.getSystemService(LocaleManager.class).getSystemLocales().toLanguageTags());put(j,"locale_manager_app",()->c.getSystemService(LocaleManager.class).getApplicationLocales().toLanguageTags());}
   put(j,"model",()->Build.MODEL);put(j,"product",()->Build.PRODUCT);put(j,"device",()->Build.DEVICE);
+  put(j,"board",()->Build.BOARD);put(j,"hardware",()->Build.HARDWARE);put(j,"manufacturer",()->Build.MANUFACTURER);put(j,"fingerprint",()->Build.FINGERPRINT);put(j,"build_id",()->Build.ID);put(j,"display",()->Build.DISPLAY);put(j,"incremental",()->Build.VERSION.INCREMENTAL);put(j,"security_patch",()->Build.VERSION.SECURITY_PATCH);if(Build.VERSION.SDK_INT>=31){put(j,"soc_model",()->Build.SOC_MODEL);put(j,"soc_manufacturer",()->Build.SOC_MANUFACTURER);}
   put(j,"base_os",()->Build.VERSION.BASE_OS);put(j,"sku",()->Build.SKU);put(j,"odm_sku",()->Build.ODM_SKU);put(j,"radio",()->Build.RADIO);
   put(j,"android_id",()->Settings.Secure.getString(c.getContentResolver(),Settings.Secure.ANDROID_ID));
   put(j,"prop_board",()->NativeReadings.property("ro.product.board"));

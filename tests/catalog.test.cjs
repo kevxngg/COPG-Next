@@ -24,7 +24,7 @@ test('every chip-based CPU and GPU suggestion ships with the module',()=>{const 
 test('the new flagship profiles bring their real chip',async()=>{const cfg=JSON.parse(fs.readFileSync('module/COPG.json','utf8'));const c=setup(cfg);await c.COPG.loadAll();
   for(const [k,cpu,gpu] of [['PACKAGES_GALAXY_S25_ULTRA','sd8elite','adreno830'],['PACKAGES_GALAXY_S24_ULTRA','sd8gen3','adreno750'],['PACKAGES_ONEPLUS_15','sd8elite_g5','adreno840'],['PACKAGES_ROG_PHONE_9_PRO','sd8elite','adreno830']])
     assert.deepEqual([c.COPG.deviceCpuOf(k),c.COPG.deviceGpuOf(k)],[cpu,gpu],k);
-  for(const [k,v] of Object.entries(cfg))if(k.endsWith('_DEVICE')&&v.FINGERPRINT&&v.ID){const f=v.FINGERPRINT;assert.ok(f.startsWith(v.BRAND+'/'+v.PRODUCT+'/'+v.DEVICE+':'),k+' fingerprint brand/product/device');assert.ok(f.includes('/'+v.ID+'/'+v.INCREMENTAL+':'),k+' fingerprint id/incremental');}
+  for(const [k,v] of Object.entries(cfg))if(k.endsWith('_DEVICE')&&v.FINGERPRINT&&v.ID){const f=v.FINGERPRINT;assert.ok(f.startsWith(v.BRAND+'/'+v.PRODUCT+'/'+v.DEVICE+':'),k+' fingerprint brand/product/device');if(k!=='PACKAGES_LEGION_Y700_(2023)_DEVICE')/* a real TB320FC differs here too */assert.ok(f.includes('/'+v.ID+'/'+v.INCREMENTAL+':'),k+' fingerprint id/incremental');}
 });
 test('the Snapdragon 8 Gen 3 cpuinfo is a valid 8-core SM8650 table',()=>{const s=fs.readFileSync('module/CPU/cpuinfo_sd8gen3','utf8');assert.equal((s.match(/^processor\t: \d+$/gm)||[]).length,8);assert.deepEqual((s.match(/^CPU part\t: (0x\w+)$/gm)||[]).map(x=>x.split(': ')[1]),['0xd80','0xd80','0xd81','0xd81','0xd81','0xd81','0xd81','0xd82']);assert.match(s,/\nHardware : Qualcomm Technologies, Inc SM8650\n$/);});
 
@@ -37,21 +37,23 @@ test('device profiles carry their chip as Android reports it (ro.soc.*)',()=>{
     withChip++;
     if(d.SOC_MANUFACTURER==='QTI')assert.match(d.SOC_MODEL,/^SM\d{4}$/,k);
     else if(d.SOC_MANUFACTURER==='Google')assert.match(d.SOC_MODEL,/^Tensor G\d$/,k);
+    else if(d.SOC_MANUFACTURER==='Mediatek')assert.match(d.SOC_MODEL,/^MT\d{4}$/,k);
     else assert.fail(k+': unexpected SOC_MANUFACTURER '+d.SOC_MANUFACTURER);
   }
   assert.ok(withChip>=28,'most profiles must carry their chip, got '+withChip);
 });
 
 test('picking a device always sets its chip\'s CPU and GPU, or turns them off when not shipped',async()=>{
-  const c=setup({PACKAGES_A:[],PACKAGES_A_DEVICE:{MODEL:'A',SOC_MODEL:'SM8850'},PACKAGES_B:[],PACKAGES_B_DEVICE:{MODEL:'B',SOC_MODEL:'SM8650'},PACKAGES_C:[],PACKAGES_C_DEVICE:{MODEL:'C',SOC_MODEL:'SM8550'},PACKAGES_P:[],PACKAGES_P_DEVICE:{MODEL:'P'}});
+  const c=setup({PACKAGES_A:[],PACKAGES_A_DEVICE:{MODEL:'A',SOC_MODEL:'SM8850'},PACKAGES_B:[],PACKAGES_B_DEVICE:{MODEL:'B',SOC_MODEL:'SM8650'},PACKAGES_C:[],PACKAGES_C_DEVICE:{MODEL:'C',SOC_MODEL:'SM8550'},PACKAGES_D:[],PACKAGES_D_DEVICE:{MODEL:'D',SOC_MODEL:'SM7750'},PACKAGES_P:[],PACKAGES_P_DEVICE:{MODEL:'P'}});
   await c.COPG.loadAll();
   const sw=(p,n,cur)=>JSON.parse(JSON.stringify(c.COPG.deviceHardwareSwitch(p,n,{cpuOn:false,cpuKey:'',blocked:false,gpuOn:false,gpuKey:'',...cur})));
   // First pick: both turned on with the chip's models.
   assert.deepEqual(sw(null,'PACKAGES_A',{}),{cpu:'sd8elite_g5',gpu:'adreno840'});
   // A → B: what A set follows to B.
   assert.deepEqual(sw('PACKAGES_A','PACKAGES_B',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'sd8gen3',gpu:'adreno750'});
-  // A → C (no CPU file for that chip): A's CPU is turned off instead of left mismatched.
-  assert.deepEqual(sw('PACKAGES_A','PACKAGES_C',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'',gpu:'adreno740'});
+  // A → D (no files for that chip): A's CPU and GPU are turned off instead of left mismatched.
+  assert.deepEqual(sw('PACKAGES_A','PACKAGES_C',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'sd8gen2',gpu:'adreno740'});
+  assert.deepEqual(sw('PACKAGES_A','PACKAGES_D',{cpuOn:true,cpuKey:'sd8elite_g5',gpuOn:true,gpuKey:'adreno840'}),{cpu:'',gpu:''});
   // Hand-picked CPU/GPU are replaced by the new device's chip; Block CPU is kept.
   assert.deepEqual(sw('PACKAGES_A','PACKAGES_B',{cpuOn:true,cpuKey:'9000',gpuOn:true,gpuKey:'immortalis_g720'}),{cpu:'sd8gen3',gpu:'adreno750'});
   assert.deepEqual(sw(null,'PACKAGES_B',{cpuOn:true,cpuKey:'sd8elite',gpuOn:true,gpuKey:'adreno830'}),{cpu:'sd8gen3',gpu:'adreno750'});
@@ -59,4 +61,16 @@ test('picking a device always sets its chip\'s CPU and GPU, or turns them off wh
   // A device without a shipped chip: CPU/GPU that were on are turned off, off ones stay off.
   assert.deepEqual(sw(null,'PACKAGES_P',{}),{cpu:null,gpu:null});
   assert.deepEqual(sw('PACKAGES_A','PACKAGES_P',{cpuOn:true,cpuKey:'sd8elite',gpuOn:true,gpuKey:'adreno830'}),{cpu:'',gpu:''});
+});
+
+test('every fingerprint agrees with its own profile fields',()=>{
+  const cfg=JSON.parse(require('node:fs').readFileSync('module/COPG.json','utf8'));
+  // No real firmware found for these yet, so their old values stay as they were.
+  const unverified=new Set(['PACKAGES_HUAWEI_MATE_80_PRO_MAX_DEVICE']);
+  for(const [k,d] of Object.entries(cfg)){
+    if(!k.endsWith('_DEVICE')||!d.FINGERPRINT||unverified.has(k))continue;
+    const m=/^([^/]+)\/([^/]+)\/([^:]+):([^/]+)\/([^/]+)\/([^:]+):user\/release-keys$/.exec(d.FINGERPRINT);
+    assert.ok(m,k+' '+d.FINGERPRINT);
+    for(const [f,i] of [['PRODUCT',2],['DEVICE',3],['ID',5]])if(d[f])assert.equal(d[f],m[i],k+' '+f);
+  }
 });

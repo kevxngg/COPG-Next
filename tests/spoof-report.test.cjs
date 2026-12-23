@@ -80,7 +80,7 @@ test('spoof report: no COPG log points at Zygisk; a disabled module is a conflic
 test('spoof report only checks what the entry asks for',()=>{
   const r=R.evaluate(R.parse(out(LOG.slice(0,2))),{pkg:PKG,device:false,cpu:'',gpu:'',java:false});
   assert.deepEqual(r.rows.map(x=>x.key),['loaded']);
-  assert.deepEqual(R.expectationOf({clean:PKG,type:'device',deviceKey:'PACKAGES_X',with_cpu:true,cpuModel:'',gpuModel:'adreno840',tweaks:{refresh:'185'}}),{pkg:PKG,device:true,cpu:'default',gpu:'adreno840',java:true,groups:['tweak.refresh']});
+  assert.deepEqual(R.expectationOf({clean:PKG,type:'device',deviceKey:'PACKAGES_X',with_cpu:true,cpuModel:'',gpuModel:'adreno840',tweaks:{refresh:'185'}}),{pkg:PKG,device:true,cpu:'default',gpu:'adreno840',java:true,groups:['tweak.refresh'],files:false});
 });
 
 test('every spoof report string exists in all languages',()=>{
@@ -228,4 +228,17 @@ test('spoof report: ram, thermal, game mode and HDR tweaks are Java runtime grou
  // The final "status mask=…" summary and other info lines are not runtime errors.
  const java = byKey(R.evaluate(R.parse(out([...log, V('deoptimized 2/2 a.B.c')])), { ...expect, groups: ['tweak.ram', 'tweak.hdr'] })).java;
  assert.ok(!java.detail.some(d => d.k === 'rep_java_errors'), JSON.stringify(java));
+});
+
+test('spoof report: private system files (sysfs, ram) get their own row',()=>{
+  const e={...expect,files:true},sys=(a,b)=>`I/COPGModule(  901): [SYS] ${a} of ${b} system files match the profile`;
+  assert.equal(byKey(R.evaluate(R.parse(out([...LOG,sys(15,15)])),e)).files.status,'ok');
+  const some=byKey(R.evaluate(R.parse(out([...LOG,sys(3,15)])),e)).files;
+  assert.equal(some.status,'warn');assert.deepEqual(some.detail,[{k:'rep_files',v:{n:3,total:15}}]);
+  assert.equal(byKey(R.evaluate(R.parse(out(LOG)),e)).files.detail[0].k,'rep_files_none');
+  assert.equal(byKey(R.evaluate(R.parse(out(LOG)),expect)).files,undefined);
+  const base={clean:PKG,type:'device',deviceKey:'PACKAGES_X'};
+  assert.equal(R.expectationOf({...base,tweaks:{ram:'12'}}).files,true);
+  assert.equal(R.expectationOf({...base,with_cpu:true,tweaks:{sysfs:true}}).files,true);
+  assert.equal(R.expectationOf({...base,tweaks:{sysfs:true}}).files,false);   // nothing chosen to show
 });

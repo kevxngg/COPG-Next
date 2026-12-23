@@ -25,12 +25,12 @@
 namespace copg {
 constexpr size_t cpuStateSize=4096;
 constexpr int cpuPending=1;
-constexpr uint32_t cpuProtocol=0x43505533;
+constexpr uint32_t cpuProtocol=0x43505535;
 // One private-namespace request can carry a CPU profile, a boot ID, or both.
-constexpr uint32_t nsCpu=1,nsBoot=2;
+constexpr uint32_t nsCpu=1,nsBoot=2,nsSys=4,nsMem=8;
 enum BootMode {bootNone=0,bootStable=1,bootChurn=2,bootFixed=3};
 enum CpuPhase {cpuPrepare=0,cpuWait=1,cpuNamespace=2,cpuSetns=3,cpuPropagation=4,cpuBind=5,cpuDone=6,cpuProfile=7,cpuBoot=8};
-struct CpuSharedState {int ready;int result;int phase;};
+struct CpuSharedState {int ready;int result;int phase;int sysDone;int sysTotal;};
 inline const char* cpuPhaseName(int phase){
     switch(phase){
         case cpuPrepare:return "prepare";case cpuWait:return "wait";case cpuNamespace:return "ns";
@@ -49,6 +49,8 @@ struct CpuNamespaceRequest {
     char boot_mode;
     char boot_id[37];
     char package[256];
+    char gpu[24];      // kgsl gpu_model text, only with nsSys
+    uint32_t ram_gb;   // /proc/meminfo total, only with nsMem
 };
 constexpr bool validBootUuid(std::string_view v){
     if(v.size()!=36)return false;
@@ -79,14 +81,91 @@ inline int64_t cpuNowMs(){timespec now{};if(clock_gettime(CLOCK_MONOTONIC,&now))
 inline bool cpuPrivateNamespace(uint64_t target,uint64_t inherited,uint64_t companion,uint64_t init){
     return target&&inherited&&companion&&init&&target!=inherited&&target!=companion&&target!=init;
 }
+// ── /sys: the values an app can read there that name the real chip ──
+constexpr int sysMaxCpus=16,sysMaxItems=64;
+constexpr bool validSysText(std::string_view v){
+    if(v.empty()||v.size()>23)return false;
+    for(char c:v)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')))return false;
+    return true;
+}
+// soc_id (Qualcomm only, 0 = none) and per-core cpuinfo_max_freq (kHz) read on real phones; a chip without a row keeps the real ones.
+struct SysChip{std::string_view key;int soc_id;int cores;uint32_t khz[sysMaxCpus];};
+inline constexpr SysChip sysChips[]={
+    {"sd865",356,8,{1804800,1804800,1804800,1804800,2419200,2419200,2419200,2841600}},
+    {"sd888",439,8,{1804800,1804800,1804800,1804800,2419200,2419200,2419200,2841600}},
+    {"sd8gen1",457,8,{1785600,1785600,1785600,1785600,2496000,2496000,2496000,2995200}},
+    {"sd8plusgen1",530,8,{2016000,2016000,2016000,2016000,2745600,2745600,2745600,3187200}},
+    {"sd8gen2",519,8,{2016000,2016000,2016000,2803200,2803200,2803200,2803200,3187200}},
+    {"sd8gen3",557,8,{2265600,2265600,3148800,3148800,3148800,2956800,2956800,3302400}},
+    {"sd8elite",618,8,{3532800,3532800,3532800,3532800,3532800,3532800,4320000,4320000}},
+    {"sd8elite_g5",660,8,{3628800,3628800,3628800,3628800,3628800,3628800,4608000,4608000}},
+    {"tensor_g5",0,8,{2246000,2246000,3052000,3052000,3052000,3052000,3052000,3782000}},
+    {"dimensity8350",0,8,{2200000,2200000,2200000,2200000,3200000,3200000,3200000,3350000}},
+    {"dimensity9400plus",0,8,{2400000,2400000,2400000,2400000,3300000,3300000,3300000,3730000}},
+};
+constexpr const SysChip* findSysChip(std::string_view key){
+    for(const auto& chip:sysChips)if(chip.key==key)return &chip;
+    return nullptr;
+}
+// MIDR_EL1 of each core of a /proc/cpuinfo text, so /sys names the same cores. Returns the core count.
+inline int sysMidrs(std::string_view text,uint32_t out[sysMaxCpus]){
+    int count=0;uint32_t impl=0,variant=0,part=0;unsigned seen=0;
+    for(size_t pos=0;pos<text.size();){
+        size_t end=text.find('\n',pos);if(end==std::string_view::npos)end=text.size();
+        const std::string_view line=text.substr(pos,end-pos);pos=end+1;
+        const size_t colon=line.find(':');if(colon==std::string_view::npos)continue;
+        std::string_view name=line.substr(0,colon);
+        while(!name.empty()&&(name.back()==' '||name.back()=='\t'))name.remove_suffix(1);
+        if(name=="processor"){seen=0;continue;}
+        uint32_t value=0;bool digits=false,hex=false;
+        for(size_t i=colon+1;i<line.size();i++){
+            const char c=line[i];
+            if(c=='x'&&!hex){hex=true;value=0;continue;}
+            const int d=c>='0'&&c<='9'?c-'0':hex&&c>='a'&&c<='f'?c-'a'+10:-1;
+            if(d<0)continue;
+            value=value*(hex?16u:10u)+static_cast<uint32_t>(d);digits=true;
+        }
+        if(!digits)continue;
+        if(name=="CPU implementer"){impl=value&0xff;seen|=1;}
+        else if(name=="CPU variant"){variant=value&0xf;seen|=2;}
+        else if(name=="CPU part"){part=value&0xfff;seen|=4;}
+        else if(name=="CPU revision"&&seen==7&&count<sysMaxCpus){out[count++]=impl<<24|variant<<20|0xfu<<16|part<<4|(value&0xf);seen=0;}
+    }
+    return count;
+}
+// Last CPU of a related_cpus list ("4 5 6 7"): a cluster takes the clock the chosen chip has at that core.
+constexpr int sysLastCpu(std::string_view list){
+    int last=-1,value=0;bool digit=false;
+    for(char c:list){if(c>='0'&&c<='9'){value=value*10+(c-'0');digit=true;if(value>255)return -1;}else if(digit){last=value;value=0;digit=false;}}
+    return digit?value:last;
+}
+// Kernel total of a phone sold with that much memory: the kernel keeps the rest.
+// AppTweaks.java uses the same formula, so both reads agree to the byte.
+constexpr uint64_t ramTotalKb(uint32_t gb){return uint64_t(gb)*1024*1024*94/100;}
+// Same text with another MemTotal, keeping the kernel's column width. Returns 0 when there is no MemTotal.
+inline size_t memInfoWithTotal(std::string_view text,uint64_t total_kb,char* out,size_t capacity){
+    constexpr std::string_view name="MemTotal:";
+    const size_t at=text.find(name);if(at!=0&&(at==std::string_view::npos||text[at-1]!='\n'))return 0;
+    size_t end=text.find('\n',at);if(end==std::string_view::npos)return 0;
+    char line[48];const int length=snprintf(line,sizeof(line),"MemTotal:       %8llu kB",static_cast<unsigned long long>(total_kb));
+    if(length<=0||at+length+(text.size()-end)>capacity)return 0;
+    memcpy(out,text.data(),at);memcpy(out+at,line,length);memcpy(out+at+length,text.data()+end,text.size()-end);
+    return at+length+(text.size()-end);
+}
+struct SysItem{char source[96];char target[96];bool once;};   // once: written for this launch, removed after the bind
+struct SysPlan{int count;SysItem item[sysMaxItems];};
+
 inline bool validCpuRequest(const CpuNamespaceRequest& request,const ucred& sender){
-    const bool cpu=request.options&nsCpu,boot=request.options&nsBoot;
+    const bool cpu=request.options&nsCpu,boot=request.options&nsBoot,sys=request.options&nsSys,mem=request.options&nsMem;
     // inherited_namespace 0: the app could not stat its own namespace (e.g. a mount-hiding module
     // denies it); the receiver then reads it from the verified sender's /proc entry instead.
-    if(request.protocol!=cpuProtocol||(request.options&~(nsCpu|nsBoot))||!(cpu||boot)||
+    if(request.protocol!=cpuProtocol||(request.options&~(nsCpu|nsBoot|nsSys|nsMem))||!(cpu||boot||sys||mem)||
        request.target_pid<=1||request.target_pid!=sender.pid||sender.uid!=0||
        request.target_uid<10000||request.target_uid>0x7fffffff)return false;
     if(!memchr(request.key,0,sizeof(request.key))||!memchr(request.boot_id,0,sizeof(request.boot_id))||!memchr(request.package,0,sizeof(request.package)))return false;
+    if(!memchr(request.gpu,0,sizeof(request.gpu)))return false;
+    if(mem?request.ram_gb<1||request.ram_gb>32:request.ram_gb!=0)return false;
+    if(sys?(request.gpu[0]?!validSysText(request.gpu):!cpu):request.gpu[0]!=0)return false;
     if(cpu?!validCpuKey(request.key):request.key[0]!=0)return false;
     if(request.package[0]&&!validAppPackage(request.package))return false;
     if(!boot)return request.boot_mode==bootNone&&!request.boot_id[0];
@@ -187,7 +266,7 @@ inline void cpuCloseOthers(int keepA,int keepB,int keepC,int keepD,unsigned limi
 }
 inline void cpuNamespaceWorker(const CpuNamespaceRequest& request,CpuSharedState* state,
                                int task,int pidfd,int profile,uint64_t companion,uint64_t init,
-                               const char* profilePath,int boot,const char* bootPath,unsigned fdLimit){
+                               const char* profilePath,int boot,const char* bootPath,unsigned fdLimit,const SysPlan& plan){
     cpuCloseOthers(task,pidfd,profile,boot,fdLimit);
     cpuStore(&state->phase,cpuWait);
     int result=-ETIMEDOUT;const int64_t start=cpuNowMs();
@@ -235,12 +314,24 @@ inline void cpuNamespaceWorker(const CpuNamespaceRequest& request,CpuSharedState
                 cpuStore(&state->phase,cpuBoot);
                 if(mount(bootSource,"/proc/sys/kernel/random/boot_id",nullptr,MS_BIND,nullptr)){result=-errno;break;}
             }
+            // Optional extras: one that fails keeps its real value and never undoes the CPU or boot ID.
+            if(plan.count){
+                const bool sysPrivate=mount(nullptr,"/sys",nullptr,MS_PRIVATE,nullptr)==0;int done=0;
+                for(int i=0;i<plan.count;i++){
+                    if(!sysPrivate&&memcmp(plan.item[i].target,"/sys/",5)==0)continue;
+                    int file=open(plan.item[i].source,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);if(file<0)continue;
+                    char from[64];if(cpuFdPath(file,from,sizeof(from))&&mount(from,plan.item[i].target,nullptr,MS_BIND,nullptr)==0)done++;
+                    close(file);
+                }
+                cpuStore(&state->sysDone,done);
+            }
             cpuStore(&state->phase,cpuDone);
             break;
         }
         pollfd wait{pidfd,POLLIN,0};poll(&wait,1,10);
     }
-    // The mount keeps the boot ID inode alive; no per-launch file is left behind.
+    // The mount keeps the inodes alive; no per-launch file is left behind.
+    for(int i=0;i<plan.count;i++)if(plan.item[i].once)unlink(plan.item[i].source);
     if(bootPath)unlink(bootPath);
     cpuStore(&state->result,result);_exit(result==0?0:1);
 }
@@ -281,6 +372,63 @@ inline int cpuBootFile(const CpuNamespaceRequest& request,pid_t pid,char* path,s
     if(!ok){const int err=errno?errno:EIO;close(fd);unlink(path);return -err;}
     return fd;
 }
+inline size_t sysRead(const char* path,char* out,size_t capacity){
+    int fd=open(path,O_RDONLY|O_CLOEXEC);if(fd<0)return 0;
+    size_t size=0;ssize_t n;while(size+1<capacity&&(n=read(fd,out+size,capacity-1-size))>0)size+=static_cast<size_t>(n);
+    close(fd);out[size]=0;return size;
+}
+// Adds "<target> reads <value>" to the plan. Source files are shared, read-only and named after their value.
+inline void sysAdd(SysPlan& plan,const char* value,const char* target){
+    if(plan.count>=sysMaxItems||access(target,F_OK)!=0)return;
+    static const char dir[]="/data/adb/modules/COPG/runtime/sysfs",context[]="u:object_r:system_file:s0";
+    if(mkdir(dir,0755)==0)setxattr(dir,"security.selinux",context,sizeof(context),0);
+    SysItem& item=plan.item[plan.count];item.once=false;
+    if(snprintf(item.source,sizeof(item.source),"%s/%s",dir,value)>=static_cast<int>(sizeof(item.source))||
+       snprintf(item.target,sizeof(item.target),"%s",target)>=static_cast<int>(sizeof(item.target)))return;
+    char want[40],have[40];const int length=snprintf(want,sizeof(want),"%s\n",value);if(length<=1||length>=static_cast<int>(sizeof(want)))return;
+    if(sysRead(item.source,have,sizeof(have))!=static_cast<size_t>(length)||memcmp(have,want,length)!=0){
+        // Written aside and renamed, so an app starting at the same time never binds a half-written file.
+        char temp[112];snprintf(temp,sizeof(temp),"%s.%d",item.source,static_cast<int>(gettid()));unlink(temp);
+        int fd=open(temp,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0444);if(fd<0)return;
+        const bool ok=write(fd,want,length)==length&&fchmod(fd,0444)==0&&fsetxattr(fd,"security.selinux",context,sizeof(context),0)==0;
+        close(fd);if(!ok||rename(temp,item.source)!=0){unlink(temp);return;}
+    }
+    plan.count++;
+}
+// The other lines are the phone's real ones at launch, so free memory is never overstated.
+inline void memPlan(uint32_t gb,pid_t pid,SysPlan& plan){
+    if(plan.count>=sysMaxItems)return;
+    static const char context[]="u:object_r:system_file:s0";
+    char real[8192],text[8192+64];const size_t length=memInfoWithTotal(std::string_view(real,sysRead("/proc/meminfo",real,sizeof(real))),ramTotalKb(gb),text,sizeof(text));
+    if(!length)return;
+    SysItem& item=plan.item[plan.count];
+    snprintf(item.source,sizeof(item.source),"/data/adb/modules/COPG/runtime/meminfo-%d",static_cast<int>(pid));snprintf(item.target,sizeof(item.target),"/proc/meminfo");
+    unlink(item.source);int fd=open(item.source,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0444);if(fd<0)return;
+    const bool ok=write(fd,text,length)==static_cast<ssize_t>(length)&&fsetxattr(fd,"security.selinux",context,sizeof(context),0)==0;close(fd);
+    if(!ok){unlink(item.source);return;}
+    item.once=true;plan.count++;
+}
+inline void sysPlan(const CpuNamespaceRequest& request,const char* profilePath,SysPlan& plan){
+    char value[32],path[96];
+    if(request.gpu[0])sysAdd(plan,request.gpu,"/sys/class/kgsl/kgsl-3d0/gpu_model");
+    if(!(request.options&nsCpu))return;
+    static thread_local char text[65536];uint32_t midr[sysMaxCpus];
+    const int cores=sysMidrs(std::string_view(text,sysRead(profilePath,text,sizeof(text))),midr);
+    for(int i=0;i<cores;i++){
+        snprintf(value,sizeof(value),"0x%016x",midr[i]);
+        snprintf(path,sizeof(path),"/sys/devices/system/cpu/cpu%d/regs/identification/midr_el1",i);sysAdd(plan,value,path);
+    }
+    const SysChip* chip=findSysChip(request.key);if(!chip)return;
+    if(chip->soc_id){snprintf(value,sizeof(value),"%d",chip->soc_id);sysAdd(plan,value,"/sys/devices/soc0/soc_id");}
+    for(int policy=0;policy<sysMaxCpus;policy++){
+        char list[128];snprintf(path,sizeof(path),"/sys/devices/system/cpu/cpufreq/policy%d/related_cpus",policy);
+        const int last=sysLastCpu(std::string_view(list,sysRead(path,list,sizeof(list))));if(last<0)continue;
+        snprintf(value,sizeof(value),"%u",chip->khz[last<chip->cores?last:chip->cores-1]);
+        for(const char* file:{"cpuinfo_max_freq","scaling_max_freq"}){
+            snprintf(path,sizeof(path),"/sys/devices/system/cpu/cpufreq/policy%d/%s",policy,file);sysAdd(plan,value,path);
+        }
+    }
+}
 // Receiver enables credentials before announcing readiness: never trust SO_PEERCRED of a brokered socket.
 inline int receiveCpuNamespace(int socket){
     int enabled=1;if(setsockopt(socket,SOL_SOCKET,SO_PASSCRED,&enabled,sizeof(enabled)))return -errno;
@@ -297,7 +445,7 @@ inline int receiveCpuNamespace(int socket){
             for(size_t i=0;i<n;i++){int descriptor;memcpy(&descriptor,CMSG_DATA(c)+i*sizeof(int),sizeof(int));if(rights++==0)shared=descriptor;else close(descriptor);}
         }else if(c->cmsg_type==SCM_CREDENTIALS&&c->cmsg_len==CMSG_LEN(sizeof(ucred))){memcpy(&sender,CMSG_DATA(c),sizeof(sender));credentials++;}
     }
-    int result=-EINVAL,task=-1,pidfd=-1,profile=-1,boot=-1;CpuSharedState* state=nullptr;char bootPath[96]{};
+    int result=-EINVAL,task=-1,pidfd=-1,profile=-1,boot=-1;CpuSharedState* state=nullptr;char bootPath[96]{};const SysPlan* planned=nullptr;
     do{
         if(received!=sizeof(request)||(msg.msg_flags&(MSG_CTRUNC|MSG_TRUNC))||rights!=1||credentials!=1)break;
         if(!validCpuRequest(request,sender)){result=-EPERM;break;}
@@ -323,12 +471,16 @@ inline int receiveCpuNamespace(int socket){
             profile=open(path,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);if(profile<0){result=-errno;break;}
             if(fstat(profile,&file)||!S_ISREG(file.st_mode)||file.st_size<=0||file.st_size>262144)break;
         }
+        static thread_local SysPlan plan;plan.count=0;
+        if(request.options&nsSys)sysPlan(request,path,plan);
+        if(request.options&nsMem)memPlan(request.ram_gb,sender.pid,plan);
+        cpuStore(&state->sysTotal,plan.count);planned=&plan;
         rlimit limit{};if(getrlimit(RLIMIT_NOFILE,&limit)||limit.rlim_cur>1048576){result=-E2BIG;break;}
         if(request.options&nsBoot){boot=cpuBootFile(request,sender.pid,bootPath,sizeof(bootPath));if(boot<0){result=boot;boot=-1;bootPath[0]=0;break;}}
         pid_t child=cpuFork();
         if(child==0){
             pid_t worker=cpuFork();if(worker<0)_exit(1);if(worker>0)_exit(0);
-            cpuNamespaceWorker(request,state,task,pidfd,profile,current.st_ino,init.st_ino,path,boot,boot>=0?bootPath:nullptr,static_cast<unsigned>(limit.rlim_cur));
+            cpuNamespaceWorker(request,state,task,pidfd,profile,current.st_ino,init.st_ino,path,boot,boot>=0?bootPath:nullptr,static_cast<unsigned>(limit.rlim_cur),plan);
         }
         if(child<0){result=-errno;break;}
         int status=0;pid_t waited;do{waited=waitpid(child,&status,0);}while(waited<0&&errno==EINTR);
@@ -336,6 +488,7 @@ inline int receiveCpuNamespace(int socket){
         if(waited==child&&WIFEXITED(status)&&WEXITSTATUS(status)==0){result=0;bootPath[0]=0;}else result=-ECHILD;
     }while(false);
     if(result!=0&&state)cpuStore(&state->result,result);
+    if(result!=0&&planned)for(int i=0;i<planned->count;i++)if(planned->item[i].once)unlink(planned->item[i].source);
     if(state)munmap(state,cpuStateSize);
     if(profile>=0)close(profile);
     if(boot>=0)close(boot);
@@ -345,12 +498,14 @@ inline int receiveCpuNamespace(int socket){
     if(shared>=0)close(shared);
     return result;
 }
-inline bool sendCpuNamespace(int socket,int shared,uint32_t options,std::string_view key,int bootMode,std::string_view bootId,std::string_view package,uint64_t inherited,uid_t uid){
+inline bool sendCpuNamespace(int socket,int shared,uint32_t options,std::string_view key,int bootMode,std::string_view bootId,std::string_view package,uint64_t inherited,uid_t uid,std::string_view gpu={},uint32_t ram=0){
     if((options&nsCpu)&&!validCpuKey(key))return false;
-    if(key.size()>40||bootId.size()>36||package.size()>255)return false;
+    if(key.size()>40||bootId.size()>36||package.size()>255||gpu.size()>23)return false;
     char ready=0;if(recv(socket,&ready,1,MSG_WAITALL)!=1||ready!='C')return false;
     CpuNamespaceRequest request{};request.protocol=cpuProtocol;request.options=options;request.target_uid=uid;request.target_pid=getpid();request.inherited_namespace=inherited;
     if(options&nsCpu)memcpy(request.key,key.data(),key.size());
+    if(options&nsMem)request.ram_gb=ram;
+    if(options&nsSys)memcpy(request.gpu,gpu.data(),gpu.size());
     if(options&nsBoot){request.boot_mode=static_cast<char>(bootMode);memcpy(request.boot_id,bootId.data(),bootId.size());memcpy(request.package,package.data(),package.size());}
     alignas(cmsghdr) char control[CMSG_SPACE(sizeof(int))+CMSG_SPACE(sizeof(ucred))]{};
     iovec io{&request,sizeof(request)};msghdr msg{};msg.msg_iov=&io;msg.msg_iovlen=1;msg.msg_control=control;msg.msg_controllen=sizeof(control);
@@ -359,7 +514,7 @@ inline bool sendCpuNamespace(int socket,int shared,uint32_t options,std::string_
     return sendmsg(socket,&msg,MSG_NOSIGNAL)==sizeof(request);
 }
 // mmap survives Zygote FD sanitation; neither socket nor memfd is retained into the app.
-inline CpuSharedState* prepareCpuNamespace(int socket,uint32_t options,std::string_view key,int bootMode,std::string_view bootId,std::string_view package,uint64_t inherited,uid_t uid,int& result){
+inline CpuSharedState* prepareCpuNamespace(int socket,uint32_t options,std::string_view key,int bootMode,std::string_view bootId,std::string_view package,uint64_t inherited,uid_t uid,int& result,std::string_view gpu={},uint32_t ram=0){
     result=-EINVAL;int shared=cpuMemfd();if(shared<0){result=-errno;return nullptr;}
     CpuSharedState* state=nullptr;
     do{
@@ -368,13 +523,13 @@ inline CpuSharedState* prepareCpuNamespace(int socket,uint32_t options,std::stri
         if(mapped==MAP_FAILED){result=-errno;break;}state=static_cast<CpuSharedState*>(mapped);
         cpuStore(&state->ready,0);cpuStore(&state->result,cpuPending);cpuStore(&state->phase,cpuPrepare);
         if(fcntl(shared,F_ADD_SEALS,F_SEAL_GROW|F_SEAL_SHRINK|F_SEAL_SEAL)){result=-errno;break;}
-        if(!sendCpuNamespace(socket,shared,options,key,bootMode,bootId,package,inherited,uid)){result=-EIO;break;}
+        if(!sendCpuNamespace(socket,shared,options,key,bootMode,bootId,package,inherited,uid,gpu,ram)){result=-EIO;break;}
         if(recv(socket,&result,sizeof(result),MSG_WAITALL)!=sizeof(result)){result=-EIO;break;}
         if(result==0){close(shared);return state;}
     }while(false);
     close(shared);if(state){cpuStore(&state->ready,-1);munmap(state,cpuStateSize);}return nullptr;
 }
-inline int finishCpuNamespace(CpuSharedState* state,int* phase=nullptr){
+inline int finishCpuNamespace(CpuSharedState* state,int* phase=nullptr,int* sysDone=nullptr,int* sysTotal=nullptr){
     cpuStore(&state->ready,1);const int64_t start=cpuNowMs();int result=cpuPending;
     while(start>=0){
         result=cpuLoad(&state->result);if(result!=cpuPending)break;
@@ -383,6 +538,8 @@ inline int finishCpuNamespace(CpuSharedState* state,int* phase=nullptr){
     }
     if(result==cpuPending){cpuStore(&state->ready,-1);result=-ETIMEDOUT;}
     if(phase)*phase=cpuLoad(&state->phase);
+    if(sysDone)*sysDone=cpuLoad(&state->sysDone);
+    if(sysTotal)*sysTotal=cpuLoad(&state->sysTotal);
     munmap(state,cpuStateSize);return result;
 }
 }

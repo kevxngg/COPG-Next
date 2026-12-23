@@ -163,7 +163,7 @@
   /* Per-app device tweaks (engine runtime, AppTweaks.java). Tags use '-' where the value
      needs ':' (the tag separator): wifimac=AA-BB-.., proxy=<host>-<port>. Same limits as the runtime. */
   const TWEAK_VALUE = ['refresh=', 'dpi=', 'imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'proxy=', 'ram='];
-  const TWEAK_FLAG = ['hidevpn', 'allowss', 'nothermal', 'gamemode', 'hdr'];
+  const TWEAK_FLAG = ['hidevpn', 'allowss', 'nothermal', 'gamemode', 'hdr', 'sysfs'];
   const TWEAK_RULES = {
     refresh: v => /^\d{2,3}$/.test(v) && +v >= 24 && +v <= 240,
     dpi: v => /^\d{3}$/.test(v) && +v >= 120 && +v <= 800,
@@ -173,7 +173,7 @@
     ram: v => /^[1-9]\d?$/.test(v) && +v <= 32,   // reported RAM size in GB
   };
   function tweaksOf(pkg) {
-    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', ram: '', hidevpn: false, allowss: false, nothermal: false, gamemode: false, hdr: false };
+    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', ram: '', hidevpn: false, allowss: false, nothermal: false, gamemode: false, hdr: false, sysfs: false };
     for (const t of tagsOf(pkg)) {
       const i = t.indexOf('='); const k = i > 0 ? t.slice(0, i) : t; let v = i > 0 ? t.slice(i + 1) : '';
       if (TWEAK_FLAG.includes(k)) { out[k] = true; continue; }
@@ -251,6 +251,12 @@
     { key: 'sd8elite',   name: 'Qualcomm Snapdragon 8 Elite' },
     { key: 'sd8elite_g5',name: 'Qualcomm Snapdragon 8 Elite Gen 5' },
     { key: 'sd8gen3',    name: 'Qualcomm Snapdragon 8 Gen 3' },
+    { key: 'sd8gen2', name: 'Qualcomm Snapdragon 8 Gen 2' },
+    { key: 'sd8plusgen1', name: 'Qualcomm Snapdragon 8+ Gen 1' },
+    { key: 'sd8gen1', name: 'Qualcomm Snapdragon 8 Gen 1' },
+    { key: 'sd888', name: 'Qualcomm Snapdragon 888' },
+    { key: 'sd865', name: 'Qualcomm Snapdragon 865' },
+    { key: 'tensor_g5', name: 'Google Tensor G5' },
     { key: '9000',       name: 'HiSilicon Kirin 9000' },
     { key: '9000s',      name: 'HiSilicon Kirin 9000S' },
     { key: '9020',       name: 'HiSilicon Kirin 9020' },
@@ -525,18 +531,18 @@
      Build.MODEL. Picking the device turns on the matching CPU and GPU, so games
      that pick FPS tiers from /proc/cpuinfo or the GL renderer see one phone. */
   const DEVICE_CPU={'NX809J':'sd8elite_g5','PJZ110':'sd8elite','SGT-AL10':'9030pro',
-    'CPH2747':'sd8elite_g5','M098FE':'sd8elite_g5','SM-S938B':'sd8elite','ASUSAI2501':'sd8elite','SM-S928B':'sd8gen3'};
-  const DEVICE_GPU={'NX809J':'adreno840','PJZ110':'adreno830','CPH2747':'adreno840','M098FE':'adreno840','SM-S938B':'adreno830','ASUSAI2501':'adreno830','SM-S928B':'adreno750',
-    'NX769J':'adreno750','23116PN5BC':'adreno750','ASUS_AI2401':'adreno750',
+    'CPH2747':'sd8elite_g5','M098FE':'sd8elite_g5','SM-S938B':'sd8elite','ASUSAI2501C':'sd8elite','SM-S928B':'sd8gen3'};
+  const DEVICE_GPU={'NX809J':'adreno840','PJZ110':'adreno830','CPH2747':'adreno840','M098FE':'adreno840','SM-S938B':'adreno830','ASUSAI2501C':'adreno830','SM-S928B':'adreno750',
+    'NX769J':'adreno750','23127PN0CC':'adreno750','ASUS_AI2401':'adreno750',
     '2210132G':'adreno740','2211133G':'adreno740','SM-F946B':'adreno740','SM-X916B':'adreno740',
-    'Shark KTUS-A0':'adreno730','TB-9707F':'adreno730',
+    'SHARK KTUS-A0':'adreno730','TB320FC':'adreno730',
     '2107113SG':'adreno660','A101SO':'adreno660',
-    'Shark PRS-H0':'adreno650','IN2023':'adreno650'};
+    'SHARK PRS-A0':'adreno650','IN2023':'adreno650'};
   /* Profiles that carry their real chip (SOC_MODEL, e.g. "SM8750") get its CPU and
      GPU even when the model isn't listed above: profiles that arrive online need no
      module update. Only chips whose CPU/GPU ship with COPG Next are listed. */
-  const SOC_CPU={'SM8850':'sd8elite_g5','SM8750':'sd8elite','SM8650':'sd8gen3'};
-  const SOC_GPU={'SM8850':'adreno840','SM8750':'adreno830','SM8650':'adreno750','SM8550':'adreno740',
+  const SOC_CPU={'SM8850':'sd8elite_g5','SM8750':'sd8elite','SM8650':'sd8gen3','SM8550':'sd8gen2','SM8475':'sd8plusgen1','SM8450':'sd8gen1','SM8350':'sd888','SM8250':'sd865','TENSOR G5':'tensor_g5'};
+  const SOC_GPU={'TENSOR G5':'powervr_dxt48','TENSOR G4':'mali_g715','SM8850':'adreno840','SM8750':'adreno830','SM8650':'adreno750','SM8550':'adreno740',
     'SM8475':'adreno730','SM8450':'adreno730','SM8350':'adreno660','SM8250':'adreno650'};
   const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const profileOf=pkgKey=>(pkgKey&&isPlainObject(config[pkgKey+'_DEVICE']))?config[pkgKey+'_DEVICE']:{};
@@ -898,6 +904,31 @@
       if (i !== -1) config[deviceKey].splice(i, 1);
     }
     if (names[cleanName]) delete names[cleanName];
+  }
+
+  /* Copies an entry's device, options and environment to another app. Values that identify one
+     app or phone (IMEI, MACs, exact IDs…) stay behind: options that can derive their own value
+     per app stay on, the rest are left out. Replaces whatever the other app had. */
+  const PINNED = ['imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'drmid='];
+  function copySettings(from, to) {
+    const target = clean(String(to.pkg || '').trim());
+    if (!target || target === from.clean) throw Error('invalid_copy_target');
+    ensureMutable(); touch(); ensureCpuSpoof();
+    const cpu = config.cpu_spoof;
+    const source = from.type === 'blocked' ? cpu.blacklist : from.type === 'cpu_only' ? cpu.cpu_only_packages : config[from.deviceKey];
+    const raw = Array.isArray(source) && source.find(p => clean(p) === from.clean);
+    if (!raw) throw Error('copy_source_missing');
+    const tags = tagsOf(raw).filter(t => !PINNED.some(p => t.startsWith(p)))
+      .map(t => /^(aid|gsf|gaid)=/.test(t) ? t.slice(0, t.indexOf('=')) : /^bootid=(?!rnd$)/.test(t) ? 'bootid' : t);
+    const entry = join(target, tags.filter((t, i) => tags.indexOf(t) === i));
+    const lists = [cpu.blacklist, cpu.cpu_only_packages, ...Object.keys(config).filter(k => k.startsWith('PACKAGES') && Array.isArray(config[k])).map(k => config[k])];
+    for (const list of lists) for (let i = list.length - 1; i >= 0; i--) if (clean(list[i]) === target) list.splice(i, 1);
+    source.push(entry);
+    names[target] = String(to.name || '').trim() || names[target] || target;
+    const env = config.app_environment && config.app_environment[from.clean];
+    removeEnvironment(target);
+    if (env) config.app_environment[target] = JSON.parse(JSON.stringify(env));
+    return { clean: target };
   }
 
   /* ─── Serialize + persist ─── */
@@ -2030,7 +2061,7 @@
     // helpers exposed for modals/UI
     clean, tagsOf, hasTag, deviceKeyFromName, pkgKeyOf,
     sdkFromAndroid, androidFromSdk, deriveAndroidId,
-    cpuModelOf, setCpuModel, getCpuModels, cpuModelName, importCpuModel, gpuModelOf, getGpuModels, gpuModelName, tweaksOf, tweakTags,
+    cpuModelOf, setCpuModel, getCpuModels, cpuModelName, importCpuModel, gpuModelOf, getGpuModels, gpuModelName, tweaksOf, tweakTags, copySettings,
     // flags / raw access
     get config()    { return config; },
     get keyOrder()  { return keyOrder; },

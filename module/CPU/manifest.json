@@ -13,6 +13,30 @@
       "name": "Qualcomm Snapdragon 8 Gen 3"
     },
     {
+      "key": "sd8gen2",
+      "name": "Qualcomm Snapdragon 8 Gen 2"
+    },
+    {
+      "key": "sd8plusgen1",
+      "name": "Qualcomm Snapdragon 8+ Gen 1"
+    },
+    {
+      "key": "sd8gen1",
+      "name": "Qualcomm Snapdragon 8 Gen 1"
+    },
+    {
+      "key": "sd888",
+      "name": "Qualcomm Snapdragon 888"
+    },
+    {
+      "key": "sd865",
+      "name": "Qualcomm Snapdragon 865"
+    },
+    {
+      "key": "tensor_g5",
+      "name": "Google Tensor G5"
+    },
+    {
       "key": "9000",
       "name": "HiSilicon Kirin 9000"
     },

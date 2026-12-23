@@ -1,73 +1,73 @@
-Processor       : AArch64 Processor rev 1 (aarch64)
-Features        : fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm
-CPU implementer : 0x48
+processor	: 0
+BogoMIPS	: 2000.00
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv wfxt
+CPU implementer	: 0x48
 CPU architecture: 8
-CPU variant     : 0x0
-CPU part        : 0xd05
-CPU revision    : 1
+CPU variant	: 0x2
+CPU part	: 0xd23
+CPU revision	: 1
 
-processor       : 0
-BogoMIPS        : 52.00
-CPU implementer : 0x48
+processor	: 1
+BogoMIPS	: 2000.00
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv wfxt
+CPU implementer	: 0x48
 CPU architecture: 8
-CPU variant     : 0x0
-CPU part        : 0xd05
-CPU revision    : 1
+CPU variant	: 0x2
+CPU part	: 0xd23
+CPU revision	: 1
 
-processor       : 1
-BogoMIPS        : 52.00
-CPU implementer : 0x48
+processor	: 2
+BogoMIPS	: 2000.00
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv wfxt
+CPU implementer	: 0x48
 CPU architecture: 8
-CPU variant     : 0x1
-CPU part        : 0xd46
-CPU revision    : 1
+CPU variant	: 0x2
+CPU part	: 0xd23
+CPU revision	: 1
 
-processor       : 2
-BogoMIPS        : 52.00
-CPU implementer : 0x48
+processor	: 3
+BogoMIPS	: 2000.00
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv wfxt
+CPU implementer	: 0x48
 CPU architecture: 8
-CPU variant     : 0x1
-CPU part        : 0xd46
-CPU revision    : 1
+CPU variant	: 0x2
+CPU part	: 0xd23
+CPU revision	: 1
 
-processor       : 3
-BogoMIPS        : 52.00
-CPU implementer : 0x48
+processor	: 4
+BogoMIPS	: 2000.00
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv wfxt
+CPU implementer	: 0x48
 CPU architecture: 8
-CPU variant     : 0x1
-CPU part        : 0xd46
-CPU revision    : 1
+CPU variant	: 0x2
+CPU part	: 0xd46
+CPU revision	: 1
 
-processor       : 4
-BogoMIPS        : 52.00
-CPU implementer : 0x48
+processor	: 5
+BogoMIPS	: 2000.00
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv wfxt
+CPU implementer	: 0x48
 CPU architecture: 8
-CPU variant     : 0x2
-CPU part        : 0xd23
-CPU revision    : 1
+CPU variant	: 0x2
+CPU part	: 0xd46
+CPU revision	: 1
 
-processor       : 5
-BogoMIPS        : 52.00
-CPU implementer : 0x48
+processor	: 6
+BogoMIPS	: 2000.00
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv wfxt
+CPU implementer	: 0x48
 CPU architecture: 8
-CPU variant     : 0x2
-CPU part        : 0xd23
-CPU revision    : 1
+CPU variant	: 0x2
+CPU part	: 0xd46
+CPU revision	: 1
 
-processor       : 6
-BogoMIPS        : 52.00
-CPU implementer : 0x48
+processor	: 7
+BogoMIPS	: 2000.00
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv wfxt
+CPU implementer	: 0x48
 CPU architecture: 8
-CPU variant     : 0x2
-CPU part        : 0xd23
-CPU revision    : 1
+CPU variant	: 0x2
+CPU part	: 0xd05
+CPU revision	: 1
 
-processor       : 7
-BogoMIPS        : 52.00
-CPU implementer : 0x48
-CPU architecture: 8
-CPU variant     : 0x2
-CPU part        : 0xd23
-CPU revision    : 1
-
-Hardware        : HiSilicon Kirin 9020A
+Hardware : HiSilicon Kirin 9020A

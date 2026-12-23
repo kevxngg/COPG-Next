@@ -44,8 +44,10 @@
     }
     return h + '</span>';
   };
+  // La C de COPG es el camaleón: misma pila de capas, recortada con la silueta del logo.
+  const CHAM = '<i class="intro__cham"></i>';
   const row = (cls, text, layers, depth) => `<div class="intro__row ${cls}">` +
-    [...text].map(c => `<span class="intro__slot">${glyph(c, layers, depth)}</span>`).join('') + '</div>';
+    [...text].map(c => `<span class="intro__slot">${glyph(c === '@' ? CHAM : c, layers, depth)}</span>`).join('') + '</div>';
 
   const el = document.createElement('div');
   el.className = 'intro';
@@ -53,7 +55,7 @@
   el.setAttribute('aria-label', 'COPG Next');
   el.innerHTML = '<div class="intro__camera" aria-hidden="true"><div class="intro__scene">' +
     '<i class="intro__floor"></i>' +
-    row('intro__row--a', 'COPG', 16, 26) + row('intro__row--b', 'NEXT', 10, 14) + '</div></div>';
+    row('intro__row--a', '@OPG', 16, 26) + row('intro__row--b', 'NEXT', 10, 14) + '</div></div>';
   document.body.appendChild(el);
   const camera = el.querySelector('.intro__camera');
   const floor = el.querySelector('.intro__floor');

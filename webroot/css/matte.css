@@ -93,7 +93,7 @@ html, body { transition:none; }
 @media (max-width:360px) { :root { --page-px:12px; } .hero__content { padding:20px; } .hero__name { font-size:1.8rem; } .card-actions { flex-direction:column; } }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:1ms !important; transition-duration:1ms !important; scroll-behavior:auto !important; } }
 
-.lib-search:focus-within { outline:2px solid var(--accent-primary); outline-offset:2px; }
+.lib-search:focus-within { outline:2px solid var(--accent-primary); outline-offset:-2px; }
 .lib-search__input:focus-visible { outline:none; }
 /* Search boxes whose container already shows the focus ring: no second, square ring on the input. */
 .picker-search input:focus-visible, .tfilter input:focus-visible { outline:none; }

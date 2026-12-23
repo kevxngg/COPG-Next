@@ -10,7 +10,7 @@
   /* Each entry: [toggle row id, ...ids of the sub-rows that belong to it] */
   const GROUPS = [
     { key: 'ids', label: 'grp_ids', rows: [['pfAidRow', 'pfAidExactField'], ['pfBootidRow', 'pfBootidSub'], ['pfGsfRow', 'pfGsfSub'], ['pfGaidRow', 'pfGaidSub'], ['pfDrmRow', 'pfDrmSub'], ['pfTelRow', 'pfTelSub'], ['pfMacRow', 'pfMacSub']] },
-    { key: 'hw', label: 'grp_hw', rows: [['pfWithCpuRow', 'pfCpuRow'], ['pfGpuRow', 'pfGpuSub'], ['pfScreenRow', 'pfScreenSub'], ['pfHdrRow'], ['pfRamRow', 'pfRamSub'], ['pfNothermalRow'], ['pfGamemodeRow'], ['pfBlockRow']] },
+    { key: 'hw', label: 'grp_hw', rows: [['pfWithCpuRow', 'pfCpuRow'], ['pfGpuRow', 'pfGpuSub'], ['pfSysfsRow'], ['pfScreenRow', 'pfScreenSub'], ['pfHdrRow'], ['pfRamRow', 'pfRamSub'], ['pfNothermalRow'], ['pfGamemodeRow'], ['pfBlockRow']] },
     { key: 'net', label: 'grp_net', rows: [['pfCellRow', 'pfCellSub'], ['pfProxyRow', 'pfProxySub'], ['pfHidevpnRow']] },
     { key: 'sys', label: 'grp_sys', rows: [['pfCowRow'], ['pfHidedevRow'], ['pfMockRow']] },
     { key: 'app', label: 'grp_app', rows: [['pfPlaysrcRow'], ['pfAllowssRow']] },

@@ -104,4 +104,27 @@ static void malformedTransport(){
         int status=0;assert(waitpid(child,&status,0)==child&&WIFEXITED(status)&&WEXITSTATUS(status)==0);
     }
 }
-int main(){requestValidation();profileValidation();descriptorValidation();authenticatedTransportRejectsOrdinaryFd();malformedTransport();puts("CPU protocol, credentials, namespace, sealed mapping, and transport rejection tests passed");return 0;}
+static void sysPlanning(){
+    copg::CpuNamespaceRequest r{};r.protocol=copg::cpuProtocol;r.target_pid=123;r.target_uid=10123;r.inherited_namespace=44;ucred sender{123,0,0};
+    r.options=copg::nsSys;assert(!copg::validCpuRequest(r,sender));                      // nothing to show
+    memcpy(r.gpu,"Adreno750v2",12);assert(copg::validCpuRequest(r,sender));
+    r.options=copg::nsBoot;r.boot_mode=copg::bootChurn;assert(!copg::validCpuRequest(r,sender));r.boot_mode=0;
+    r.options=copg::nsSys;memcpy(r.gpu,"../x",5);assert(!copg::validCpuRequest(r,sender));
+    memset(r.gpu,'a',sizeof(r.gpu));assert(!copg::validCpuRequest(r,sender));memset(r.gpu,0,sizeof(r.gpu));
+    r.options=copg::nsSys|copg::nsCpu;memcpy(r.key,"sd8elite",9);assert(copg::validCpuRequest(r,sender));
+    uint32_t midr[copg::sysMaxCpus];
+    const char text[]="Processor\t: AArch64 Processor rev 4 (aarch64)\nprocessor\t: 0\nBogoMIPS\t: 38.40\nCPU implementer\t: 0x51\nCPU architecture: 8\nCPU variant\t: 0x4\nCPU part\t: 0x001\nCPU revision\t: 4\n\n"
+        "processor : 1\nCPU implementer : 0x41\nCPU variant : 0x0\nCPU part : 0xd82\nCPU revision : 1\n\nHardware : x\n";
+    assert(copg::sysMidrs(text,midr)==2&&midr[0]==0x514f0014&&midr[1]==0x410fd821);
+    assert(copg::sysMidrs("",midr)==0);
+    assert(copg::sysLastCpu("4 5 6 7\n")==7&&copg::sysLastCpu("0")==0&&copg::sysLastCpu("")==-1&&copg::sysLastCpu("10 11")==11);
+    char mem[128];const char real[]="MemTotal:        7785892 kB\nMemFree:          123456 kB\n";
+    size_t n=copg::memInfoWithTotal(real,copg::ramTotalKb(16),mem,sizeof(mem));assert(std::string_view(mem,n)=="MemTotal:       15770583 kB\nMemFree:          123456 kB\n");
+    n=copg::memInfoWithTotal(real,copg::ramTotalKb(4),mem,sizeof(mem));assert(std::string_view(mem,n)=="MemTotal:        3942645 kB\nMemFree:          123456 kB\n");
+    assert(!copg::memInfoWithTotal("MemFree: 1 kB\n",1,mem,sizeof(mem))&&!copg::memInfoWithTotal(real,1,mem,20));
+    r.options=copg::nsMem;memset(r.key,0,sizeof(r.key));assert(!copg::validCpuRequest(r,sender));r.ram_gb=16;assert(copg::validCpuRequest(r,sender));r.ram_gb=33;assert(!copg::validCpuRequest(r,sender));
+    r.options=copg::nsCpu;memcpy(r.key,"sd8elite",9);r.ram_gb=16;assert(!copg::validCpuRequest(r,sender));
+    assert(copg::findSysChip("sd8elite")->soc_id==618&&!copg::findSysChip("nope"));
+    for(const auto& chip:copg::sysChips)for(int i=0;i<chip.cores;i++)assert(chip.khz[i]>1000000&&chip.khz[i]<6000000);
+}
+int main(){sysPlanning();requestValidation();profileValidation();descriptorValidation();authenticatedTransportRejectsOrdinaryFd();malformedTransport();puts("CPU protocol, credentials, namespace, sealed mapping, and transport rejection tests passed");return 0;}

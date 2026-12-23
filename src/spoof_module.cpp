@@ -97,6 +97,7 @@ struct DeviceInfo {
     bool should_spoof_android_id = false;
     std::unordered_map<std::string, std::string> prop_overrides;
     std::unordered_map<std::string, std::string> extra_build;
+    std::string chip_platform;                // ro.board.platform of the profile's chip (empty = keep the real one)
 };
 
 struct PackageFlags {
@@ -123,6 +124,7 @@ struct PackageFlags {
     json tweaks = json::object();
     std::string gpu_model;           // gpu=<key> → GPU/manifest.json identity (hook engine)
     bool gpu_gl_only = false;        // novk → OpenGL ES only, Vulkan stays real (original tag)
+    bool sysfs = false;              // sysfs → /sys names the chosen CPU and GPU too (original tag)
 };
 
 static DeviceInfo current_info;
@@ -315,8 +317,8 @@ static void forgeAndroidId(JNIEnv* env, const char* fakeId) {
 // overwrite the value inline, then DLCLOSE. Covers BOTH __system_property_get
 // and __system_property_read_callback (same data). prop_info (short props):
 //   atomic_uint32 serial; char value[PROP_VALUE_MAX]; char name[];
-// Only EXISTING short props, value len <= PROP_VALUE_MAX-1. Layout is stable
-// bionic; fails-safe (logs + keeps real value) if a prop is missing/long.
+// Only EXISTING props; ro. values may be long (see longPropSlot). Layout is stable
+// bionic; fails-safe (logs + keeps real value) if a prop is missing.
 static std::vector<std::pair<uintptr_t, uintptr_t>> g_priv_prop_ranges;
 
 static bool ensurePropAreaPrivate(const void* addr) {
@@ -346,31 +348,89 @@ static bool ensurePropAreaPrivate(const void* addr) {
     return ok;
 }
 
+// True when no graphics library of this phone is found through ro.board.platform (see platformSpoofSafe).
+static bool platformIsFree() {
+    char platform[PROP_VALUE_MAX]{};
+    if (__system_property_get("ro.board.platform", platform) <= 0) return false;
+    auto set = [](const char* name) { char v[PROP_VALUE_MAX]{}; return __system_property_get(name, v) > 0; };
+    auto file = [&](const char* prefix) {
+        for (const char* root : {"/vendor/lib64/", "/vendor/lib/", "/system/lib64/"})
+            if (access((std::string(root) + prefix + platform + ".so").c_str(), F_OK) == 0) return true;
+        return false;
+    };
+    copg::PlatformLoaders l{};
+    l.egl_prop = set("ro.hardware.egl") || set("persist.graphics.egl");
+    l.vulkan_prop = set("ro.hardware.vulkan");
+    l.gralloc_prop = set("ro.hardware.gralloc");
+    l.egl_file = file("egl/libGLES_") || file("egl/libEGL_");
+    l.vulkan_file = file("hw/vulkan.");
+    l.gralloc_file = file("hw/gralloc.");
+    for (const char* dir : {"/vendor/lib64/hw", "/vendor/lib/hw"}) {
+        DIR* d = opendir(dir); if (!d) continue;
+        while (const dirent* e = readdir(d))
+            if (!strncmp(e->d_name, "mapper.", 7) || !strncmp(e->d_name, "android.hardware.graphics.mapper@4", 34)) { l.modern_mapper = true; break; }
+        closedir(d);
+        if (l.modern_mapper) break;
+    }
+    return copg::platformSpoofSafe(l);
+}
+
+// Values of PROP_VALUE_MAX or more live outside prop_info on a real phone (long ro. properties): the entry
+// keeps bionic's notice for old readers and an offset to the text. The text goes to the unused end of the
+// same private area. Returns the text's address, or nullptr when there is no room.
+static char* longPropSlot(const prop_info* pi, size_t size) {
+    static uintptr_t lowest = 0, area = 0;
+    for (const auto& range : g_priv_prop_ranges) {
+        if ((uintptr_t)pi < range.first || (uintptr_t)pi >= range.second) continue;
+        const uint32_t used = *(const uint32_t*)range.first;               // prop_area::bytes_used_, after a 128-byte header
+        if (area != range.first || lowest > range.second) { area = range.first; lowest = range.second; }
+        const uintptr_t slot = (lowest - size) & ~(uintptr_t)7;
+        if (slot >= lowest || slot < range.first + 128 + used + 4096 || slot - (uintptr_t)pi > UINT32_MAX) return nullptr;
+        lowest = slot;
+        return (char*)slot;
+    }
+    return nullptr;
+}
+
 static void forgeProp(const char* name, const char* val) {
     const prop_info* cpi = __system_property_find(name);
     if (!cpi) { LOGW("[PROP] %s: not found, skip", name); return; }
-    if(!copg::shortPropertySerial(__system_property_serial(cpi))){LOGW("[PROP] %s: original long property kept",name);return;}
-    size_t len = strlen(val);
-    if (len >= PROP_VALUE_MAX) { LOGW("[PROP] %s: value len %zu >= %d (long prop), skip", name, len, PROP_VALUE_MAX); return; }
+    const size_t len = strlen(val);
+    const bool wants_long = len >= PROP_VALUE_MAX;
+    if (wants_long && (strncmp(name, "ro.", 3) != 0 || len > 255)) { LOGW("[PROP] %s: value len %zu >= %d (long prop), skip", name, len, PROP_VALUE_MAX); return; }
     if (!ensurePropAreaPrivate(cpi)) { LOGE("[PROP] %s: COW remap failed", name); return; }
-    // The private copy stays read-only except during this write, like the shared original.
     const long page = sysconf(_SC_PAGESIZE);
-    const uintptr_t first = (uintptr_t)cpi & ~(uintptr_t)(page - 1);
-    const uintptr_t last = ((uintptr_t)cpi + sizeof(uint32_t) + PROP_VALUE_MAX + page - 1) & ~(uintptr_t)(page - 1);
-    if (mprotect((void*)first, last - first, PROT_READ | PROT_WRITE) != 0) { LOGE("[PROP] %s: mprotect failed errno=%d", name, errno); return; }
+    auto access_for = [&](uintptr_t from, size_t size, int prot) {
+        const uintptr_t first = from & ~(uintptr_t)(page - 1), last = (from + size + page - 1) & ~(uintptr_t)(page - 1);
+        return mprotect((void*)first, last - first, prot) == 0;
+    };
+    char* text = nullptr;
+    if (wants_long) {
+        text = longPropSlot(cpi, len + 1);
+        if (!text || !access_for((uintptr_t)text, len + 1, PROT_READ | PROT_WRITE)) { LOGW("[PROP] %s: value len %zu >= %d (long prop), skip", name, len, PROP_VALUE_MAX); return; }
+        memcpy(text, val, len + 1);
+        access_for((uintptr_t)text, len + 1, PROT_READ);
+    }
+    // The private copy stays read-only except during this write, like the shared original.
+    if (!access_for((uintptr_t)cpi, sizeof(uint32_t) + PROP_VALUE_MAX, PROT_READ | PROT_WRITE)) { LOGE("[PROP] %s: mprotect failed errno=%d", name, errno); return; }
     volatile uint32_t* serial = (volatile uint32_t*)cpi;
     char* value = (char*)cpi + sizeof(uint32_t);
-    uint32_t old = *serial;
+    static const char notice[] = "Must use __system_property_read_callback() to read";   // bionic's kLongLegacyError
+    const char* inline_text = wants_long ? notice : val;
+    const size_t inline_len = strlen(inline_text);
+    const uint32_t old = *serial;
     *serial = old | 1;                                   // mark dirty (readers retry)
     __sync_synchronize();
-    memcpy(value, val, len); value[len] = '\0';
+    memcpy(value, inline_text, inline_len + 1);
+    if (wants_long) { const uint32_t offset = (uint32_t)((uintptr_t)text - (uintptr_t)cpi); memcpy(value + 56, &offset, sizeof(offset)); }
     __sync_synchronize();
-    *serial = ((uint32_t)len << 24) | (((old & 0x00FFFFFFu) + 2) & 0x00FFFFFFu);  // len + bumped gen, bit0=0
+    // len + bumped counter, bit0=0; bit 16 is bionic's kLongFlag.
+    *serial = ((uint32_t)inline_len << 24) | (wants_long ? 1u << 16 : 0u) | (((old & 0x0000FFFFu) + 2) & 0x0000FFFEu);
     __sync_synchronize();
-    mprotect((void*)first, last - first, PROT_READ);
-    char rb[PROP_VALUE_MAX] = {0};
-    __system_property_get(name, rb);
-    LOGI("[PROP] %s -> '%s' (read-back '%s')", name, val, rb);
+    access_for((uintptr_t)cpi, sizeof(uint32_t) + PROP_VALUE_MAX, PROT_READ);
+    std::string back;
+    __system_property_read_callback(cpi, [](void* cookie, const char*, const char* v, uint32_t) { *(std::string*)cookie = v; }, &back);
+    LOGI("[PROP] %s -> '%s' (read-back '%s')", name, val, back.c_str());
 }
 
 static void environmentApplyProperties(JNIEnv*,jclass,jint requested) {
@@ -508,6 +568,10 @@ public:
                 if (flags.needs_cow) {
                     do_prop_cow = true;
                     prop_cow_map = current_info.prop_overrides;  // copy under lock
+                    if (!current_info.chip_platform.empty()) {
+                        if (platformIsFree()) prop_cow_map["ro.board.platform"] = current_info.chip_platform;
+                        else LOGW("[PROP] ro.board.platform kept: this phone loads its graphics libraries by it");
+                    }
                 }
             }
 
@@ -569,7 +633,10 @@ public:
 
             // A fresh, unselected process inherits the real CPU; never unmount globally.
             // The same private-namespace worker also binds a per-app boot ID when requested.
-            const uint32_t namespace_options=(flags.needs_cpu_mount?copg::nsCpu:0u)|(flags.boot_mode?copg::nsBoot:0u);
+            const std::string sysfs_gpu=flags.sysfs?gpu_identity.sysfs_model:std::string();
+            const uint32_t ram=flags.tweaks.value("ram",0u);
+            const bool sysfs=flags.sysfs&&(flags.needs_cpu_mount||!sysfs_gpu.empty());
+            const uint32_t namespace_options=(flags.needs_cpu_mount?copg::nsCpu:0u)|(flags.boot_mode?copg::nsBoot:0u)|(sysfs?copg::nsSys:0u)|(ram?copg::nsMem:0u);
             boot_requested=flags.boot_mode!=0;
             if(namespace_options){
                 LOGI("[CPU] private mount requested options=%u",namespace_options);
@@ -582,7 +649,7 @@ public:
                     if(socket>=0){
                         timeval timeout{3,0};setsockopt(socket,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
                         setsockopt(socket,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
-                        int result=-1;cpu_state=copg::prepareCpuNamespace(socket,namespace_options,flags.cpu_model,flags.boot_mode,flags.boot_id,actual_package,inherited.st_ino,args->uid,result);
+                        int result=-1;cpu_state=copg::prepareCpuNamespace(socket,namespace_options,flags.cpu_model,flags.boot_mode,flags.boot_id,actual_package,inherited.st_ino,args->uid,result,sysfs_gpu,ram);
                         close(socket);LOGI("[CPU] private namespace queued=%d result=%d",cpu_state!=nullptr,result);
                     }else LOGW("[CPU] companion connection unavailable");
                 }
@@ -619,8 +686,9 @@ public:
             // libcutils caches "/dev/ashmem" + boot_id on first use. Resolve it with the real
             // boot ID before the per-app value is bound, or ashmem (and bindApplication) fails.
             if(boot_requested)primeAshmemPath();
-            int phase=copg::cpuPrepare;
-            int result=copg::finishCpuNamespace(cpu_state,&phase);cpu_state=nullptr;
+            int phase=copg::cpuPrepare,sys_done=0,sys_total=0;
+            int result=copg::finishCpuNamespace(cpu_state,&phase,&sys_done,&sys_total);cpu_state=nullptr;
+            if(sys_total)LOGI("[SYS] %d of %d system files match the profile",sys_done,sys_total);
             LOGI("[CPU] private namespace result=%d phase=%s(%d)",result,copg::cpuPhaseName(phase),phase);
         }
         // ANDROID_ID is the only thing deferred to post (it needs the app uid for
@@ -869,6 +937,7 @@ private:
             break;
         }
         flags.gpu_gl_only = tags.count("novk") != 0;
+        flags.sysfs = tags.count("sysfs") != 0;
         // refresh=<hz> dpi=<n> imei= imsi= iccid= wifimac=AA-BB-.. btmac=AA-BB-.. hidevpn proxy=<host>-<port> allowss
         // ram=<GB> nothermal gamemode hdr
         // (':' separates tags, so MACs and the proxy port use '-'; the runtime checks each value again).
@@ -1071,6 +1140,10 @@ private:
                             if(pv.is_string()&&copg::validPropertyOverride(pk,pv.get<std::string>())&&info.prop_overrides.size()<96)info.prop_overrides[pk] = pv.get<std::string>();
                         }
                     }
+
+                    // A profile that sets the platform itself wins; otherwise it follows the profile's chip.
+                    if (!info.prop_overrides.count("ro.board.platform"))
+                        info.chip_platform = std::string(copg::chipPlatform(device.value("SOC_MODEL", "")));
 
                     if (device.contains("ANDROID_VERSION")) {
                         try {
