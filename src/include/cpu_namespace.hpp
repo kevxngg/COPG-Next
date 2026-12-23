@@ -88,12 +88,20 @@ constexpr bool validSysText(std::string_view v){
     for(char c:v)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')))return false;
     return true;
 }
-// soc_id and per-core cpuinfo_max_freq (kHz) read on real phones; a chip without a row keeps the real ones.
+// soc_id (Qualcomm only, 0 = none) and per-core cpuinfo_max_freq (kHz) read on real phones; a chip without a row keeps the real ones.
 struct SysChip{std::string_view key;int soc_id;int cores;uint32_t khz[sysMaxCpus];};
 inline constexpr SysChip sysChips[]={
+    {"sd865",356,8,{1804800,1804800,1804800,1804800,2419200,2419200,2419200,2841600}},
+    {"sd888",439,8,{1804800,1804800,1804800,1804800,2419200,2419200,2419200,2841600}},
+    {"sd8gen1",457,8,{1785600,1785600,1785600,1785600,2496000,2496000,2496000,2995200}},
+    {"sd8plusgen1",530,8,{2016000,2016000,2016000,2016000,2745600,2745600,2745600,3187200}},
+    {"sd8gen2",519,8,{2016000,2016000,2016000,2803200,2803200,2803200,2803200,3187200}},
     {"sd8gen3",557,8,{2265600,2265600,3148800,3148800,3148800,2956800,2956800,3302400}},
     {"sd8elite",618,8,{3532800,3532800,3532800,3532800,3532800,3532800,4320000,4320000}},
     {"sd8elite_g5",660,8,{3628800,3628800,3628800,3628800,3628800,3628800,4608000,4608000}},
+    {"tensor_g5",0,8,{2246000,2246000,3052000,3052000,3052000,3052000,3052000,3782000}},
+    {"dimensity8350",0,8,{2200000,2200000,2200000,2200000,3200000,3200000,3200000,3350000}},
+    {"dimensity9400plus",0,8,{2400000,2400000,2400000,2400000,3300000,3300000,3300000,3730000}},
 };
 constexpr const SysChip* findSysChip(std::string_view key){
     for(const auto& chip:sysChips)if(chip.key==key)return &chip;
@@ -411,7 +419,7 @@ inline void sysPlan(const CpuNamespaceRequest& request,const char* profilePath,S
         snprintf(path,sizeof(path),"/sys/devices/system/cpu/cpu%d/regs/identification/midr_el1",i);sysAdd(plan,value,path);
     }
     const SysChip* chip=findSysChip(request.key);if(!chip)return;
-    snprintf(value,sizeof(value),"%d",chip->soc_id);sysAdd(plan,value,"/sys/devices/soc0/soc_id");
+    if(chip->soc_id){snprintf(value,sizeof(value),"%d",chip->soc_id);sysAdd(plan,value,"/sys/devices/soc0/soc_id");}
     for(int policy=0;policy<sysMaxCpus;policy++){
         char list[128];snprintf(path,sizeof(path),"/sys/devices/system/cpu/cpufreq/policy%d/related_cpus",policy);
         const int last=sysLastCpu(std::string_view(list,sysRead(path,list,sizeof(list))));if(last<0)continue;

@@ -37,6 +37,10 @@
       "name": "Qualcomm Snapdragon 865"
     },
     {
+      "key": "tensor_g5",
+      "name": "Google Tensor G5"
+    },
+    {
       "key": "9000",
       "name": "HiSilicon Kirin 9000"
     },
