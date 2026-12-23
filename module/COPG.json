@@ -147,6 +147,7 @@
     "FINGERPRINT": "blackshark/katyusha/katyusha:12/KTUS2210310CN00MP6/buildfarm10311509:user/release-keys",
     "BOARD": "taro",
     "ID": "KTUS2210310CN00MP6",
+    "INCREMENTAL": "buildfarm10311509",
     "SECURITY_PATCH": "2022-10-01",
     "SOC_MANUFACTURER": "QTI",
     "SOC_MODEL": "SM8450"
