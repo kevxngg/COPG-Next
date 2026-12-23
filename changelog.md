@@ -13,6 +13,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 ### Fixes
 *   **Device and CPU search** matches every word in any order, so `rog 6d` finds the ROG Phone 6D Ultimate. When nothing matches it says **No matches** instead of "No apps found".
 *   The search box in the pickers no longer shows a second, square focus outline.
+*   **Spoof report** said "COPG did not load in this app" for games that write a lot to the system log while starting (for example Delta Force): COPG's first lines were pushed out of the log before the report read them. The report now listens from before the app opens.
 
 ## v0.0.8
 *No more battery drain in the background, 32-bit games, four new game tweaks, location for apps that use Google Play services, and a WebUI that never loses your config.*
