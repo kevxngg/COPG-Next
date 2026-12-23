@@ -1,7 +1,9 @@
 .hero { position:relative; border-radius:var(--radius-lg); margin-bottom:24px; background:var(--bg-surface-1); border:1px solid var(--glass-border); overflow:hidden; }
 .hero__content { padding:24px; }
 .hero__title-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:10px; }
-.hero__name { font-size:2rem; line-height:1.15; font-weight:750; letter-spacing:-.035em; color:var(--text-primary); }
+.hero__name { font-size:2rem; line-height:1.15; font-weight:750; letter-spacing:-.035em; color:var(--text-primary); direction:ltr; }
+/* The chameleon stands in for the C of "COPG Next". */
+.hero__logo { height:1.12em; width:auto; margin-inline-end:.05em; vertical-align:-.23em; }
 .hero__version-badge { font:500 .7rem var(--font-mono); padding:4px 8px; background:var(--bg-surface-2); border-radius:6px; color:var(--text-secondary); }
 .hero__sub { font-size:.85rem; color:var(--text-secondary); line-height:1.5; margin-bottom:20px; }
 .hero__badges { display:flex; flex-wrap:wrap; gap:8px; }

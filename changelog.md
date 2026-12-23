@@ -5,6 +5,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 ## Unreleased
 
 ### New
+*   **New logo:** COPG Next has its own mark, a chameleon that changes colour. It replaces the C in the name on the home screen, the opening animation and the banner, and it is the module icon.
 *   **OnePlus 16** device profile (`PYB110`, China): Snapdragon 8 Elite Extreme Gen 6 (`SM8975`), with its photo.
 *   **Snapdragon 8 Elite Extreme Gen 6** CPU model (`SM8975`), so the OnePlus 16 now gets its own CPU too. It is built from the Gen 5 data until a real dump of the chip is published.
 *   **Adreno 850** GPU model. Its OpenGL driver version is not published yet, so the app keeps seeing your real one.
