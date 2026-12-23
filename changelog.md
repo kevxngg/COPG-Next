@@ -2,7 +2,8 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
-## Unreleased
+## v0.1.0
+*A new look, a chip that matches everywhere the game reads it, and every device checked against real firmware.*
 
 ### New
 *   **New logo:** COPG Next has its own mark, a chameleon that changes colour. It replaces the C in the name on the home screen, the opening animation and the banner, and it is the module icon.
@@ -12,7 +13,6 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 *   The **spoof report** also checks the platform and the system files.
 *   **Five more CPUs**, taken from real phones: Snapdragon 8 Gen 2, 8+ Gen 1, 8 Gen 1, 888 and 865. The devices with those chips now turn theirs on by themselves.
 *   **Pixel 9 and Pixel 10** now get their own GPU, and the Pixel 10 its Tensor G5 CPU.
-*   **OnePlus 16** device profile (`PYB110`, China), with its photo. Its CPU and GPU stay off until real data for that chip exists.
 
 ### Fixes
 *   **Snapdragon 8 Elite and 8 Elite Gen 5:** their CPU profiles listed cores that no real phone has. They now come from real phones (6+2 cores, right identifiers and features).
@@ -21,6 +21,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 *   **RAM:** native games read `/proc/meminfo`, which still showed the real memory. It now shows the RAM you chose, and the total looks like a real phone's instead of a round number.
 *   **OnePlus 15:** its fingerprint is longer than a normal system property, so native code still read the phone's real one. Long properties are now written the way Android stores them.
 *   **GPU:** the EGL version now reads like Android's own text.
+*   **Installer:** the COPG Next title came out scrambled in managers that don't use a fixed-width font. The whole installer text now reads well with any font.
 *   The search box in the Library had its focus frame cut on the left.
 
 ## v0.0.9

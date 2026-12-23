@@ -255,24 +255,6 @@
         "SOC_MANUFACTURER": "QTI"
       }
     ],
-    "PACKAGES_ONEPLUS_16_DEVICE": [
-      {
-        "NAME": "OnePlus 16",
-        "BRAND": "OnePlus",
-        "MANUFACTURER": "OnePlus",
-        "MODEL": "PYB110",
-        "DEVICE": "PYB110",
-        "PRODUCT": "PYB110",
-        "FINGERPRINT": "OnePlus/PYB110/PYB110:17/CP2A.260605.016/PYB110_17.0.1.201(CN01):user/release-keys",
-        "BOARD": "art",
-        "HARDWARE": "qcom",
-        "ID": "CP2A.260605.016",
-        "DISPLAY": "PYB110_17.0.1.201(CN01)",
-        "INCREMENTAL": "PYB110_17.0.1.201(CN01)",
-        "SOC_MANUFACTURER": "QTI",
-        "SOC_MODEL": "SM8975"
-      }
-    ],
     "PACKAGES_ONEPLUS_8_PRO_5G_DEVICE": [
       {
         "BRAND": "OnePlus",

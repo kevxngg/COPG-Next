@@ -6,6 +6,8 @@
 # are prefixed with copg_/COPG_ to avoid clobbering installer names such as
 # grep_prop, ABI, ARCH or IS64BIT. No ANSI colours: managers print raw text.
 # Every printed line stays <= 42 columns so it fits a phone screen.
+# Managers may use a proportional font: never line text up in columns, draw
+# boxes or build letters out of line characters.
 # ==========================================================================
 
 COPG_LIVE=/data/adb/modules/COPG          # installed copy (old version on update)
@@ -33,24 +35,21 @@ copg_firstprop() {
   return 0
 }
 
-# Section header: " ── Title ─────────" padded to 41 columns.
+# Section header.
 copg_section() {
-  copg_hdr=" ── $1 "
-  copg_n=$((41 - ${#1} - 5))
-  while [ "$copg_n" -gt 0 ]; do copg_hdr="$copg_hdr─"; copg_n=$((copg_n - 1)); done
   copg_p " "
-  copg_p "$copg_hdr"
+  copg_p "── $1 ──"
 }
 
-# "  Label     value" - long values wrap under the value column (30 cols).
+# "  Label: value" - long values continue on the next line.
 copg_kv() {
   copg_val=$2
   [ -n "$copg_val" ] || copg_val="unknown"
-  copg_lbl=$(printf '  %-10s' "$1")
+  copg_lbl="  $1: "
   while [ ${#copg_val} -gt 30 ]; do
     copg_p "$copg_lbl$(echo "$copg_val" | cut -c1-30)"
     copg_val=$(echo "$copg_val" | cut -c31-)
-    copg_lbl="            "
+    copg_lbl="      "
   done
   copg_p "$copg_lbl$copg_val"
 }
@@ -133,23 +132,18 @@ copg_banner() {
   COPG_VERSION=$(copg_prop "$MODPATH/module.prop" version)
   COPG_VCODE=$(copg_prop "$MODPATH/module.prop" versionCode)
   copg_p " "
-  copg_p " ┌──────────────────────────────────────┐"
-  copg_p " │                                      │"
-  copg_p " │   ╔═╗╔═╗╔═╗╔═╗  ╔╗╔╔═╗═╗ ╦╔╦╗        │"
-  copg_p " │   ║  ║ ║╠═╝║ ╦  ║║║║╣ ╔╩╦╝ ║         │"
-  copg_p " │   ╚═╝╚═╝╩  ╚═╝  ╝╚╝╚═╝╩ ╚═ ╩         │"
-  copg_p " │                                      │"
-  copg_p " │   Per-app device spoofing · Zygisk   │"
-  copg_p " └──────────────────────────────────────┘"
+  copg_p "🦎  C O P G   N E X T"
+  copg_p "Per-app device spoofing for Zygisk"
+  copg_p " "
   if [ -n "$COPG_VERSION" ]; then
-    copg_p "   Version $COPG_VERSION · build ${COPG_VCODE:-?}"
+    copg_p "Version $COPG_VERSION (build ${COPG_VCODE:-?})"
   else
-    copg_p "   Version unknown (module.prop missing)"
+    copg_p "Version unknown (module.prop missing)"
   fi
   if $COPG_UPDATE; then
-    copg_p "   Mode    update (settings kept)"
+    copg_p "Update: your settings are kept"
   else
-    copg_p "   Mode    first install"
+    copg_p "First install"
   fi
 }
 
