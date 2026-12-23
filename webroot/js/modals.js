@@ -1218,12 +1218,23 @@
     if (!vv) return;
     let frame = 0, lastKb = -1, lastVh = '', styled = new Set();
     const html = document.documentElement;
+    // Some managers' WebViews (KowSU, older KernelSU) ignore resizes-visual and shrink the
+    // layout viewport too: innerHeight then drops with the keyboard and kb below stays 0.
+    // `full` is the tallest viewport seen while no text field has focus, so "typing" is
+    // still detected there. Only the class uses it; the inset stays visual-only, because a
+    // shrunk layout viewport already moves fixed sheets above the keyboard.
+    let full = window.innerHeight, fullW = window.innerWidth;
+    const editing = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [contenteditable=""], [contenteditable="true"]'); };
     const write = () => {
       frame = 0;
+      if (window.innerWidth !== fullW) { fullW = window.innerWidth; full = window.innerHeight; } // rotation
+      if (!editing()) full = Math.max(full, window.innerHeight);
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const typing = kb > 80 || (editing() && full - vv.height > 80);
       const vh = kb > 80 ? Math.round(vv.height - 12) + 'px' : '';
       const open = new Set(document.querySelectorAll('.bottom-sheet.open'));
       const sameSheets = open.size === styled.size && [...open].every(el => styled.has(el));
+      html.classList.toggle('kb-open', typing);
       if (kb === lastKb && vh === lastVh && sameSheets) return;
       lastKb = kb; lastVh = vh;
       for (const el of styled) if (!open.has(el)) { el.style.removeProperty('--kb-inset'); el.style.removeProperty('--sheet-vh'); }
@@ -1232,13 +1243,14 @@
         if (vh) el.style.setProperty('--sheet-vh', vh); else el.style.removeProperty('--sheet-vh');
       }
       styled = open;
-      html.classList.toggle('kb-open', kb > 80);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(write); };
     vv.addEventListener('resize', schedule, { passive: true });
     vv.addEventListener('scroll', schedule, { passive: true });
     // a sheet opened while the keyboard is up needs the inset too
     document.addEventListener('focusin', schedule, true);
+    document.addEventListener('focusout', schedule, true);
+    window.addEventListener('resize', schedule, { passive: true });
     schedule();
   })();
   ['#deviceForm', '#packageForm'].forEach(sel => {
