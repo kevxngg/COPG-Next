@@ -21,6 +21,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 *   **RAM:** native games read `/proc/meminfo`, which still showed the real memory. It now shows the RAM you chose, and the total looks like a real phone's instead of a round number.
 *   **OnePlus 15:** its fingerprint is longer than a normal system property, so native code still read the phone's real one. Long properties are now written the way Android stores them.
 *   **GPU:** the EGL version now reads like Android's own text.
+*   **Installer:** the COPG Next title came out scrambled in managers that don't use a fixed-width font. The whole installer text now reads well with any font.
 *   The search box in the Library had its focus frame cut on the left.
 
 ## v0.0.9
