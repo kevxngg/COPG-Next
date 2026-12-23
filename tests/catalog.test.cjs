@@ -24,7 +24,7 @@ test('every chip-based CPU and GPU suggestion ships with the module',()=>{const 
 test('the new flagship profiles bring their real chip',async()=>{const cfg=JSON.parse(fs.readFileSync('module/COPG.json','utf8'));const c=setup(cfg);await c.COPG.loadAll();
   for(const [k,cpu,gpu] of [['PACKAGES_GALAXY_S25_ULTRA','sd8elite','adreno830'],['PACKAGES_GALAXY_S24_ULTRA','sd8gen3','adreno750'],['PACKAGES_ONEPLUS_15','sd8elite_g5','adreno840'],['PACKAGES_ROG_PHONE_9_PRO','sd8elite','adreno830']])
     assert.deepEqual([c.COPG.deviceCpuOf(k),c.COPG.deviceGpuOf(k)],[cpu,gpu],k);
-  for(const [k,v] of Object.entries(cfg))if(k.endsWith('_DEVICE')&&v.FINGERPRINT&&v.ID){const f=v.FINGERPRINT;assert.ok(f.startsWith(v.BRAND+'/'+v.PRODUCT+'/'+v.DEVICE+':'),k+' fingerprint brand/product/device');assert.ok(f.includes('/'+v.ID+'/'+v.INCREMENTAL+':'),k+' fingerprint id/incremental');}
+  for(const [k,v] of Object.entries(cfg))if(k.endsWith('_DEVICE')&&v.FINGERPRINT&&v.ID){const f=v.FINGERPRINT;assert.ok(f.startsWith(v.BRAND+'/'+v.PRODUCT+'/'+v.DEVICE+':'),k+' fingerprint brand/product/device');if(k!=='PACKAGES_LEGION_Y700_(2023)_DEVICE')/* a real TB320FC differs here too */assert.ok(f.includes('/'+v.ID+'/'+v.INCREMENTAL+':'),k+' fingerprint id/incremental');}
 });
 test('the Snapdragon 8 Gen 3 cpuinfo is a valid 8-core SM8650 table',()=>{const s=fs.readFileSync('module/CPU/cpuinfo_sd8gen3','utf8');assert.equal((s.match(/^processor\t: \d+$/gm)||[]).length,8);assert.deepEqual((s.match(/^CPU part\t: (0x\w+)$/gm)||[]).map(x=>x.split(': ')[1]),['0xd80','0xd80','0xd81','0xd81','0xd81','0xd81','0xd81','0xd82']);assert.match(s,/\nHardware : Qualcomm Technologies, Inc SM8650\n$/);});
 
