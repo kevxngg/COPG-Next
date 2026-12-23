@@ -250,7 +250,6 @@
   const BUILTIN_CPU_MODELS = [
     { key: 'sd8elite',   name: 'Qualcomm Snapdragon 8 Elite' },
     { key: 'sd8elite_g5',name: 'Qualcomm Snapdragon 8 Elite Gen 5' },
-    { key: 'sd8elite_x_g6',name: 'Qualcomm Snapdragon 8 Elite Extreme Gen 6' },
     { key: 'sd8gen3',    name: 'Qualcomm Snapdragon 8 Gen 3' },
     { key: '9000',       name: 'HiSilicon Kirin 9000' },
     { key: '9000s',      name: 'HiSilicon Kirin 9000S' },
@@ -536,8 +535,8 @@
   /* Profiles that carry their real chip (SOC_MODEL, e.g. "SM8750") get its CPU and
      GPU even when the model isn't listed above: profiles that arrive online need no
      module update. Only chips whose CPU/GPU ship with COPG Next are listed. */
-  const SOC_CPU={'SM8975':'sd8elite_x_g6','SM8850':'sd8elite_g5','SM8750':'sd8elite','SM8650':'sd8gen3'};
-  const SOC_GPU={'SM8975':'adreno850','SM8850':'adreno840','SM8750':'adreno830','SM8650':'adreno750','SM8550':'adreno740',
+  const SOC_CPU={'SM8850':'sd8elite_g5','SM8750':'sd8elite','SM8650':'sd8gen3'};
+  const SOC_GPU={'SM8850':'adreno840','SM8750':'adreno830','SM8650':'adreno750','SM8550':'adreno740',
     'SM8475':'adreno730','SM8450':'adreno730','SM8350':'adreno660','SM8250':'adreno650'};
   const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const profileOf=pkgKey=>(pkgKey&&isPlainObject(config[pkgKey+'_DEVICE']))?config[pkgKey+'_DEVICE']:{};

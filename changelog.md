@@ -2,12 +2,10 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
-## Unreleased
+## v0.0.9
+*Devices pick their own chip, RAM in one tap, and a spoof report that works with chatty games.*
 
 ### New
-*   **OnePlus 16** device profile (`PYB110`, China): Snapdragon 8 Elite Extreme Gen 6 (`SM8975`), with its photo.
-*   **Snapdragon 8 Elite Extreme Gen 6** CPU model (`SM8975`), so the OnePlus 16 now gets its own CPU too. It is built from the Gen 5 data until a real dump of the chip is published.
-*   **Adreno 850** GPU model. Its OpenGL driver version is not published yet, so the app keeps seeing your real one.
 *   **Picking a device sets its chip:** the CPU and GPU switch to that phone's own chip when COPG has it, and turn off when it doesn't (for example ASUS ROG Phone 6D Ultimate or Infinix GT 50 Pro, which use MediaTek chips COPG doesn't ship). You can still change them afterwards. **Block CPU** is kept.
 *   **RAM** is now chosen from 4, 6, 8, 12, 16, 24 or 32 GB buttons (12 GB by default).
 
