@@ -9,10 +9,10 @@ on:
         required: true
         default: false
       upload_to_telegram:
-        description: 'Upload ZIP to Telegram?'
+        description: 'Post the ZIP to the Telegram channel? (skipped if the TELEGRAM_TOKEN / TELEGRAM_CHAT_ID secrets are not set)'
         type: boolean
         required: true
-        default: false
+        default: true
       branch:
         description: 'Branch to build from'
         type: string
@@ -382,7 +382,9 @@ jobs:
           async def send_notification():
               try:
                   bot_token = os.getenv('TELEGRAM_TOKEN')
-                  chat_id = int(os.getenv('TELEGRAM_CHAT_ID'))
+                  chat_raw = os.getenv('TELEGRAM_CHAT_ID').strip()
+                  # Numeric id (-100…) for private channels, or @username for public ones.
+                  chat_id = int(chat_raw) if re.fullmatch(r'-?\d+', chat_raw) else chat_raw
                   zip_name = os.getenv('ZIP_NAME')
                   title = os.getenv('TITLE')
                   version = os.getenv('VERSION')
@@ -408,7 +410,7 @@ jobs:
                   if is_release and changelog_raw and not changelog_raw.startswith("No changelog"):
                       telegraph = Telegraph()
                       telegraph.create_account(short_name='COPG-Bot')
-                      content_html = f"<h3>Changelog for COPG v{version}</h3>"
+                      content_html = f"<h3>Changelog for COPG Next v{version}</h3>"
                       lines = changelog_raw.split('\n')
                       in_list = False
                       for line in lines:
@@ -423,7 +425,7 @@ jobs:
                                   content_html += "</ul>"
                                   in_list = False
                               content_html += f"<h4>{line[3:].strip()}</h4>"
-                          elif line.startswith('*'):
+                          elif re.match(r'\*\s', line):
                               if not in_list:
                                   content_html += "<ul>"
                                   in_list = True
@@ -445,13 +447,15 @@ jobs:
                               if in_list:
                                   content_html += "</ul>"
                                   in_list = False
-                              content_html += f"<p>{line}</p>"
+                              para = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', line)
+                              para = re.sub(r'\*(.*?)\*', r'<i>\1</i>', para)
+                              content_html += f"<p>{para}</p>"
                       if in_list:
                           content_html += "</ul>"
                       response = telegraph.create_page(
-                          title=f'COPG v{version} Changelog',
-                          author_name='COPG Build Bot',
-                          author_url='https://github.com/AlirezaParsi/COPG',
+                          title=f'COPG Next v{version} Changelog',
+                          author_name='COPG Next',
+                          author_url='https://github.com/kevxngg/COPG-Next',
                           html_content=content_html
                       )
                       telegraph_url = f"https://telegra.ph/{response['path']}"
@@ -492,4 +496,8 @@ jobs:
           COMMIT: ${{ github.sha }}
           CHANGELOG: ${{ env.CHANGELOG }}
         run: |
+          if [ -z "$TELEGRAM_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::warning::TELEGRAM_TOKEN or TELEGRAM_CHAT_ID secret is not set, so nothing was posted to Telegram."
+            exit 0
+          fi
           python3 send_telegram.py
