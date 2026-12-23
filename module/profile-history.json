@@ -50,6 +50,20 @@
         "FINGERPRINT": "blackshark/KTUS-A0/KTUS-A0:13/TQ3A.230805.001/20230601:user/release-keys",
         "SOC_MANUFACTURER": "QTI",
         "SOC_MODEL": "SM8450"
+      },
+      {
+        "NAME": "Black Shark KTUS-A0",
+        "BRAND": "blackshark",
+        "MANUFACTURER": "blackshark",
+        "MODEL": "SHARK KTUS-A0",
+        "DEVICE": "katyusha",
+        "PRODUCT": "katyusha",
+        "FINGERPRINT": "blackshark/katyusha/katyusha:12/KTUS2210310CN00MP6/buildfarm10311509:user/release-keys",
+        "BOARD": "taro",
+        "ID": "KTUS2210310CN00MP6",
+        "SECURITY_PATCH": "2022-10-01",
+        "SOC_MANUFACTURER": "QTI",
+        "SOC_MODEL": "SM8450"
       }
     ],
     "PACKAGES_GALAXY_S25_ULTRA_DEVICE": [
