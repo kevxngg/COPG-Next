@@ -377,6 +377,7 @@ jobs:
           from telegraph import Telegraph
           import os
           import asyncio
+          import html
           import re
 
           async def send_notification():
@@ -414,7 +415,8 @@ jobs:
                       lines = changelog_raw.split('\n')
                       in_list = False
                       for line in lines:
-                          line = line.strip()
+                          # Text such as `scale=<percent>` is not a tag: Telegraph rejects unknown ones.
+                          line = html.escape(line.strip(), quote=False)
                           if not line:
                               if in_list:
                                   content_html += "</ul>"
