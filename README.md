@@ -33,9 +33,23 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 
 ---
 
-## 📰 Latest release — v0.1.1
+## 📰 Latest release — v0.1.2
 
-*The CPU you pick now shows everywhere, fewer traces of the real phone, and a faster WebUI.*
+*A page for every device with its games first, clearer editors, and real game resolution.*
+
+| Type | What changed |
+|---|---|
+| 📱 **New** | **Device page:** tap a device to see its games, open them, add several at once and compare your real phone with the simulated one. |
+| ✏️ **New** | **New device and app editors:** options in groups that say what they have on, with Save always in view. |
+| 🖥️ **New** | **Game resolution:** Android really draws the game at 85, 70 or 50 % of your screen, so the GPU works less. Android 12 or newer. |
+| 🎮 **New** | **A suggested device for 13 of the new games**, to make their higher FPS and graphics options appear. They are marked *To try*: tell us which ones work. |
+| 🗂️ **Improved** | **Library cards** show the processor, the games and what each app sees, with an **Open** button. |
+| 🧠 **Fix** | The **CPU Spoof** type of app lets you choose the CPU model again. |
+
+<details>
+<summary><b>v0.1.1</b></summary>
+
+<br>
 
 | Type | What changed |
 |---|---|
@@ -45,6 +59,8 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 | 🚀 **Improved** | **Faster app starts:** apps that are not in your list no longer load the whole configuration. |
 | 🔤 **New** | **Choose the WebUI font:** Figtree, your phone's own, an iPhone style or a Pixel style. |
 | 📱 **New** | **Home shows your phone's hardware:** model, processor, GPU, RAM and screen. |
+
+</details>
 
 <details>
 <summary><b>v0.1.0</b></summary>

@@ -3,7 +3,7 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
 ## v0.1.2
-*A page for every device with its games first, a clearer device editor, and suggested devices for the new games.*
+*A page for every device with its games first, clearer editors, real game resolution, and suggested devices for 13 games.*
 
 ### New
 *   **Device page:** tap a device to see the games that use it. Each one says how its last spoof report went (*Checked today*, *It saw your real processor*…) and has an **Open** button that opens it with the profile.
