@@ -61,7 +61,7 @@
 
   mount.insertAdjacentHTML('beforeend', `
     <!-- DEVICE MODAL -->
-    <div class="bottom-sheet sheet--form" id="deviceModal" role="dialog" aria-modal="true">
+    <div class="bottom-sheet sheet--form sheet--full" id="deviceModal" role="dialog" aria-modal="true">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <span class="sheet-header__title" id="deviceModalTitle" data-i18n="dev_add_title">Add Device</span>
@@ -69,92 +69,85 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <form class="sheet-body form-body" id="deviceForm" autocomplete="off">
-        <label class="field"><span class="field__label" data-i18n="dev_f_name">Device Name</span>
-          <input class="field__input" id="dfName" type="text" placeholder="Pixel 8 Pro" required /></label>
-        <label class="field"><span class="field__label" data-i18n="dev_f_brand">Brand</span>
-          <input class="field__input" id="dfBrand" type="text" placeholder="google" required /></label>
-        <label class="field"><span class="field__label" data-i18n="dev_f_model">Model</span>
-          <input class="field__input" id="dfModel" type="text" placeholder="Pixel 8 Pro" required /></label>
-        <div class="field-row">
-          <label class="field"><span class="field__label">DEVICE</span><input class="field__input" id="dfDevice" type="text" placeholder="husky" /></label>
-          <label class="field"><span class="field__label">PRODUCT</span><input class="field__input" id="dfProduct" type="text" placeholder="husky_global" /></label>
-        </div>
-        <label class="field"><span class="field__label" data-i18n="dev_f_manufacturer">Manufacturer</span>
-          <input class="field__input" id="dfManufacturer" type="text" placeholder="Google" required /></label>
-        <label class="field"><span class="field__label" data-i18n="dev_f_fingerprint">Fingerprint</span>
-          <input class="field__input field__input--mono" id="dfFingerprint" type="text" placeholder="google/husky/husky:15/AP3A.240617.008/12345678:user/release-keys" required /></label>
-        <div class="field-row">
-          <label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_android">Android Version</span><span class="field__opt" data-i18n="opt_optional">(optional)</span></span>
-            <input class="field__input" id="dfAndroid" type="text" inputmode="decimal" placeholder="15" /></label>
-          <label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_sdk">SDK Int</span><span class="field__opt" data-i18n="opt_optional">(optional)</span><span class="field__warn" id="dfSdkWarn" role="button" tabindex="0" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${WARN_SVG}</span></span>
-            <input class="field__input" id="dfSdk" type="text" inputmode="numeric" placeholder="35" /></label>
-        </div>
-        <label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_androidid">Android ID</span><span class="field__opt" data-i18n="opt_optional">(optional)</span><span class="field__warn field__warn--inline" id="dfAndroidIdInfo" role="button" tabindex="0" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${WARN_SVG}</span><span class="field__gen" id="dfAndroidIdGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
-          <input class="field__input field__input--mono" id="dfAndroidId" type="text" maxlength="16" inputmode="latin" placeholder="a1b2c3d4e5f60718" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
-        <div class="adv-group" id="dfAdvGroup">
-          <button type="button" class="adv-toggle" id="dfAdvToggle" aria-expanded="false">
-            <span class="field__label" data-i18n="dev_adv_title">Advanced build props</span>
-            <span class="field__opt" data-i18n="opt_optional">(optional)</span>
-            <span class="field__warn field__warn--inline" id="dfAdvInfo" role="button" tabindex="0" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${WARN_SVG}</span>
-            <svg class="adv-caret" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-          <div class="adv-body" id="dfAdvBody" hidden>
-            <label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_serial">Serial Number</span><span class="field__opt" data-i18n="opt_optional">(optional)</span><span class="field__gen" id="dfSerialGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
-              <input class="field__input field__input--mono" id="dfSerial" type="text" maxlength="24" placeholder="1A2B3C4D" /></label>
-            <div class="field-row">
-              <label class="field"><span class="field__label" data-i18n="dev_f_board">Board</span>
-                <input class="field__input field__input--mono" id="dfBoard" type="text" placeholder="sm8650" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
-              <label class="field"><span class="field__label" data-i18n="dev_f_hardware">Hardware</span>
-                <input class="field__input field__input--mono" id="dfHardware" type="text" placeholder="qcom" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+      <form class="form-body edit-form" id="deviceForm" autocomplete="off" novalidate>
+        <div class="edit-scroll">
+          <div class="egroups">
+          <section class="egroup" data-group="identity">
+            <button type="button" class="egroup__head" aria-expanded="false" aria-controls="deBody_identity">
+              <span class="egroup__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
+              <span class="egroup__text"><span class="egroup__title" data-i18n="de_identity">Identity</span><span class="egroup__sum" id="deSum_identity"></span></span>
+              <svg class="egroup__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="egroup__body" id="deBody_identity" hidden>
+              <label class="field"><span class="field__label" data-i18n="dev_f_name">Device Name</span><input class="field__input" id="dfName" type="text" placeholder="Pixel 8 Pro" /></label>
+              <div class="field-row"><label class="field"><span class="field__label" data-i18n="dev_f_brand">Brand</span><input class="field__input" id="dfBrand" type="text" placeholder="google" /></label><label class="field"><span class="field__label" data-i18n="dev_f_manufacturer">Manufacturer</span><input class="field__input" id="dfManufacturer" type="text" placeholder="Google" /></label></div>
+              <label class="field"><span class="field__label" data-i18n="dev_f_model">Model</span><input class="field__input" id="dfModel" type="text" placeholder="Pixel 8 Pro" /></label>
+              <div class="field-row"><label class="field"><span class="field__label">DEVICE</span><input class="field__input" id="dfDevice" type="text" placeholder="husky" /></label><label class="field"><span class="field__label">PRODUCT</span><input class="field__input" id="dfProduct" type="text" placeholder="husky_global" /></label></div>
             </div>
-            <div class="field-row">
-              <label class="field"><span class="field__label" data-i18n="dev_f_buildid">Build ID</span>
-                <input class="field__input field__input--mono" id="dfId" type="text" placeholder="AP3A.240617.008" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
-              <label class="field"><span class="field__label" data-i18n="dev_f_display">Display ID</span>
-                <input class="field__input field__input--mono" id="dfDisplay" type="text" placeholder="AP3A.240617.008" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+          </section>
+          <section class="egroup" data-group="chip">
+            <button type="button" class="egroup__head" aria-expanded="false" aria-controls="deBody_chip">
+              <span class="egroup__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg></span>
+              <span class="egroup__text"><span class="egroup__title" data-i18n="de_chip">Chip and GPU</span><span class="egroup__sum" id="deSum_chip"></span></span>
+              <svg class="egroup__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="egroup__body" id="deBody_chip" hidden>
+              <div class="field"><span class="field__label" id="dfChipLabel" data-i18n="hw_cpu">Processor</span><button type="button" class="field__input field__picker" id="dfChip" aria-labelledby="dfChipLabel dfChipText"><span class="field__picker-text" id="dfChipText"></span><svg class="field__picker-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+              <p class="egroup__note" id="dfChipNote" aria-live="polite" hidden></p>
+              <button type="button" class="btn btn--secondary egroup__fix" id="dfChipUse" hidden></button>
+              <div class="field-row"><label class="field"><span class="field__label" data-i18n="dev_f_board">Board</span><input class="field__input field__input--mono" id="dfBoard" type="text" placeholder="sm8650" autocapitalize="off" autocorrect="off" spellcheck="false" /></label><label class="field"><span class="field__label" data-i18n="dev_f_hardware">Hardware</span><input class="field__input field__input--mono" id="dfHardware" type="text" placeholder="qcom" autocapitalize="off" autocorrect="off" spellcheck="false" /></label></div>
             </div>
-            <div class="field-row">
-              <label class="field"><span class="field__label" data-i18n="dev_f_bootloader">Bootloader</span>
-                <input class="field__input field__input--mono" id="dfBootloader" type="text" placeholder="unknown" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
-              <label class="field"><span class="field__label" data-i18n="dev_f_tags">Build Tags</span>
-                <input class="field__input field__input--mono" id="dfTags" type="text" placeholder="release-keys" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+          </section>
+          <section class="egroup" data-group="android">
+            <button type="button" class="egroup__head" aria-expanded="false" aria-controls="deBody_android">
+              <span class="egroup__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0z"/><path d="m8 10-2-3M16 10l2-3M9.5 14v.01M14.5 14v.01"/></svg></span>
+              <span class="egroup__text"><span class="egroup__title" >Android</span><span class="egroup__sum" id="deSum_android"></span></span>
+              <svg class="egroup__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="egroup__body" id="deBody_android" hidden>
+              <div class="field-row"><label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_android">Android Version</span></span><input class="field__input" id="dfAndroid" type="text" inputmode="decimal" placeholder="15" /></label><label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_sdk">SDK Int</span><span class="field__warn" id="dfSdkWarn" role="button" tabindex="0" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${WARN_SVG}</span></span><input class="field__input" id="dfSdk" type="text" inputmode="numeric" placeholder="35" /></label></div>
+              <p class="egroup__note" id="dfAndroidNote" aria-live="polite" hidden></p>
+              <button type="button" class="btn btn--secondary egroup__fix" id="dfAndroidUse" hidden></button>
             </div>
-            <div class="field-row">
-              <label class="field"><span class="field__label" data-i18n="dev_f_btype">Build Type</span>
-                <input class="field__input field__input--mono" id="dfType" type="text" placeholder="user" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
-              <label class="field"><span class="field__label" data-i18n="dev_f_codename">Codename</span>
-                <input class="field__input field__input--mono" id="dfCodename" type="text" placeholder="REL" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+          </section>
+          <section class="egroup" data-group="ids">
+            <button type="button" class="egroup__head" aria-expanded="false" aria-controls="deBody_ids">
+              <span class="egroup__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3.5 15h16"/></svg></span>
+              <span class="egroup__text"><span class="egroup__title" data-i18n="de_ids">Identifiers</span><span class="egroup__sum" id="deSum_ids"></span></span>
+              <svg class="egroup__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="egroup__body" id="deBody_ids" hidden>
+              <label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_androidid">Android ID</span><span class="field__opt" data-i18n="opt_optional">(optional)</span><span class="field__warn field__warn--inline" id="dfAndroidIdInfo" role="button" tabindex="0" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${WARN_SVG}</span><span class="field__gen" id="dfAndroidIdGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span><input class="field__input field__input--mono" id="dfAndroidId" type="text" maxlength="16" inputmode="latin" placeholder="a1b2c3d4e5f60718" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+              <label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_serial">Serial Number</span><span class="field__opt" data-i18n="opt_optional">(optional)</span><span class="field__gen" id="dfSerialGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span><input class="field__input field__input--mono" id="dfSerial" type="text" maxlength="24" placeholder="1A2B3C4D" /></label>
             </div>
-            <div class="field-row">
-              <label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_secpatch">Security Patch</span><span class="field__gen" id="dfSecPatchGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
-                <input class="field__input field__input--mono" id="dfSecPatch" type="text" placeholder="2025-09-05" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
-              <label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_incremental">Incremental</span><span class="field__gen" id="dfIncrementalGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span>
-                <input class="field__input field__input--mono" id="dfIncremental" type="text" placeholder="20250910.230227" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+          </section>
+          <section class="egroup" data-group="adv">
+            <button type="button" class="egroup__head" aria-expanded="false" aria-controls="deBody_adv">
+              <span class="egroup__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span>
+              <span class="egroup__text"><span class="egroup__title" data-i18n="de_adv">Advanced</span><span class="egroup__sum" id="deSum_adv" data-i18n="de_adv_sum">Fingerprint and other data</span></span>
+              <svg class="egroup__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="egroup__body" id="deBody_adv" hidden>
+              <button type="button" class="egroup__help" id="dfAdvInfo" data-i18n="info_aria">What's this?</button>
+              <label class="field"><span class="field__label" data-i18n="dev_f_fingerprint">Fingerprint</span><input class="field__input field__input--mono" id="dfFingerprint" type="text" placeholder="google/husky/husky:15/AP3A.240617.008/12345678:user/release-keys" /></label>
+              <div class="field-row"><label class="field"><span class="field__label" data-i18n="dev_f_buildid">Build ID</span><input class="field__input field__input--mono" id="dfId" type="text" placeholder="AP3A.240617.008" autocapitalize="off" autocorrect="off" spellcheck="false" /></label><label class="field"><span class="field__label" data-i18n="dev_f_display">Display ID</span><input class="field__input field__input--mono" id="dfDisplay" type="text" placeholder="AP3A.240617.008" autocapitalize="off" autocorrect="off" spellcheck="false" /></label></div>
+              <div class="field-row"><label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_incremental">Incremental</span><span class="field__gen" id="dfIncrementalGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span><input class="field__input field__input--mono" id="dfIncremental" type="text" placeholder="20250910.230227" autocapitalize="off" autocorrect="off" spellcheck="false" /></label><label class="field"><span class="field__head"><span class="field__label" data-i18n="dev_f_secpatch">Security Patch</span><span class="field__gen" id="dfSecPatchGen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span></span><input class="field__input field__input--mono" id="dfSecPatch" type="text" placeholder="2025-09-05" autocapitalize="off" autocorrect="off" spellcheck="false" /></label></div>
+              <div class="field-row"><label class="field"><span class="field__label" data-i18n="dev_f_bootloader">Bootloader</span><input class="field__input field__input--mono" id="dfBootloader" type="text" placeholder="unknown" autocapitalize="off" autocorrect="off" spellcheck="false" /></label><label class="field"><span class="field__label" data-i18n="dev_f_tags">Build Tags</span><input class="field__input field__input--mono" id="dfTags" type="text" placeholder="release-keys" autocapitalize="off" autocorrect="off" spellcheck="false" /></label></div>
+              <div class="field-row"><label class="field"><span class="field__label" data-i18n="dev_f_btype">Build Type</span><input class="field__input field__input--mono" id="dfType" type="text" placeholder="user" autocapitalize="off" autocorrect="off" spellcheck="false" /></label><label class="field"><span class="field__label" data-i18n="dev_f_codename">Codename</span><input class="field__input field__input--mono" id="dfCodename" type="text" placeholder="REL" autocapitalize="off" autocorrect="off" spellcheck="false" /></label></div>
+              <div class="field-row"><label class="field"><span class="field__label" data-i18n="dev_f_socman">SOC Manufacturer</span><input class="field__input field__input--mono" id="dfSocMan" type="text" placeholder="Qualcomm" autocapitalize="off" autocorrect="off" spellcheck="false" /></label><label class="field"><span class="field__label" data-i18n="dev_f_socmodel">SOC Model</span><input class="field__input field__input--mono" id="dfSocModel" type="text" placeholder="SM8650" autocapitalize="off" autocorrect="off" spellcheck="false" /></label></div>
+              <div class="field-row"><label class="field"><span class="field__label">BASE_OS</span><input class="field__input" id="dfBaseOs" type="text" /></label><label class="field"><span class="field__label">RADIO</span><input class="field__input" id="dfRadio" type="text" /></label></div>
+              <div class="field-row"><label class="field"><span class="field__label">SKU</span><input class="field__input" id="dfSku" type="text" /></label><label class="field"><span class="field__label">ODM_SKU</span><input class="field__input" id="dfOdmSku" type="text" /></label></div>
+              <label class="field"><span class="field__label" data-i18n="custom_props">Custom properties</span><textarea class="field__input field__input--mono" id="dfProps" rows="4" maxlength="10000" style="height:auto;min-height:110px" placeholder="ro.product.board=example" spellcheck="false"></textarea><span class="field__opt" data-i18n="custom_props_help">One existing key=value per line; applied only with COW enabled.</span></label>
             </div>
-            <div class="field-row">
-              <label class="field"><span class="field__label" data-i18n="dev_f_socman">SOC Manufacturer</span>
-                <input class="field__input field__input--mono" id="dfSocMan" type="text" placeholder="Qualcomm" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
-              <label class="field"><span class="field__label" data-i18n="dev_f_socmodel">SOC Model</span>
-                <input class="field__input field__input--mono" id="dfSocModel" type="text" placeholder="SM8650" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span class="field__label">BASE_OS</span><input class="field__input" id="dfBaseOs" type="text" /></label>
-              <label class="field"><span class="field__label">RADIO</span><input class="field__input" id="dfRadio" type="text" /></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span class="field__label">SKU</span><input class="field__input" id="dfSku" type="text" /></label>
-              <label class="field"><span class="field__label">ODM_SKU</span><input class="field__input" id="dfOdmSku" type="text" /></label>
-            </div>
-            <label class="field"><span class="field__label" data-i18n="custom_props">Custom properties</span>
-              <textarea class="field__input field__input--mono" id="dfProps" rows="4" maxlength="10000" style="height:auto;min-height:110px" placeholder="ro.product.board=example" spellcheck="false"></textarea>
-              <span class="field__opt" data-i18n="custom_props_help">One existing key=value per line; applied only with COW enabled.</span></label>
+          </section>
           </div>
         </div>
-        <div class="form-error" id="dfError" hidden></div>
-        <div class="form-buttons">
-          <button type="button" class="btn btn--ghost" data-close="deviceModal" data-i18n="btn_cancel">Cancel</button>
-          <button type="submit" class="btn btn--primary" data-i18n="btn_save">Save</button>
+        <div class="edit-bar">
+          <div class="form-error" id="dfError" hidden></div>
+          <div class="form-buttons">
+            <button type="button" class="btn btn--ghost" data-close="deviceModal" data-i18n="btn_cancel">Cancel</button>
+            <button type="submit" class="btn btn--primary" data-i18n="btn_save">Save</button>
+          </div>
         </div>
       </form>
     </div>
@@ -389,6 +382,11 @@
     overlay()?.classList.remove('visible');
   }
 
+  /* After saving: back to the device page when the form was opened from it. */
+  function closeForm(id) {
+    if (document.getElementById('devicePage')?.classList.contains('open')) closeModal(id); else closeAll();
+  }
+
   // close buttons + overlay
   document.querySelectorAll('[data-close]').forEach(b =>
     b.addEventListener('click', () => closeModal(b.dataset.close)));
@@ -419,6 +417,7 @@
     span.className = 'field-msg';
     span.textContent = msg;
     field.appendChild(span);
+    if (w.DeviceEditor) DeviceEditor.reveal(field);   // a closed group must not hide the reason
   }
   function clearFieldError(inputEl) {
     const field = inputEl.closest('.field') || inputEl.parentNode;
@@ -443,21 +442,6 @@
     const o = {};
     ADV_FIELDS.forEach(([id, key]) => { o[key] = $m('#' + id).value; });
     return o;
-  }
-  function setAdvOpen(open) {
-    const g = $m('#dfAdvGroup'), b = $m('#dfAdvBody'), t = $m('#dfAdvToggle');
-    if (!g || !b) return;
-    g.classList.toggle('is-open', !!open);
-    b.hidden = !open;
-    if (t) t.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-  function wireAdvToggle() {
-    const t = $m('#dfAdvToggle');
-    if (!t) return;
-    t.addEventListener('click', e => {
-      if (e.target.closest('#dfAdvInfo')) return;   // ⓘ has its own handler
-      setAdvOpen($m('#dfAdvBody').hidden);
-    });
   }
   function wireAdvInfo() {
     const w = $m('#dfAdvInfo');
@@ -496,7 +480,8 @@
     clearErrors(form);
     showFormError('#dfError', '');
     editingDeviceKey = deviceKey || null;
-    $m('#deviceModalTitle').textContent = I18N.t(deviceKey ? 'dev_edit_title' : 'dev_add_title');
+    const shown = deviceKey && COPG.listDevices().find(d => d.key === deviceKey);
+    $m('#deviceModalTitle').textContent = shown ? I18N.t('de_title').replace('{name}', () => shown.name) : I18N.t('dev_add_title');
 
     if (deviceKey) {
       const d = COPG.config[deviceKey] || {};
@@ -511,14 +496,12 @@
       $m('#dfSdk').value = d.SDK_INT || '';
       $m('#dfSerial').value = d.SERIAL || '';
       $m('#dfAndroidId').value = d.ANDROID_ID || '';
-      let hasAdv = !!d.SERIAL || Object.keys(d.PROPS||{}).length>0;
-      ADV_FIELDS.forEach(([id, key]) => { const v = d[key] || ''; $m('#' + id).value = v; if (v) hasAdv = true; });
-      setAdvOpen(hasAdv);                       // auto-expand if this profile uses any
+      ADV_FIELDS.forEach(([id, key]) => { $m('#' + id).value = d[key] || ''; });
     } else {
       form.reset();
       ADV_FIELDS.forEach(([id]) => { $m('#' + id).value = ''; });
-      setAdvOpen(false);
     }
+    DeviceEditor.reset(!deviceKey);
     openModal('deviceModal');
   }
 
@@ -605,14 +588,14 @@
     clearErrors(form);
     showFormError('#dfError', '');
     const fields = {
-      name: $m('#dfName'), model: $m('#dfModel'),
+      name: $m('#dfName'), brand: $m('#dfBrand'), model: $m('#dfModel'),
       manufacturer: $m('#dfManufacturer'), fingerprint: $m('#dfFingerprint'),
     };
     let bad = false;
     for (const [, el] of Object.entries(fields)) {
       if (!el.value.trim()) { markError(el, I18N.t('msg_required')); bad = true; }
     }
-    if (bad) return;
+    if (bad) { form.querySelector('.field--error')?.scrollIntoView({ block: 'center' }); return; }
 
     const name = fields.name.value.trim();
     const model = fields.model.value.trim();
@@ -631,15 +614,21 @@
     const editing = editingDeviceKey;
     setSubmitting(form, true);
     try {
-      await w.LibApplyChange(() => COPG.upsertDevice({
+      const { result } = await w.LibApplyChange(() => {
+        const before = editing ? COPG.hardwareOf(COPG.config[editing]) : null;
+        const saved = COPG.upsertDevice({
         name, brand: $m('#dfBrand').value, model,
         manufacturer: fields.manufacturer.value, fingerprint: fields.fingerprint.value,
         android: $m('#dfAndroid').value, sdk: $m('#dfSdk').value, serial: $m('#dfSerial').value,
         androidId: $m('#dfAndroidId').value,
         device:$m('#dfDevice').value,product:$m('#dfProduct').value,props,
         adv: advValues(),
-      }, editing), I18N.t(editing ? 'toast_device_saved' : 'toast_device_added'));
-      closeAll();
+        }, editing);
+        if (before) COPG.followChip(saved.packageKey, before);   // its games keep matching its chip
+        return saved;
+      }, I18N.t(editing ? 'toast_device_saved' : 'toast_device_added'));
+      if (editing && w.DevicePage) DevicePage.follow(editing, result.deviceKey);
+      closeForm('deviceModal');
     } catch (err) {
       // nothing was saved and the model was rolled back: keep the sheet open with the reason
       if (err && err.code === 'profile_exists') markError(fields.name, err.message);
@@ -1153,7 +1142,7 @@
     let saved = null;
     try {
       saved = await w.LibApplyChange(() => COPG.upsertPackage(formData, editing), null);
-      closeAll();
+      closeForm('packageModal');
     } catch (err) {
       // model rolled back; the sheet stays open with the reason
       errBox.textContent = saveErrorText(err); errBox.hidden = false;
@@ -1306,7 +1295,6 @@
   wireAndroidIdGen();
   wireAndroidIdInfo();
   wireSdkWarn();
-  wireAdvToggle();
   wireAdvInfo();
   wireGen('dfSecPatchGen',    'dfSecPatch',    genSecPatch);
   wireGen('dfIncrementalGen', 'dfIncremental', genIncremental);

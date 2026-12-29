@@ -548,10 +548,45 @@
   const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const cpuNameOfSoc=soc=>{const k=String(soc||'').trim().toUpperCase().split('-')[0];return has(SOC_CPU,k)?cpuModelName(SOC_CPU[k]):'';};
   const profileOf=pkgKey=>(pkgKey&&isPlainObject(config[pkgKey+'_DEVICE']))?config[pkgKey+'_DEVICE']:{};
-  const modelOf=pkgKey=>{const m=profileOf(pkgKey).MODEL;return typeof m==='string'?m:'';};
-  const socOf=pkgKey=>{const s=profileOf(pkgKey).SOC_MODEL;return typeof s==='string'?s.trim().toUpperCase().split('-')[0]:'';};
-  function deviceCpuOf(pkgKey){const model=modelOf(pkgKey),soc=socOf(pkgKey);return has(DEVICE_CPU,model)?DEVICE_CPU[model]:has(SOC_CPU,soc)?SOC_CPU[soc]:'';}
-  function deviceGpuOf(pkgKey){const model=modelOf(pkgKey),soc=socOf(pkgKey);return has(DEVICE_GPU,model)?DEVICE_GPU[model]:has(SOC_GPU,soc)?SOC_GPU[soc]:'';}
+  /* What a profile's model and chip give its games. chosen = the CPU of its SOC_MODEL,
+     factory = the one that model really ships with; the model wins when they differ. */
+  function hardwareOf(props){
+    const p=props||{},model=typeof p.MODEL==='string'?p.MODEL.trim():'',soc=typeof p.SOC_MODEL==='string'?p.SOC_MODEL.trim().toUpperCase().split('-')[0]:'';
+    const chosen=has(SOC_CPU,soc)?SOC_CPU[soc]:'',factory=has(DEVICE_CPU,model)?DEVICE_CPU[model]:'';
+    return {cpu:factory||chosen,gpu:has(DEVICE_GPU,model)?DEVICE_GPU[model]:has(SOC_GPU,soc)?SOC_GPU[soc]:'',chosen,factory};
+  }
+  const deviceCpuOf=pkgKey=>hardwareOf(profileOf(pkgKey)).cpu;
+  const deviceGpuOf=pkgKey=>hardwareOf(profileOf(pkgKey)).gpu;
+  /* Editor: picking a chip fills its Build fields. Boards are the platform names real phones
+     report; one the maker named itself (Xiaomi's "houji") is left alone. */
+  const SOC_BOARD={SM8850:'canoe',SM8750:'sun',SM8650:'pineapple',SM8550:'kalama',SM8475:'taro',SM8450:'taro',SM8350:'lahaina',SM8250:'kona'};
+  /* Short names for one-line summaries: "Snapdragon 8 Gen 3", "Adreno 750". */
+  const cpuShort=key=>key?cpuModelName(key).replace(/^(Qualcomm|Google|HiSilicon) /,''):'';
+  const gpuShort=key=>gpuModelName(key).replace(/\s*\(.*\)$/,'');
+  const chipName=props=>cpuShort(hardwareOf(props).cpu)||String((props&&props.SOC_MODEL)||'').trim();
+  const chipKeys=()=>Object.values(SOC_CPU);
+  function chipFields(cpuKey,board){
+    const soc=Object.keys(SOC_CPU).find(k=>SOC_CPU[k]===cpuKey);if(!soc)return null;
+    const out=soc.startsWith('TENSOR ')?{SOC_MODEL:'Tensor '+soc.slice(7),SOC_MANUFACTURER:'Google'}:{SOC_MODEL:soc,SOC_MANUFACTURER:'QTI'};
+    if(SOC_BOARD[soc]&&Object.values(SOC_BOARD).includes(String(board||'').trim()))out.BOARD=SOC_BOARD[soc];
+    return out;
+  }
+  /* The profile's chip changed: its games that had the old one get the new one. Returns how many. */
+  function followChip(pkgKey,before){
+    const now=hardwareOf(profileOf(pkgKey)),list=config[pkgKey];if(!Array.isArray(list))return 0;
+    const swap={};for(const k of ['cpu','gpu'])if(before[k]&&now[k]&&before[k]!==now[k])swap[k+'='+before[k]]=k+'='+now[k];
+    let n=0;
+    list.forEach((raw,i)=>{const next=join(clean(raw),tagsOf(raw).map(t=>has(swap,t)?swap[t]:t));if(next!==raw){list[i]=next;n++;}});
+    if(n){ensureMutable();touch();}
+    return n;
+  }
+  /* "brand/product/device:15/ID/…" → "15" */
+  const fingerprintAndroid=fp=>{const m=/^[^/]+\/[^/]+\/[^:/]+:([^/]+)\//.exec(String(fp||'').trim());return m?m[1]:'';};
+  /* The fingerprint's version when the profile says another one; '' when they agree or nothing is set. */
+  function androidMismatch(version,fp){
+    const v=String(version||'').trim(),f=fingerprintAndroid(fp),main=x=>x.split('.')[0].toUpperCase();
+    return v&&f&&main(v)!==main(f)?f:'';
+  }
   /* Editor: the user picks nextKey as the app's device. Its chip's CPU and GPU are always
      set, replacing whatever was there (the user can change them afterwards); when COPG Next
      doesn't ship that chip's CPU or GPU, that one is turned off so the app never sees a chip
@@ -906,6 +941,32 @@
       if (i !== -1) config[deviceKey].splice(i, 1);
     }
     if (names[cleanName]) delete names[cleanName];
+  }
+
+  /* Device page > Add games: puts apps on a device with its CPU and GPU. An app that was
+     on another device moves and keeps its other options; a new one starts from its catalog
+     options, or COW. Returns { added, moved }. */
+  function addGames(pkgKey, apps) {
+    if (!Array.isArray(config[pkgKey]) || !config[pkgKey + '_DEVICE']) throw Error('Unknown device');
+    ensureMutable(); touch(); ensureCpuSpoof();
+    const cpu = config.cpu_spoof, out = { added: 0, moved: 0 };
+    const lists = [cpu.blacklist, cpu.cpu_only_packages, ...Object.keys(config).filter(k => k.startsWith('PACKAGES') && Array.isArray(config[k])).map(k => config[k])];
+    for (const app of apps || []) {
+      const pkg = clean(String(app.pkg || '').trim());
+      if (!pkg || config[pkgKey].some(p => clean(p) === pkg)) continue;
+      const from = lists.find(l => l.some(p => clean(p) === pkg));
+      const kept = from && from !== cpu.blacklist ? tagsOf(from.find(p => clean(p) === pkg)) : null;
+      let tags = kept || (packageCatalog.get(pkg)?.tags || ['cow']).slice();
+      if (from === cpu.cpu_only_packages && !tags.includes('cow')) tags = ['cow', ...tags];
+      const is = k => t => t.startsWith(k + '=') || (k === 'cpu' && t === 'with_cpu');
+      const next = deviceHardwareSwitch(null, pkgKey, { blocked: tags.includes('blocked'), cpuOn: tags.some(is('cpu')), gpuOn: tags.some(is('gpu')) });
+      for (const k of ['cpu', 'gpu']) if (next[k] !== null) { tags = tags.filter(t => !is(k)(t)); if (next[k]) tags.push(`${k}=${next[k]}`); }
+      for (const list of lists) for (let i = list.length - 1; i >= 0; i--) if (clean(list[i]) === pkg) list.splice(i, 1);
+      config[pkgKey].push(join(pkg, tags));
+      if (!names[pkg]) names[pkg] = String(app.name || '').trim() || packageCatalog.get(pkg)?.name || pkg;
+      out[from ? 'moved' : 'added']++;
+    }
+    return out;
   }
 
   /* Copies an entry's device, options and environment to another app. Values that identify one
@@ -2049,6 +2110,7 @@
     // selectors
     listDevices, listPackages, counts, nameFor, locate, deviceNameExists,
     setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,catalogEditorDefaults,deviceCpuOf,deviceGpuOf,deviceHardwareSwitch,
+    hardwareOf, chipName, cpuShort, gpuShort, chipKeys, chipFields, followChip, fingerprintAndroid, androidMismatch, addGames,
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage, exportDevice, parseSharedDevice, importDevice,

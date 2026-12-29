@@ -19,3 +19,11 @@ Region selects language; country/city/operator catalogs are local, country-scope
 Existing Library phone avatars contain small local product photographs fitted without changing the card structure. Card names prefer market NAME; hardware DEVICE remains separate. Image dimensions are reserved, bitmap decode asynchronous, load lazy, broken-image fallback retained. No remote product-photo fetch from the phone UI.
 
 User correction: show the complete phone image with object-fit:contain; no half-phone crops, even if the source includes the screen/front. Rear views are preferred at source selection only.
+
+## Device page and editor
+
+- A device card opens the device page (`js/device-page.js`): photo, name, processor, then its games; the comparison with the real phone comes last. Sharing and deleting stay in the ⋮ menu.
+- A page row is a 68px target with a 44px icon, the name, and one line that says how the game is. State uses an icon plus words, never colour alone.
+- Values a profile leaves empty are shown as unchanged, never as simulated.
+- Long forms are grouped (`.egroup`): closed by default, each group summed up in one line, and a group with something to fix opens by itself. Cancel and Save sit in a fixed bar (`.edit-bar`).
+- While another sheet is over the page, the page is dimmed and a tap on it only closes that sheet.

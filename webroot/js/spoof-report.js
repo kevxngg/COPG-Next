@@ -323,9 +323,16 @@
     try { const h = JSON.parse(localStorage.getItem(HIST_KEY) || '{}'); return h && typeof h === 'object' && !Array.isArray(h) ? h : {}; }
     catch (_) { return {}; }
   }
+  const valid = e => e && typeof e.at === 'number' && e.result && Array.isArray(e.result.rows);
+  /* Newest report of every app, reading the storage once. */
+  function latest() {
+    const out = {};
+    for (const [pkg, list] of Object.entries(loadHistory())) { const e = Array.isArray(list) && list.find(valid); if (e) out[pkg] = e; }
+    return out;
+  }
   function historyOf(pkg) {
     const list = loadHistory()[pkg];
-    return Array.isArray(list) ? list.filter(e => e && typeof e.at === 'number' && e.result && Array.isArray(e.result.rows)) : [];
+    return Array.isArray(list) ? list.filter(valid) : [];
   }
   function saveReport(pkg, result, raw) {
     const h = loadHistory();
@@ -494,6 +501,7 @@
       const result = evaluate(parsed, expectationOf(current));
       const raw = parsed.log.map(l => `${l.tag}: ${l.msg}`).join('\n');
       saveReport(current.clean, result, raw);
+      if (w.DevicePage) DevicePage.refresh();
       showSaved(historyOf(current.clean)[0], 0);
       btn.textContent = t('rep_again');
     } catch (e) {
@@ -523,5 +531,5 @@
     openSheet('spoofReportSheet');
   }
 
-  w.SpoofReport = { script, parse, evaluate, compare, expectationOf, groupsOf, open, historyOf, saveReport };
+  w.SpoofReport = { script, parse, evaluate, compare, expectationOf, groupsOf, open, historyOf, latest, saveReport };
 })(window);

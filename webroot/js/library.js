@@ -61,12 +61,9 @@ function libEmpty(key) {
 }
 
 /* ─── small inline SVG helpers ─── */
-const SVG_EDIT  = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`;
-const SVG_TRASH = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
 const SVG_PHONE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg>`;
 const SVG_SORT  = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12M3 12h9M3 18h6"/><path d="M17 8V5m0 0 2.5 2.5M17 5l-2.5 2.5"/><path d="M17 16v3m0 0 2.5-2.5M17 19l-2.5-2.5"/></svg>`;
 
-const SVG_SHARE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>`;
 const SVG_IMPORT = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>`;
 const SVG_MORE  =`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>`;
 
@@ -221,7 +218,7 @@ function renderDevices() {
   const cnt = $('#devTabCount');
   if (cnt && cnt.textContent !== String(devices.length)) cnt.textContent = devices.length;
   if (!libraryVisible('devices')) return;
-  const signature = [COPG.revision, LibQuery.devices, LibQuery.devSort, LibQuery.devBrand, State.language].join('\u0001');
+  const signature = [COPG.revision, LibQuery.devices, LibQuery.devSort, LibQuery.devBrand, State.language, installedSet().size].join('\u0001');
   if (signature === LibraryPaint.devices) return;
   LibraryPaint.devices = signature;
 
@@ -230,9 +227,14 @@ function renderDevices() {
   let rows = q
     ? devices.filter(d => (d.name + ' ' + d.model + ' ' + d.brand).toLowerCase().includes(q))
     : devices;
-  if (LibQuery.devBrand !== 'all') rows = rows.filter(d => brandKey(d) === LibQuery.devBrand);
+  if (LibQuery.devBrand === IN_USE) rows = rows.filter(d => d.gameCount > 0);
+  else if (LibQuery.devBrand !== 'all') rows = rows.filter(d => brandKey(d) === LibQuery.devBrand);
   rows = sortDevices(rows);
 
+  const gamesOf = new Map();
+  for (const p of libPackages()) if (p.type === 'device') { if (!gamesOf.has(p.deviceKey)) gamesOf.set(p.deviceKey, []); gamesOf.get(p.deviceKey).push(p); }
+  const onPhone = installedSet();   // the ones that can be played go first
+  for (const games of gamesOf.values()) games.sort((a, b) => onPhone.has(b.clean) - onPhone.has(a.clean));
   if (window.DeviceArt) DeviceArt.release(list);
   const generation = ++LibraryPaint.devicesRun;
   const settle = holdScroll(list);
@@ -249,45 +251,60 @@ function renderDevices() {
         <div class="device-card__meta"></div>
       </div>
       <div class="card-actions">
-        <button class="card-btn card-btn--share" aria-label="${I18N.t('dev_share')}">${SVG_SHARE}</button>
-        <button class="card-btn card-btn--edit" aria-label="${I18N.t('act_edit')}">${SVG_EDIT}</button>
-        <button class="card-btn card-btn--delete" aria-label="${I18N.t('act_delete')}">${SVG_TRASH}</button>
+        <button class="card-btn card-btn--more" aria-label="${I18N.t('dp_more')}">${SVG_MORE}</button>
       </div>`;
     const shown = window.DeviceArt ? DeviceArt.present(dev) : dev;
     const nameEl = card.querySelector('.device-card__name');
     nameEl.textContent = shown.name; nameEl.title = shown.name;
     if (window.DeviceArt) DeviceArt.attach(card.querySelector('.device-card__avatar'), shown);
-    const apps = `${dev.gameCount} ${I18N.t(dev.gameCount === 1 ? 'dev_app' : 'dev_apps')}`;
-    // Two steady lines ("Modelo: NX769J" / "0 apps") instead of a wrap that lands mid-sentence.
-    const meta = card.querySelector('.device-card__meta');
-    const part = text => { const s = document.createElement('span'); s.className = 'meta-unit'; s.textContent = text; return s; };
-    if (dev.model && dev.model !== '—') meta.append(part(`${I18N.t('dev_model')}: ${dev.model}`), part(apps));
-    else meta.append(part(apps));
+    card.querySelector('.device-card__meta').textContent = COPG.chipName(dev.props) || (dev.model === '—' ? '' : dev.model);
+    const games = gamesOf.get(dev.pkgKey) || [];
+    if (games.length) card.querySelector('.device-card__info').appendChild(gameIcons(games));
 
-    card.querySelector('.card-btn--edit').addEventListener('click', e => {
-      e.stopPropagation(); spawnRipple(e, card); Modals.openDevice(dev.key);
-    });
-    const shareBtn = card.querySelector('.card-btn--share');
-    if (dev.pkgKey === 'PACKAGES_THISDEVICE') shareBtn.remove();   // real identity: nothing to share
-    else shareBtn.addEventListener('click', e => { e.stopPropagation(); shareDevice(dev, shown.name); });
-    card.querySelector('.card-btn--delete').addEventListener('click', e => {
-      e.stopPropagation();
-      Modals.confirmDelete(
-        I18N.t('confirm_del_device_title'),
-        `${dev.name} — ${apps}`,
-        async () => {
-          try { await applyChange(() => COPG.deleteDevice(dev.key), I18N.t('toast_device_deleted'), { undo: true }); }
-          catch (err) { showToast(saveErrorText(err)); }
-        }
-      );
-    });
-    card.addEventListener('click', e => { spawnRipple(e, card); Modals.openDevice(dev.key); });
+    card.querySelector('.card-btn--more').addEventListener('click', e => { e.stopPropagation(); DevicePage.menu({ ...dev, name: shown.name }); });
+    card.addEventListener('click', e => { spawnRipple(e, card); DevicePage.open(dev.key); });
     return card;
   }, {
     current: () => generation === LibraryPaint.devicesRun,
     onBatch: () => { if (!libraryVisible('devices')) LibraryPanels.syncFocus(); },
     onDone: settle,
   });
+}
+/* The first games of a device as small icons, and how many more there are. */
+const CARD_ICONS = 4;
+function gameIcons(games) {
+  const box = document.createElement('div');
+  box.className = 'device-card__games';
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', games.map(g => g.name).join(', '));
+  for (const g of games.slice(0, CARD_ICONS)) {
+    const icon = document.createElement('span');
+    icon.className = 'device-card__game';
+    if (window.Icons) Icons.load(icon, g.clean, g.name);
+    box.appendChild(icon);
+  }
+  if (games.length > CARD_ICONS) { const n = document.createElement('span'); n.className = 'device-card__more'; n.textContent = '+' + (games.length - CARD_ICONS); box.appendChild(n); }
+  return box;
+}
+function askDeleteDevice(dev, onDone) {
+  Modals.confirmDelete(
+    I18N.t('confirm_del_device_title'),
+    `${dev.name} — ${dev.gameCount} ${I18N.t(dev.gameCount === 1 ? 'dev_app' : 'dev_apps')}`,
+    async () => {
+      try { await applyChange(() => COPG.deleteDevice(dev.key), I18N.t('toast_device_deleted'), { undo: true }); if (onDone) onDone(); }
+      catch (err) { showToast(saveErrorText(err)); }
+    }
+  );
+}
+function askRemovePackage(pkg) {
+  Modals.confirmDelete(
+    I18N.t('confirm_del_package_title'),
+    `${pkg.name}\n${pkg.clean}`,
+    async () => {
+      try { await applyChange(() => COPG.deletePackage(pkg.clean, pkg.type, pkg.deviceKey), I18N.t('toast_package_deleted'), { undo: true }); }
+      catch (err) { showToast(saveErrorText(err)); }
+    }
+  );
 }
 /* A repaint empties the list for a few frames: keep its height so the scroll position stays. */
 function holdScroll(list) {
@@ -314,6 +331,7 @@ function libPackages() {
 }
 
 /* ─── Brand filter (devices) ─── */
+const IN_USE = '@used';   // filter value next to the brands: devices with games
 const brandKey = d => String(d.brand || '').trim().toLowerCase() || 'other';
 /* Catalog brands mix casings (Blackshark, HUAWEI, INFINIX): show each the way the maker writes it. */
 const BRAND_NAMES = { asus: 'ASUS', blackshark: 'Black Shark', huawei: 'HUAWEI', infinix: 'Infinix', lenovo: 'Lenovo', nubia: 'nubia', oneplus: 'OnePlus', oppo: 'OPPO', realme: 'realme', redmagic: 'REDMAGIC', vivo: 'vivo', iqoo: 'iQOO', poco: 'POCO', zte: 'ZTE', lg: 'LG', htc: 'HTC', tcl: 'TCL' };
@@ -327,7 +345,8 @@ function renderBrandChips(devices) {
     const label = k === 'other' ? I18N.t('brand_other') : brandLabel(d.brand);
     const b = brands.get(k) || { label, n: 0 }; b.n++; brands.set(k, b);
   }
-  if (LibQuery.devBrand !== 'all' && !brands.has(LibQuery.devBrand)) LibQuery.devBrand = 'all';
+  const used = devices.filter(d => d.gameCount > 0).length;
+  if (LibQuery.devBrand === IN_USE ? !used : !brands.has(LibQuery.devBrand)) LibQuery.devBrand = 'all';
   const list = [...brands].sort((a, b) => (a[0] === 'other') - (b[0] === 'other') || b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1));
   box.hidden = list.length < 2;
   box.replaceChildren();
@@ -340,6 +359,7 @@ function renderBrandChips(devices) {
     box.appendChild(btn);
   };
   add('all', I18N.t('filter_all'));
+  if (used) add(IN_USE, `${I18N.t('dp_in_use')} · ${used}`);
   list.forEach(([k, b]) => add(k, `${b.label} · ${b.n}`));
 }
 
@@ -544,17 +564,9 @@ function renderPackages() {
     // lazy icon
     if (window.Icons) Icons.load(card.querySelector('[data-icon]'), pkg.clean, pkg.name);
 
-    const removeEntry = () => Modals.confirmDelete(
-      I18N.t('confirm_del_package_title'),
-      `${pkg.name}\n${pkg.clean}`,
-      async () => {
-        try { await applyChange(() => COPG.deletePackage(pkg.clean, pkg.type, pkg.deviceKey), I18N.t('toast_package_deleted'), { undo: true }); }
-        catch (err) { showToast(saveErrorText(err)); }
-      }
-    );
     card.querySelector('.card-btn--more').addEventListener('click', e => {
       e.stopPropagation(); spawnRipple(e, card);
-      AppActions.open(pkg, { installed: set.has(pkg.clean), onEdit: () => openPackageEditor(pkg), onRemove: pkg.type === 'catalog' ? null : removeEntry });
+      AppActions.open(pkg, { installed: set.has(pkg.clean), onEdit: () => openPackageEditor(pkg), onRemove: pkg.type === 'catalog' ? null : () => askRemovePackage(pkg) });
     });
     card.addEventListener('click', e => { spawnRipple(e, card); openPackageEditor(pkg); });
     return card;
@@ -575,6 +587,7 @@ function renderPackages() {
 function refreshLibraryViews() {
   renderDevices();
   renderPackages();
+  if (window.DevicePage) DevicePage.refresh();
   if (typeof updateStats === 'function') updateStats();
   updatePreviewBanner();
   updateConfigBanner();

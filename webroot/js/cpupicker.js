@@ -56,6 +56,7 @@
   let rowData = [];            // [{el, search}]
   let query = '';
   let selectedKey = null;
+  let only = null;             // keys to offer (device editor: chips a phone can report)
 
   function close() {
     const s = sheet();
@@ -71,13 +72,14 @@
     const list = $c('#cpList');
     list.innerHTML = '';
     rowData = [];
-    const models = (w.COPG && COPG.getCpuModels) ? await COPG.getCpuModels() : [];
+    const all = (w.COPG && COPG.getCpuModels) ? await COPG.getCpuModels() : [];
+    const models = only ? all.filter(m => only.includes(m.key)) : all;
     if (!models.length) { showEmpty(I18N.t('cpupicker_empty')); return; }
     hideEmpty();
     const frag = document.createDocumentFragment();
     models.forEach(m => {
       // Highlight the active model; with no explicit key the default is Snapdragon (sd8elite).
-      const isSel = (m.key === selectedKey) || (!selectedKey && m.key === 'sd8elite');
+      const isSel = (m.key === selectedKey) || (!selectedKey && !only && m.key === 'sd8elite');
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'app-row dev-row';
@@ -171,7 +173,9 @@
     } finally { btn.disabled = false; }
   });
 
-  function open(currentKey, callback) {
+  function open(currentKey, callback, opts = {}) {
+    only = opts.only || null;
+    $c('#cpImportBtn').hidden = !!only;
     cb = callback || null;
     selectedKey = currentKey || null;
     query = '';

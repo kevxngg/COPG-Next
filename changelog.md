@@ -3,9 +3,14 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
 ## v0.1.2
-*Suggested devices for the new games.*
+*A page for every device with its games first, a clearer device editor, and suggested devices for the new games.*
 
 ### New
+*   **Device page:** tap a device to see the games that use it. Each one says how its last spoof report went (*Checked today*, *It saw your real processor*…) and has a **Play** button that opens it with the profile.
+*   **Add games** picks several apps at once and tells you which ones already use another device. They move with their own options and get the processor and GPU of the new device. You can undo it.
+*   **Real and simulated:** compares your phone's model, processor, GPU and Android version with the device. If a device does not change something, it says so.
+*   **New device editor** in five groups (identity, processor and GPU, Android, identifiers, advanced), each summed up in one line, with Save always in view. The processor is picked from a list, and its games follow the change. It warns when the Android version contradicts the fingerprint or the processor is not the one of that model, and fixes it with one tap.
+*   **Library:** device cards show their processor and the icons of their games, and there is an **In use** filter. Edit, share and delete are now in the ⋮ menu.
 *   **A device for 13 of the new games**, chosen to make their higher FPS and graphics options appear: Genshin Impact, Honkai: Star Rail, CarX Street and Standoff 2 (ROG Phone 8), Racing Master, Identity V, Once Human, Infinity Nikki and Duet Night Abyss (REDMAGIC 9 Pro), eFootball and NTE (OnePlus 15), Roblox (Galaxy S25 Ultra) and The Division Resurgence (Galaxy S24 Ultra). Each one also sets the matching CPU, GPU, system properties and a 120 Hz screen.
 *   They are marked **To try**, because nobody has confirmed them yet. **Activate all** leaves them out: open the game's menu in the Library and tap Activate. Tell us which ones work.
 

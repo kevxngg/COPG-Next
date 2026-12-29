@@ -4,7 +4,7 @@
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 (function (w) {
   const PROPS = ['ro.product.marketname', 'ro.vendor.oplus.market.name', 'ro.config.marketing_name', 'ro.product.brand', 'ro.product.manufacturer',
-    'ro.product.model', 'ro.soc.model', 'ro.soc.manufacturer', 'ro.board.platform'];
+    'ro.product.model', 'ro.soc.model', 'ro.soc.manufacturer', 'ro.board.platform', 'ro.build.version.release'];
   const CPU = '/sys/devices/system/cpu';
   const COMMAND = PROPS.map(p => `getprop ${p}`).join('; ') +
     `; echo @@FREQ; cat ${CPU}/cpu[0-9]*/cpufreq/cpuinfo_max_freq 2>/dev/null` +
@@ -22,7 +22,7 @@
       if (line.startsWith('@@')) parts[key = line.slice(2)] = []; else parts[key].push(line);
     }
     const lines = k => (parts[k] || []).filter(Boolean);
-    const [m1, m2, m3, brand, , model, soc, maker, platform] = parts.P.concat(Array(9).fill(''));
+    const [m1, m2, m3, brand, , model, soc, maker, platform, android] = parts.P.concat(Array(10).fill(''));
     const brandName = brand ? brand[0].toUpperCase() + brand.slice(1) : '';
     const known = soc && w.COPG && COPG.cpuNameOfSoc ? COPG.cpuNameOfSoc(soc) : '';
     const makerName = MAKERS[maker.toLowerCase()] || maker;
@@ -44,6 +44,7 @@
       usable: kb ? gb.toFixed(1) : '',
       screen: size ? `${size[1]} × ${size[2]}` : '',
       hz: Math.round(Math.max(0, ...lines('HZ').map(Number).filter(Number.isFinite))) || 0,
+      android,
     };
   }
 
@@ -63,5 +64,5 @@
     if (!w.COPG || !COPG.hasBridge()) return;
     try { info = parse(await COPG.execCommand(COMMAND)); render(); } catch (_) { /* the rows keep "—" */ }
   }
-  w.PhoneInfo = { parse, render, start };
+  w.PhoneInfo = { parse, render, start, get data() { return info || {}; } };
 })(window);

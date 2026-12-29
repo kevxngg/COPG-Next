@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="css/console.css" />
   <link rel="stylesheet" href="css/nav.css" />
   <link rel="stylesheet" href="css/matte.css" />
+  <link rel="stylesheet" href="css/device-page.css" />
   <link rel="stylesheet" href="css/intro.css" />
 </head>
 <body>
@@ -516,7 +517,7 @@
   <!-- ───────── BOTTOM NAV ───────── -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Main navigation">
     <div class="bottom-nav__dock">
-      <button class="nav-item active" data-page="home" aria-label="Home" aria-current="page">
+      <button class="nav-item active" data-page="home" aria-label="Home" data-i18n-attr="aria-label:nav_home" aria-current="page">
         <span class="nav-item__icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 9.8 12 3l9 6.8"/>
@@ -527,7 +528,7 @@
         <span class="nav-item__pill"></span>
       </button>
 
-      <button class="nav-item" data-page="library" aria-label="Library">
+      <button class="nav-item" data-page="library" aria-label="Library" data-i18n-attr="aria-label:nav_library">
         <span class="nav-item__icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 4v16"/><path d="M8 8v12"/><path d="M12 6v14"/><path d="m16 6 4 14"/>
@@ -537,7 +538,7 @@
         <span class="nav-item__pill"></span>
       </button>
 
-      <button class="nav-item" data-page="settings" aria-label="Settings">
+      <button class="nav-item" data-page="settings" aria-label="Settings" data-i18n-attr="aria-label:nav_settings">
         <span class="nav-item__icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
@@ -625,6 +626,7 @@
   <script src="js/theme.js"></script>
   <script src="js/home.js"></script>
   <script src="js/modals.js"></script>
+  <script src="js/device-editor.js"></script>
   <script src="js/spoof-groups.js"></script>
   <script src="js/apppicker.js"></script>
   <script src="js/devicepicker.js"></script>
@@ -634,6 +636,7 @@
   <script src="js/gestures.js"></script>
   <script src="js/library-panels.js"></script>
   <script src="js/library.js"></script>
+  <script src="js/device-page.js"></script>
   <script src="js/spoof-report.js"></script>
   <script src="js/announcements.js"></script>
   <script src="js/place-data.js"></script>

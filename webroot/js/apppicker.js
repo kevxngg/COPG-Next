@@ -5,8 +5,10 @@
    filled in afterwards via COPG.enrichApps() so the list shows immediately.
    Selecting a row calls back with {pkg,label}. Shares #sheetOverlay.
    window.AppPicker.open(cb)
+   window.AppPicker.open(cb, { multi, title, okText(n), hide(pkg), note(pkg) }) — several apps: cb gets [{pkg,label}]
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 (function (w) {
+  const CHECK_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   document.body.insertAdjacentHTML('beforeend', `
     <div class="bottom-sheet sheet--picker" id="appPickerSheet" role="dialog" aria-modal="true" aria-label="Installed apps">
       <div class="sheet-handle"></div>
@@ -38,6 +40,7 @@
           <span id="apEmptyMsg"></span>
         </div>
       </div>
+      <div class="edit-bar" id="apBar" hidden><button type="button" class="btn btn--primary" id="apOk"></button></div>
     </div>`);
 
   const $a = s => document.querySelector(s);
@@ -51,6 +54,8 @@
   let query = '';
   let filter = 'user';         // 'all' | 'user' | 'system' (default: user apps)
   let sortDir = 'az';          // 'az' | 'za'
+  let opts = {};               // options of this opening (multi choice)
+  const picked = new Map();    // pkg → row, in the order they were tapped
 
   function close() {
     const s = sheet();
@@ -82,24 +87,58 @@
       row.dataset.pkg = app.pkg;
       row.innerHTML =
         `<span class="app-row__icon" data-icon></span>` +
-        `<span class="app-row__text"><span class="app-row__label"></span><span class="app-row__pkg"></span></span>`;
+        `<span class="app-row__text"><span class="app-row__label"></span><span class="app-row__pkg"></span></span>` +
+        `<span class="dev-row__check">${CHECK_SVG}</span>`;
       row.querySelector('.app-row__label').textContent = label;
       row.querySelector('.app-row__pkg').textContent = app.pkg;
       if (w.Icons) Icons.load(row.querySelector('[data-icon]'), app.pkg, label);
       row.addEventListener('click', () => {
+        if (opts.multi) { toggle(app.pkg, row); return; }
         const lbl = row.querySelector('.app-row__label').textContent;
         const fn = cb; cb = null;
         close();
         if (fn) fn({ pkg: app.pkg, label: lbl });
       });
-      rowData.push({ el: row, label, search: (label + ' ' + app.pkg).toLowerCase(), system: !!app.system });
+      const data = { el: row, label, search: (label + ' ' + app.pkg).toLowerCase(), system: !!app.system };
+      dressRow(data);
+      rowData.push(data);
       return row;
     }, { onBatch: applyView, onDone: done }));
     sortRows();
     applyView();
   }
 
+  /* ── Several apps at once ── */
+  function toggle(pkg, row) {
+    if (picked.has(pkg)) picked.delete(pkg); else picked.set(pkg, row);
+    row.classList.toggle('is-selected', picked.has(pkg));
+    row.setAttribute('aria-pressed', String(picked.has(pkg)));
+    syncBar();
+  }
+  function syncBar() {
+    $a('#apBar').hidden = !opts.multi;
+    if (!opts.multi) return;
+    $a('#apOk').disabled = !picked.size;
+    $a('#apOk').textContent = opts.okText(picked.size);
+  }
+  $a('#apOk').addEventListener('click', () => {
+    const apps = [...picked].map(([pkg, row]) => ({ pkg, label: row.querySelector('.app-row__label').textContent }));
+    const fn = cb; cb = null;
+    close();
+    if (fn && apps.length) fn(apps);
+  });
+  /* The rows are kept between openings: put back what the last one changed. */
+  function dressRow(r) {
+    const pkg = r.el.dataset.pkg, sub = r.el.querySelector('.app-row__pkg'), note = opts.note ? opts.note(pkg) : '';
+    sub.textContent = note || pkg;
+    sub.classList.toggle('app-row__pkg--note', !!note);
+    r.el.classList.toggle('is-selected', picked.has(pkg));
+    if (opts.multi) r.el.setAttribute('aria-pressed', String(picked.has(pkg))); else r.el.removeAttribute('aria-pressed');
+    r.out = !!(opts.hide && opts.hide(pkg));
+  }
+
   function matchesFilter(r) {
+    if (r.out) return false;
     if (filter === 'all')    return true;
     if (filter === 'system') return r.system;
     return !r.system;                 // 'user'
@@ -207,8 +246,11 @@
     applyView();
   });
 
-  function open(callback) {
+  function open(callback, options) {
     cb = callback || null;
+    opts = options || {};
+    picked.clear(); rowData.forEach(dressRow); syncBar();
+    $a('#appPickerSheet .sheet-header__title').textContent = opts.title || I18N.t('picker_title');
     query = '';
     setFilter('user');                 // default filter = user apps
     sortDir = 'az'; updateSortLabel();
