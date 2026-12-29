@@ -44,6 +44,37 @@
     return el;
   }
 
+  /* ── Font ── Samsung's and Apple's own fonts may not be redistributed: "phone" uses the one installed. */
+  const FONTS = ['figtree', 'phone', 'iphone', 'pixel'];
+  function savedFont() { try { const f = localStorage.getItem('copg-font'); return FONTS.includes(f) ? f : 'figtree'; } catch (_) { return 'figtree'; } }
+  function applyFont(f) {
+    if (f === 'figtree') document.documentElement.removeAttribute('data-font');
+    else document.documentElement.setAttribute('data-font', f);
+    try { localStorage.setItem('copg-font', f); } catch (_) {}
+    const hint = byId('fontRowHint'); if (hint) { hint.dataset.i18n = 'font_' + f; hint.textContent = t('font_' + f); }
+    document.querySelectorAll('#fontSheet .sheet-option').forEach(o => {
+      o.classList.toggle('selected', o.dataset.font === f);
+      o.setAttribute('aria-pressed', String(o.dataset.font === f));
+    });
+  }
+  applyFont(savedFont());
+  function openFont() {
+    const el = sheet('fontSheet', 'set_font');
+    const body = el.querySelector('.sheet-body');
+    if (!body.children.length) for (const f of FONTS) {
+      // Each row is written in its own font; the sheet stays open to compare.
+      const o = document.createElement('button');
+      o.type = 'button'; o.className = 'sheet-option font-option'; o.dataset.font = f;
+      o.innerHTML = `<span class="sheet-option__icon" aria-hidden="true">Aa</span><span class="font-option__text"><span class="sheet-option__label" data-i18n="font_${f}"></span>` +
+        (f === 'phone' ? '<span class="font-option__hint" data-i18n="font_phone_hint"></span>' : '') + `</span>${CHECK_SVG}`;
+      o.addEventListener('click', () => applyFont(f));
+      body.appendChild(o);
+    }
+    I18N.apply(el);
+    applyFont(savedFont());
+    openSheet('fontSheet');
+  }
+
   function openAccent() {
     const el = sheet('accentSheet', 'set_accent');
     const body = el.querySelector('.sheet-body');
@@ -159,6 +190,7 @@
   function wire() {
     const on = (id, fn) => { const el = byId(id); if (!el) return; el.addEventListener('click', fn); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }); };
     on('accentSettingRow', openAccent);
+    on('fontSettingRow', openFont);
     const intro = byId('introToggle');
     if (intro) {
       try { intro.checked = localStorage.getItem('copg-intro') !== '0'; } catch (_) { intro.checked = true; }

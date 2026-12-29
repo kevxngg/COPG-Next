@@ -56,7 +56,13 @@ public:
 #elif defined(__arm__)
         static const char* const dirs[]={"engine/armeabi-v7a/"};
 #else
-        (void)moduleFd;return false;  // ShadowHook has no x86 backend
+        // x86/x86_64: device & prop spoofing still work (zygisk lib), but the hook engine
+        // (GPU / DRM / tweaks, ShadowHook-based) is arm-only. Say so once, instead of the
+        // callers' misleading "hook engine files unavailable".
+        (void)moduleFd;
+        static bool warned=false;
+        if(!warned){__android_log_print(ANDROID_LOG_WARN,"COPGEngine","hook engine (GPU/DRM/tweaks) is arm-only; unavailable on this ABI");warned=true;}
+        return false;
 #endif
 #if defined(__aarch64__)||defined(__arm__)
         if(requested())return true;

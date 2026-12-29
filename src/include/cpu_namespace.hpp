@@ -82,7 +82,10 @@ inline bool cpuPrivateNamespace(uint64_t target,uint64_t inherited,uint64_t comp
     return target&&inherited&&companion&&init&&target!=inherited&&target!=companion&&target!=init;
 }
 // ── /sys: the values an app can read there that name the real chip ──
-constexpr int sysMaxCpus=16,sysMaxItems=64;
+constexpr int sysMaxCpus=16,sysMaxItems=128;
+// They list the real clock steps and no real table of the shown CPU is known: apps get "permission denied"
+// (as on phones that do not share them) instead of an invented list.
+inline constexpr const char* sysDeniedFiles[]={"scaling_available_frequencies","scaling_boost_frequencies","stats/time_in_state","stats/trans_table"};
 constexpr bool validSysText(std::string_view v){
     if(v.empty()||v.size()>23)return false;
     for(char c:v)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')))return false;
@@ -395,6 +398,23 @@ inline void sysAdd(SysPlan& plan,const char* value,const char* target){
     }
     plan.count++;
 }
+// Adds "<target> cannot be read" to the plan.
+inline void sysDeny(SysPlan& plan,const char* target){
+    if(plan.count>=sysMaxItems||access(target,F_OK)!=0)return;
+    static const char dir[]="/data/adb/modules/COPG/runtime/sysfs",source[]="/data/adb/modules/COPG/runtime/sysfs/denied",context[]="u:object_r:system_file:s0";
+    if(mkdir(dir,0755)==0)setxattr(dir,"security.selinux",context,sizeof(context),0);
+    struct stat st{};
+    if(lstat(source,&st)!=0||!S_ISREG(st.st_mode)||(st.st_mode&07777)!=0||st.st_size!=0){
+        char temp[112];snprintf(temp,sizeof(temp),"%s.%d",source,static_cast<int>(gettid()));unlink(temp);
+        int fd=open(temp,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0);if(fd<0)return;
+        const bool ok=fsetxattr(fd,"security.selinux",context,sizeof(context),0)==0;
+        close(fd);if(!ok||rename(temp,source)!=0){unlink(temp);return;}
+    }
+    SysItem& item=plan.item[plan.count];item.once=false;
+    snprintf(item.source,sizeof(item.source),"%s",source);
+    if(snprintf(item.target,sizeof(item.target),"%s",target)>=static_cast<int>(sizeof(item.target)))return;
+    plan.count++;
+}
 // The other lines are the phone's real ones at launch, so free memory is never overstated.
 inline void memPlan(uint32_t gb,pid_t pid,SysPlan& plan){
     if(plan.count>=sysMaxItems)return;
@@ -426,6 +446,9 @@ inline void sysPlan(const CpuNamespaceRequest& request,const char* profilePath,S
         snprintf(value,sizeof(value),"%u",chip->khz[last<chip->cores?last:chip->cores-1]);
         for(const char* file:{"cpuinfo_max_freq","scaling_max_freq"}){
             snprintf(path,sizeof(path),"/sys/devices/system/cpu/cpufreq/policy%d/%s",policy,file);sysAdd(plan,value,path);
+        }
+        for(const char* file:sysDeniedFiles){
+            snprintf(path,sizeof(path),"/sys/devices/system/cpu/cpufreq/policy%d/%s",policy,file);sysDeny(plan,path);
         }
     }
 }

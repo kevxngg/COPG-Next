@@ -41,6 +41,7 @@ function applyLanguage(lang) {
   if (themeHint) themeHint.textContent = I18N.t('theme_' + State.theme);
 
   if (typeof updateHeroStatus === 'function') updateHeroStatus();
+  if (window.PhoneInfo) PhoneInfo.render();
   // Re-render anything built dynamically with I18N.t() at render time —
   // I18N.apply() only touches static [data-i18n] nodes, so library cards,
   // the sort-pill labels and filter chips would otherwise keep the old language.

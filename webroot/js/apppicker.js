@@ -74,9 +74,7 @@
       return;
     }
     hideEmpty();
-    let frag = document.createDocumentFragment();
-    for (let index = 0; index < apps.length; index++) {
-      const app = apps[index];
+    await new Promise(done => paintInFrames(list, apps, app => {
       const label = app.label || app.pkg;
       const row = document.createElement('button');
       row.type = 'button';
@@ -94,14 +92,9 @@
         close();
         if (fn) fn({ pkg: app.pkg, label: lbl });
       });
-      frag.appendChild(row);
       rowData.push({ el: row, label, search: (label + ' ' + app.pkg).toLowerCase(), system: !!app.system });
-      if ((index + 1) % 24 === 0) {
-        list.appendChild(frag); frag = document.createDocumentFragment(); applyView();
-        await new Promise(requestAnimationFrame);
-      }
-    }
-    list.appendChild(frag);
+      return row;
+    }, { onBatch: applyView, onDone: done }));
     sortRows();
     applyView();
   }

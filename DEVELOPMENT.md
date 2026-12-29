@@ -45,7 +45,7 @@ node --test tests/*.test.cjs
 CI (`checks.yml`) also runs:
 
 - `node --check` on every WebUI script.
-- The C++ contract tests: `native-profile-tests.cpp`, `cpu-namespace-tests.cpp` and `gpu-profile-tests.cpp`.
+- The C++ contract tests: `native-profile-tests.cpp`, `cpu-namespace-tests.cpp`, `gpu-profile-tests.cpp` and `launch-cache-tests.cpp`.
 - `python3 tools/test-identifier-runtime.py` (Android ID provider fixture).
 - A build of the hook engine with NDK r29, checking that `libcopghook.so` only exports `copg_gpu_install`, `copg_gpu_versions` and `copg_hook_attach`.
 

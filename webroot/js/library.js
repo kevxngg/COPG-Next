@@ -22,7 +22,7 @@ function openPackageEditor(pkg) {
 }
 
 /* ─── Inner tab switch ─── */
-const LibraryPaint = { devices: '', packages: '', generation: 0 };
+const LibraryPaint = { devices: '', packages: '', generation: 0, devicesRun: 0 };
 /* Coalesce repaint requests (boot fires several as data arrives) into one per frame. */
 let libRepaintQueued = false;
 function scheduleLibraryRepaint() {
@@ -234,11 +234,12 @@ function renderDevices() {
   rows = sortDevices(rows);
 
   if (window.DeviceArt) DeviceArt.release(list);
+  const generation = ++LibraryPaint.devicesRun;
+  const settle = holdScroll(list);
   list.innerHTML = '';
-  if (!rows.length) { list.appendChild(libEmpty('empty_devices')); return; }
+  if (!rows.length) { settle(); list.appendChild(libEmpty('empty_devices')); return; }
 
-  const fragment = document.createDocumentFragment();
-  rows.forEach((dev, i) => {
+  paintInFrames(list, rows, dev => {
     const card = document.createElement('div');
     card.className = 'device-card';
     card.innerHTML = `
@@ -281,9 +282,18 @@ function renderDevices() {
       );
     });
     card.addEventListener('click', e => { spawnRipple(e, card); Modals.openDevice(dev.key); });
-    fragment.appendChild(card);
+    return card;
+  }, {
+    current: () => generation === LibraryPaint.devicesRun,
+    onBatch: () => { if (!libraryVisible('devices')) LibraryPanels.syncFocus(); },
+    onDone: settle,
   });
-  list.appendChild(fragment);
+}
+/* A repaint empties the list for a few frames: keep its height so the scroll position stays. */
+function holdScroll(list) {
+  const panel = list.firstChild && list.closest('.lib-panel');   // nothing painted yet: no layout to ask for
+  if (panel && panel.scrollTop > 0) list.style.minHeight = list.offsetHeight + 'px';
+  return () => { list.style.minHeight = ''; };
 }
 
 /* The model lists are rebuilt only when the data revision (or the language, which
@@ -318,7 +328,7 @@ function renderBrandChips(devices) {
     const b = brands.get(k) || { label, n: 0 }; b.n++; brands.set(k, b);
   }
   if (LibQuery.devBrand !== 'all' && !brands.has(LibQuery.devBrand)) LibQuery.devBrand = 'all';
-  const list = [...brands].sort((a, b) => (a[0] === 'other') - (b[0] === 'other') || b[1].n - a[1].n || a[1].label.localeCompare(b[1].label));
+  const list = [...brands].sort((a, b) => (a[0] === 'other') - (b[0] === 'other') || b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1));
   box.hidden = list.length < 2;
   box.replaceChildren();
   const add = (key, label) => {
@@ -463,19 +473,14 @@ function renderPackages() {
 
   const generation = ++LibraryPaint.generation;
   if (window.Icons && Icons.release) Icons.release(list);
+  const settle = holdScroll(list);
   list.innerHTML = '';
   list.setAttribute('aria-busy', 'false');
   const pendingCatalog = COPG.catalogPackages ? COPG.catalogPackages() : [];
   if (pendingCatalog.length && !q && LibQuery.pkgFilter === 'all') list.appendChild(catalogBanner(pendingCatalog));
-  if (!rows.length) { list.appendChild(libEmpty('empty_packages')); return; }
+  if (!rows.length) { settle(); list.appendChild(libEmpty('empty_packages')); return; }
   list.setAttribute('aria-busy', 'true');
-  let cursor = 0;
-  function appendBatch() {
-    if (generation !== LibraryPaint.generation) return;
-    const fragment = document.createDocumentFragment();
-    const end = Math.min(cursor + 20, rows.length);
-    for (; cursor < end; cursor++) {
-    const pkg = rows[cursor];
+  paintInFrames(list, rows, pkg => {
     const card = document.createElement('div');
     card.className = 'package-card';
     card.innerHTML = `
@@ -552,15 +557,13 @@ function renderPackages() {
       AppActions.open(pkg, { installed: set.has(pkg.clean), onEdit: () => openPackageEditor(pkg), onRemove: pkg.type === 'catalog' ? null : removeEntry });
     });
     card.addEventListener('click', e => { spawnRipple(e, card); openPackageEditor(pkg); });
-    fragment.appendChild(card);
-    }
-    list.appendChild(fragment);
-    // A fast tab change can happen while the remaining batches are queued.
-    if (!libraryVisible('packages')) LibraryPanels.syncFocus();
-    if (cursor < rows.length) requestAnimationFrame(appendBatch);
-    else list.setAttribute('aria-busy', 'false');
-  }
-  requestAnimationFrame(appendBatch);
+    return card;
+  }, {
+    current: () => generation === LibraryPaint.generation,
+    // A fast tab change can happen while the remaining rows are queued.
+    onBatch: () => { if (!libraryVisible('packages')) LibraryPanels.syncFocus(); },
+    onDone: () => { settle(); list.setAttribute('aria-busy', 'false'); },
+  });
 }
 
 /* ─── Change + persist + refresh ───

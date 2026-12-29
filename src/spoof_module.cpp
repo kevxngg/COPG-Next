@@ -25,6 +25,7 @@
 #include "environment_bridge.hpp"
 #include "hook_engine.hpp"
 #include "gpu_profile.hpp"
+#include "launch_cache.hpp"
 #include <fstream>
 #include <unordered_map>
 #include <dlfcn.h>
@@ -141,7 +142,6 @@ static jfieldID releaseField = nullptr;
 static jfieldID sdkIntField = nullptr;
 static jfieldID serialField = nullptr;
 
-static time_t last_config_mtime = 0;
 static const std::string config_path = "/data/adb/modules/COPG/COPG.json";
 
 static std::unordered_set<std::string> cpu_blacklist;
@@ -319,11 +319,14 @@ static void forgeAndroidId(JNIEnv* env, const char* fakeId) {
 //   atomic_uint32 serial; char value[PROP_VALUE_MAX]; char name[];
 // Only EXISTING props; ro. values may be long (see longPropSlot). Layout is stable
 // bionic; fails-safe (logs + keeps real value) if a prop is missing.
-static std::vector<std::pair<uintptr_t, uintptr_t>> g_priv_prop_ranges;
+// cursor: next free byte for a long-prop slot, allocated downward from end. Tied to the range (not a
+// function-local static) so it resets with the range on every app — no cross-app slot carry-over.
+struct PrivPropRange { uintptr_t start, end, cursor; };
+static std::vector<PrivPropRange> g_priv_prop_ranges;
 
 static bool ensurePropAreaPrivate(const void* addr) {
     uintptr_t t = (uintptr_t)addr;
-    for (auto& r : g_priv_prop_ranges) if (t >= r.first && t < r.second) return true; // already COW
+    for (auto& r : g_priv_prop_ranges) if (t >= r.start && t < r.end) return true; // already COW
     FILE* f = fopen("/proc/self/maps", "r");
     if (!f) return false;
     char line[512];
@@ -340,7 +343,7 @@ static bool ensurePropAreaPrivate(const void* addr) {
             void* r = mmap((void*)s, (size_t)(e - s), PROT_READ,
                            MAP_PRIVATE | MAP_FIXED, fd, (off_t)off);
             close(fd);
-            if (r != MAP_FAILED) { g_priv_prop_ranges.push_back({s, e}); ok = true; }
+            if (r != MAP_FAILED) { g_priv_prop_ranges.push_back({s, e, e}); ok = true; }
         }
         break;
     }
@@ -379,14 +382,12 @@ static bool platformIsFree() {
 // keeps bionic's notice for old readers and an offset to the text. The text goes to the unused end of the
 // same private area. Returns the text's address, or nullptr when there is no room.
 static char* longPropSlot(const prop_info* pi, size_t size) {
-    static uintptr_t lowest = 0, area = 0;
-    for (const auto& range : g_priv_prop_ranges) {
-        if ((uintptr_t)pi < range.first || (uintptr_t)pi >= range.second) continue;
-        const uint32_t used = *(const uint32_t*)range.first;               // prop_area::bytes_used_, after a 128-byte header
-        if (area != range.first || lowest > range.second) { area = range.first; lowest = range.second; }
-        const uintptr_t slot = (lowest - size) & ~(uintptr_t)7;
-        if (slot >= lowest || slot < range.first + 128 + used + 4096 || slot - (uintptr_t)pi > UINT32_MAX) return nullptr;
-        lowest = slot;
+    for (auto& range : g_priv_prop_ranges) {
+        if ((uintptr_t)pi < range.start || (uintptr_t)pi >= range.end) continue;
+        const uint32_t used = *(const uint32_t*)range.start;               // prop_area::bytes_used_, after a 128-byte header
+        const uintptr_t slot = (range.cursor - size) & ~(uintptr_t)7;      // allocate downward from the range's cursor
+        if (slot >= range.cursor || slot < range.start + 128 + used + 4096 || slot - (uintptr_t)pi > UINT32_MAX) return nullptr;
+        range.cursor = slot;
         return (char*)slot;
     }
     return nullptr;
@@ -452,8 +453,6 @@ public:
         this->api = api;
         this->env = env;
         LOGI("Module loaded");
-        ensureBuildClass();
-        reloadIfNeeded(true);
     }
 
     void preAppSpecialize(zygisk::AppSpecializeArgs* args) override {
@@ -481,15 +480,18 @@ public:
         environment_mask = 0;
         keep_environment_native = false;
 
-        // onLoad already loaded the config in this process; re-read only if the file changed since.
-        reloadIfNeeded(false);
+        // Every app process runs this once. Apps that COPG.json never names stop here, without parsing it.
+        if (!loadConfigFor(actual_package)) {
+            PKG_LOG("%s: Not in config, closing module", package_name);
+            api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
+            return;
+        }
 
         PackageFlags flags;
         bool found_in_config = false;
         
         {
             std::lock_guard<std::mutex> lock(info_mutex);
-            DeviceInfo device_info;
 
             // The data directory identifies the app; a process name can be
             // customized by a different app and is not an authorization key.
@@ -516,17 +518,11 @@ public:
                 }
             }
 
-            // ✅ Search in device_packages (DeviceInfo + map of packages)
-            for (auto& device_entry : device_packages) {
-                auto it = device_entry.second.find(package_name);
-                if (it != device_entry.second.end()) {
-                    found_in_config = true;
-                    flags = it->second;  // Copy flags
-                    device_info = device_entry.first;
-                    current_info = device_info;
-                    flags.needs_device_spoof = device_info.has_device_profile;  // Empty profile keeps the real device.
-                    break;
-                }
+            if (const auto* entry = package_index.find(actual_package)) {
+                found_in_config = true;
+                flags = entry->flags;  // Copy flags
+                current_info = devices[entry->device];
+                flags.needs_device_spoof = current_info.has_device_profile;  // Empty profile keeps the real device.
             }
 
             // Check blacklist and cpu_only
@@ -552,7 +548,8 @@ public:
             }
 
             // Execute actions
-            if (flags.needs_device_spoof) {
+            const bool chip_spoof = flags.needs_cpu_mount && useCpuChip(current_info, flags.cpu_model);
+            if (flags.needs_device_spoof || chip_spoof) {
                 ensureBuildClass();
                 spoofDevice(current_info);
                 // Android 15+: for apps in DeviceConfig appcompat_sysprop_override_pkgs the zygote reloads the
@@ -565,9 +562,15 @@ public:
                 // (below, still in pre) into a per-process copy-on-write view of
                 // the bionic property area, then the module DLCLOSEs — zero
                 // residency, no foreign code in the app's memory for an anti-cheat.
-                if (flags.needs_cow) {
+                // A chosen CPU writes the chip's own properties the same way, even without the tag.
+                if (flags.needs_cow || chip_spoof) {
                     do_prop_cow = true;
-                    prop_cow_map = current_info.prop_overrides;  // copy under lock
+                    if (flags.needs_cow) prop_cow_map = current_info.prop_overrides;  // copy under lock
+                    else for (const char* name : chipProps) {
+                        const auto it = current_info.prop_overrides.find(name);
+                        if (it != current_info.prop_overrides.end()) prop_cow_map[name] = it->second;
+                    }
+                    if (flags.needs_cow) copg::mirrorPartitionProperties(prop_cow_map, [](const char* name) { return __system_property_find(name) != nullptr; });
                     if (!current_info.chip_platform.empty()) {
                         if (platformIsFree()) prop_cow_map["ro.board.platform"] = current_info.chip_platform;
                         else LOGW("[PROP] ro.board.platform kept: this phone loads its graphics libraries by it");
@@ -802,8 +805,8 @@ private:
         }
     }
     std::unordered_map<std::string, std::string> prop_cow_map;
-    // ✅ CORRECT STRUCTURE: DeviceInfo + map of package_name -> PackageFlags
-    std::vector<std::pair<DeviceInfo, std::unordered_map<std::string, PackageFlags>>> device_packages;
+    std::vector<DeviceInfo> devices;
+    copg::PackageIndex<PackageFlags> package_index;  // package -> position in devices + its flags
 
 
     // ─────────────────────────────────────────
@@ -964,21 +967,11 @@ private:
         return flags;
     }
 
-    static std::string withoutAdb(const char* value) {
-        std::string out,item;std::string in(value);
-        for(size_t start=0;start<=in.size();){
-            size_t comma=in.find(',',start);if(comma==std::string::npos)comma=in.size();
-            item=in.substr(start,comma-start);
-            if(!item.empty()&&item!="adb"){if(!out.empty())out+=',';out+=item;}
-            start=comma+1;
-        }
-        return out.empty()?"none":out;
-    }
     void hideDeveloperProperties() {
         for(const char* name:{"sys.usb.config","sys.usb.state","persist.sys.usb.config"}){
             char value[PROP_VALUE_MAX]{};if(__system_property_get(name,value)<=0)continue;
-            std::string next=withoutAdb(value);
-            if(next!=value&&next.size()<=strlen(value))forgeProp(name,next.c_str());
+            const std::string next=copg::usbWithoutAdb(value);
+            if(next!=value)forgeProp(name,next.c_str());
         }
         char adbd[PROP_VALUE_MAX]{};
         if(__system_property_get("init.svc.adbd",adbd)>0&&strcmp(adbd,"running")==0)forgeProp("init.svc.adbd","stopped");
@@ -1035,7 +1028,7 @@ private:
     // Newer Zygisk Next releases no longer let zygote search /data/adb, so opening the
     // absolute path fails with EACCES there and every app looked "not in config".
     // The absolute path stays as a fallback for loaders without getModuleDir().
-    bool readConfigText(std::string& text, time_t& mtime, time_t known = 0) {
+    bool readConfigText(std::string& text) {
         int fd=-1;
         int module=api?api->getModuleDir():-1;
         if(module>=0){fd=openat(module,"COPG.json",O_RDONLY|O_CLOEXEC);close(module);}
@@ -1047,8 +1040,6 @@ private:
         }
         struct stat st{};
         if(fstat(fd,&st)!=0||st.st_size>(4<<20)){close(fd);return false;}
-        mtime=st.st_mtime;
-        if(known&&mtime==known){close(fd);return false;}  // unchanged: skip reading and parsing
         text.clear();text.reserve(static_cast<size_t>(st.st_size));
         char buf[8192];ssize_t n;
         while((n=::read(fd,buf,sizeof(buf)))>0)text.append(buf,static_cast<size_t>(n));
@@ -1056,16 +1047,17 @@ private:
         return n==0;
     }
 
-    void reloadIfNeeded(bool force = false) {
-        std::string text;time_t current_mtime=0;
-        if (!readConfigText(text, current_mtime, force ? 0 : last_config_mtime)) return;
+    // False when the app has nothing to do: the config is unreadable or never names it.
+    bool loadConfigFor(const std::string& package) {
+        std::string text;
+        if (!readConfigText(text) || !copg::mayMentionPackage(text, package)) return false;
 
         CONFIG_LOG("Loading config...");
 
         try {
             json config = json::parse(text);
-            // ✅ CORRECT: DeviceInfo + map of package_name -> PackageFlags
-            std::vector<std::pair<DeviceInfo, std::unordered_map<std::string, PackageFlags>>> new_device_packages;
+            std::vector<DeviceInfo> new_devices;
+            copg::PackageIndex<PackageFlags> new_package_index;
             std::unordered_map<std::string,json> new_environments;
             if(config.contains("app_environment")&&config["app_environment"].is_object()) {
                 for(const auto& entry:config["app_environment"].items()) {
@@ -1177,20 +1169,19 @@ private:
                     if (info.should_spoof_sdk_int)
                         info.prop_overrides["ro.build.version.sdk"] = std::to_string(info.sdk_int);
 
-                    // ✅ CORRECT: Build map of package_name -> PackageFlags
                     std::unordered_map<std::string, PackageFlags> package_settings;
                     if (value.is_array()) {
                         for (const auto& pkg_entry : value) {
                             if(!pkg_entry.is_string())continue;
                             std::string pkg_str = pkg_entry.get<std::string>();
                             auto [pkg_name, tags] = parsePackageWithTags(pkg_str);
-                            PackageFlags flags = getFlagsFromTags(tags);
-                            package_settings[pkg_name] = flags;
+                            package_settings[pkg_name] = getFlagsFromTags(tags);
                         }
                     }
                     
-                    // ✅ Store ONE entry per device with ALL its packages
-                    new_device_packages.emplace_back(info, package_settings);
+                    // Indexed only once the whole group parsed, so a malformed one is skipped entirely.
+                    for (auto& [name, flags] : package_settings) new_package_index.add(name, new_devices.size(), std::move(flags));
+                    new_devices.push_back(std::move(info));
                     device_count++;
                     }catch(const std::exception&){LOGW("Skipping malformed device definition");}
                 }
@@ -1198,15 +1189,47 @@ private:
 
             {
                 std::lock_guard<std::mutex> lock(info_mutex);
-                device_packages = std::move(new_device_packages);
+                devices = std::move(new_devices);
+                package_index = std::move(new_package_index);
                 environment_packages = std::move(new_environments);
             }
 
-            last_config_mtime = current_mtime;
             CONFIG_LOG("Loaded: %d devices, %zu cpu_only, %zu blacklist", device_count, cpu_only_packages.size(), cpu_blacklist.size());
         } catch (const std::exception& e) {
             LOGE("Config error: %s", e.what());
+            return false;
         }
+        return true;
+    }
+
+    // Properties that name the chip; ro.board.platform is handled apart (graphics libraries may need the real one).
+    static constexpr const char* chipProps[] = {"ro.soc.model", "ro.soc.manufacturer", "ro.product.board"};
+
+    // The CPU chosen for the app names its whole chip, so Build and the properties agree with /proc/cpuinfo.
+    // Returns false when the chip of that CPU is not known: the profile's stays.
+    static bool useCpuChip(DeviceInfo& info, const std::string& cpu) {
+        const auto* chip = copg::findCpuChip(cpu);
+        if (!chip) return false;
+        const auto field = [&](const char* key) { const auto it = info.extra_build.find(key); return it == info.extra_build.end() ? std::string() : it->second; };
+        const std::string own = field("SOC_MODEL");
+        // Many phones use the platform name as their board name: it would show the profile's chip, or the real one.
+        bool board_is_platform = false;
+        if (!field("BOARD").empty()) board_is_platform = field("BOARD") == copg::chipPlatform(own);
+        else if (!info.prop_overrides.count("ro.product.board")) {
+            char board[PROP_VALUE_MAX]{}, platform[PROP_VALUE_MAX]{};
+            __system_property_get("ro.product.board", board);
+            __system_property_get("ro.board.platform", platform);
+            board_is_platform = board[0] && !strcmp(board, platform);
+        }
+        if (!copg::sameChip(own, chip->soc)) {
+            info.extra_build["SOC_MODEL"] = info.prop_overrides["ro.soc.model"] = chip->soc;
+            info.extra_build["SOC_MANUFACTURER"] = info.prop_overrides["ro.soc.manufacturer"] = chip->maker;
+            info.prop_overrides.erase("ro.board.platform");
+            info.chip_platform = copg::chipPlatform(chip->soc);
+        }
+        if (board_is_platform) info.extra_build["BOARD"] = info.prop_overrides["ro.product.board"] = copg::chipPlatform(chip->soc);
+        LOGI("[CPU] chip identity: %s", info.extra_build["SOC_MODEL"].c_str());
+        return true;
     }
 
     void spoofDevice(const DeviceInfo& info) {
@@ -1234,8 +1257,21 @@ private:
         setStr(fingerprintField, info.fingerprint);
         setStr(productField, info.product);
         
-        if (info.should_spoof_android_version && versionClass && releaseField) setStr(releaseField, info.android_version, versionClass);
-        if (info.should_spoof_sdk_int && versionClass && sdkIntField) setInt(sdkIntField, info.sdk_int);
+        // The same version under its other names; the newer fields do not exist on every Android.
+        const auto versionField = [&](const char* name, const char* type) {
+            jfieldID id = versionClass ? env->GetStaticFieldID(versionClass, name, type) : nullptr;
+            if (env->ExceptionCheck()) { env->ExceptionClear(); id = nullptr; }
+            return id;
+        };
+        if (info.should_spoof_android_version && versionClass && releaseField) {
+            setStr(releaseField, info.android_version, versionClass);
+            for (const char* name : {"RELEASE_OR_CODENAME", "RELEASE_OR_PREVIEW_DISPLAY"}) setStr(versionField(name, "Ljava/lang/String;"), info.android_version, versionClass);
+        }
+        if (info.should_spoof_sdk_int && versionClass && sdkIntField) {
+            setInt(sdkIntField, info.sdk_int);
+            setStr(versionField("SDK", "Ljava/lang/String;"), std::to_string(info.sdk_int), versionClass);
+            setInt(versionField("SDK_INT_FULL", "I"), info.sdk_int * 100000);   // Android 16+: major * 100000 + minor
+        }
         if (info.should_spoof_serial && serialField) setStr(serialField, info.serial);
 
         for (const auto& field : copg::extraBuildFields) {
@@ -1248,7 +1284,7 @@ private:
             setStr(id, it->second, cls);
         }
 
-        SPOOF_LOG("Device spoofed: %s (%s)%s", info.model.c_str(), info.brand.c_str(),
+        if (info.has_device_profile) SPOOF_LOG("Device spoofed: %s (%s)%s", info.model.c_str(), info.brand.c_str(),
                   info.should_spoof_serial ? " +serial" : "");
     }
 };

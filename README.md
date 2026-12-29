@@ -33,9 +33,23 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 
 ---
 
-## 📰 Latest release — v0.1.0
+## 📰 Latest release — v0.1.1
 
-*A new look, a chip that matches everywhere the game reads it, and every device checked against real firmware.*
+*The CPU you pick now shows everywhere, fewer traces of the real phone, and a faster WebUI.*
+
+| Type | What changed |
+|---|---|
+| 🧠 **Fix** | **CPU spoof:** the CPU you pick now names the whole chip, not only `/proc/cpuinfo`. |
+| 🕵️ **Fix** | **Fewer traces of the real phone:** the copies Android keeps per partition, the other names of the Android version, the USB debugging state and the list of real CPU speeds. |
+| ⚡ **Improved** | **Faster WebUI:** the Library, the search and the app picker no longer freeze while long lists load. |
+| 🚀 **Improved** | **Faster app starts:** apps that are not in your list no longer load the whole configuration. |
+| 🔤 **New** | **Choose the WebUI font:** Figtree, your phone's own, an iPhone style or a Pixel style. |
+| 📱 **New** | **Home shows your phone's hardware:** model, processor, GPU, RAM and screen. |
+
+<details>
+<summary><b>v0.1.0</b></summary>
+
+<br>
 
 | Type | What changed |
 |---|---|
@@ -46,6 +60,8 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 | 🔬 **Fix** | **Real data:** 16 device profiles, 9 CPU profiles and the OpenGL version texts were corrected from real phones. If you never edited a profile, the WebUI offers you the corrected one. |
 | 💾 **Fix** | **RAM** is now also changed in `/proc/meminfo`, where native games read it. |
 | 📦 **Improved** | The **installer** text reads well in every manager, and the **spoof report** also checks the platform and the system files. |
+
+</details>
 
 <details>
 <summary><b>v0.0.9</b></summary>

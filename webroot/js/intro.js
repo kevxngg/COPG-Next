@@ -29,6 +29,9 @@
   const hue = parseInt(get('copg-accent-hue'), 10);
   if (accent === 'custom' && hue >= 0 && hue <= 360) root.style.setProperty('--accent-hue', hue);
 
+  const font = get('copg-font');
+  if (font && font !== 'figtree') root.setAttribute('data-font', font);
+
   if (get('copg-intro') === '0' || !Element.prototype.animate) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 

@@ -124,6 +124,8 @@ static void sysPlanning(){
     assert(!copg::memInfoWithTotal("MemFree: 1 kB\n",1,mem,sizeof(mem))&&!copg::memInfoWithTotal(real,1,mem,20));
     r.options=copg::nsMem;memset(r.key,0,sizeof(r.key));assert(!copg::validCpuRequest(r,sender));r.ram_gb=16;assert(copg::validCpuRequest(r,sender));r.ram_gb=33;assert(!copg::validCpuRequest(r,sender));
     r.options=copg::nsCpu;memcpy(r.key,"sd8elite",9);r.ram_gb=16;assert(!copg::validCpuRequest(r,sender));
+    // Every bind of a phone with one policy per core still fits in the plan.
+    static_assert(copg::sysMaxCpus*(1+2+sizeof(copg::sysDeniedFiles)/sizeof(copg::sysDeniedFiles[0]))+2<=copg::sysMaxItems);
     assert(copg::findSysChip("sd8elite")->soc_id==618&&!copg::findSysChip("nope"));
     for(const auto& chip:copg::sysChips)for(int i=0;i<chip.cores;i++)assert(chip.khz[i]>1000000&&chip.khz[i]<6000000);
 }

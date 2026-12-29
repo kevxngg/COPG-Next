@@ -172,6 +172,7 @@
         if (!e.isIntersecting) return;
         const el = e.target;
         observer.unobserve(el);
+        if (!el.firstChild) paintSVG(el, el.dataset.pkg, el.dataset.label || '');   // placeholder until the real icon
         resolve(el, el.dataset.pkg, el.dataset.label || '');
       });
     }, { rootMargin: '200px', threshold: 0.01 });
@@ -182,8 +183,6 @@
     if (!el) return;
     el.dataset.pkg = pkg;
     el.dataset.label = label || '';
-    // instant inline-SVG placeholder so layout never flashes empty
-    if (!el.firstChild) paintSVG(el, pkg, label);
     ensureObserver().observe(el);
   }
 

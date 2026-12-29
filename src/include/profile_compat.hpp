@@ -1,9 +1,11 @@
 // COPG Next additions to the recovered upstream snapshot.
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 namespace copg {
 constexpr int runtimeReadyMask(int prepared,int allowed){return prepared&allowed&15;}
@@ -86,6 +88,20 @@ constexpr std::string_view chipPlatform(std::string_view soc) {
     for (const auto& row : chipPlatforms) if (row.soc == soc.substr(0, dash)) return row.platform;
     return {};
 }
+// CPU model (cpu=<key>) → the chip it belongs to, as phones with it report it. A CPU without a row has no
+// value read on a real phone: the app keeps the chip of its device profile. Same chips as SOC_CPU in copg-data.js.
+struct CpuChip { std::string_view key, soc, maker; };
+inline constexpr CpuChip cpuChips[] = {
+    {"sd8elite_g5", "SM8850", "QTI"}, {"sd8elite", "SM8750", "QTI"}, {"sd8gen3", "SM8650", "QTI"},
+    {"sd8gen2", "SM8550", "QTI"}, {"sd8plusgen1", "SM8475", "QTI"}, {"sd8gen1", "SM8450", "QTI"},
+    {"sd888", "SM8350", "QTI"}, {"sd865", "SM8250", "QTI"}, {"tensor_g5", "Tensor G5", "Google"}
+};
+constexpr const CpuChip* findCpuChip(std::string_view key) {
+    for (const auto& row : cpuChips) if (row.key == key) return &row;
+    return nullptr;
+}
+// "SM8750-AB" in a profile already is "SM8750".
+constexpr bool sameChip(std::string_view profile, std::string_view soc) { return profile.substr(0, profile.find('-')) == soc; }
 // Android loads "<library>.<ro.board.platform>.so" inside the app when the specific property is empty.
 // The platform may only be faked when no graphics library of this phone is found that way.
 struct PlatformLoaders { bool egl_prop, vulkan_prop, gralloc_prop, egl_file, vulkan_file, gralloc_file, modern_mapper; };
@@ -105,4 +121,52 @@ inline constexpr ExtraBuildField extraBuildFields[] = {
     {"BASE_OS", "ro.build.version.base_os", true}, {"RADIO", "gsm.version.baseband", false},
     {"SKU", "ro.boot.hardware.sku", false}, {"ODM_SKU", "ro.boot.product.hardware.sku", false}
 };
+// USB functions as they read with debugging off: "mtp,adb" -> "mtp", "adb" -> "none".
+inline std::string usbWithoutAdb(std::string_view value) {
+    std::string out;
+    for (size_t start = 0; start <= value.size();) {
+        const size_t comma = std::min(value.find(',', start), value.size());
+        const std::string_view item = value.substr(start, comma - start);
+        if (!item.empty() && item != "adb") { if (!out.empty()) out += ','; out += item; }
+        start = comma + 1;
+    }
+    return out.empty() ? "none" : out;
+}
+// Android keeps a copy of the identity per partition (ro.product.vendor.model, ro.odm.build.fingerprint...).
+// Adds to `props` the copies of the values it already has. A property the profile sets itself is kept, and
+// only names for which exists(name) is true are added.
+template <class Exists>
+void mirrorPartitionProperties(std::unordered_map<std::string, std::string>& props, Exists exists) {
+    const auto value = [&](const std::string& name) { const auto it = props.find(name); return it == props.end() ? std::string() : it->second; };
+    const auto add = [&](const std::string& name, const std::string& v) { if (!props.count(name) && exists(name.c_str())) props.emplace(name, v); };
+    static constexpr const char* partitions[] = {"system", "system_ext", "product", "vendor", "odm", "bootimage", "vendor_dlkm", "odm_dlkm", "system_dlkm"};
+    for (const char* field : {"brand", "device", "manufacturer", "model", "name"}) {
+        const std::string v = value(std::string("ro.product.") + field);
+        if (!v.empty()) for (const char* p : partitions) add(std::string("ro.product.") + p + "." + field, v);
+    }
+    const auto build = [&](const char* field, const std::string& v) {
+        if (v.empty()) return;
+        add(std::string("ro.build.") + field, v);
+        for (const char* p : partitions) add(std::string("ro.") + p + ".build." + field, v);
+    };
+    for (const char* field : {"fingerprint", "id", "tags", "type", "version.incremental"}) build(field, value(std::string("ro.build.") + field));
+    const std::string release = value("ro.build.version.release"), sdk = value("ro.build.version.sdk");
+    for (const char* field : {"version.release", "version.release_or_codename", "version.release_or_preview_display"}) build(field, release);
+    build("version.sdk", sdk);
+    if (!sdk.empty()) build("version.sdk_full", sdk + ".0");
+    if (!value("ro.product.device").empty()) add("ro.build.product", value("ro.product.device"));
+    // Names only some makers add. The profile has no value for them, so they read empty like on phones without them.
+    if (!value("ro.product.model").empty()) { add("ro.product.marketname", ""); add("ro.product.mod_device", ""); }
+    // brand/product/device:release/id/incremental:type/tags -> "product-type release id incremental tags"
+    std::string part[8]; int n = 0; bool ok = true;
+    for (char c : value("ro.build.fingerprint")) {
+        if (c != '/' && c != ':') { part[n] += c; continue; }
+        if (n == 7 || c != "//://:/"[n]) { ok = false; break; }
+        n++;
+    }
+    if (ok && n == 7) {
+        add("ro.build.description", part[1] + "-" + part[6] + " " + part[3] + " " + part[4] + " " + part[5] + " " + part[7]);
+        add("ro.build.flavor", part[1] + "-" + part[6]);
+    }
+}
 }

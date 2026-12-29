@@ -2,9 +2,24 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
-## Unreleased
+## v0.1.1
+*The CPU you pick now shows everywhere, fewer traces of the real phone, and a faster WebUI.*
+
+### Faster
+*   **WebUI:** the Library, the search and the app picker no longer freeze while long lists load. Rows, app names and icons now arrive in small steps.
+*   **Opening apps:** apps that are not in your list no longer make COPG Next read its whole configuration, so it adds under 1 ms to their start on a Redmi Note 13 (it was 3 to 6 ms).
+
+### New
+*   **Choose the WebUI font** in Settings: Figtree (the new default), your phone's own font, an iPhone style (Inter) or a Pixel style (Google Sans Flex). They ship inside the module, so nothing is downloaded. Arabic, Persian, Thai and Chinese always use your phone's font.
+*   **Home shows your phone's hardware:** real model, processor, GPU, RAM and screen, in the System list.
 
 ### Fixes
+*   **Real phone in partition properties:** with **COW Prop Spoof** on, Android's copies of the identity for each partition (`ro.product.vendor.model`, `ro.system.build.fingerprint` and similar) still named the real phone. They now follow the device you picked, and so do the build description and the maker's own name fields.
+*   **Android version:** `RELEASE_OR_CODENAME`, `RELEASE_OR_PREVIEW_DISPLAY` and the full SDK number now match the version of the device you picked.
+*   **Game icons:** High Energy Heroes, New State and the Xiaomi edition of Mobile Legends had no picture.
+*   **Hide developer options:** when USB was used only for debugging, apps could still read `adb` in the USB properties.
+*   **Chip in system files** (`sysfs`): the list of real CPU speeds was still readable. Apps now get "permission denied" for it, as on phones that don't share it.
+*   **CPU spoof:** the CPU you pick for an app now names the whole chip. Before, it only changed `/proc/cpuinfo`, so apps that ask Android for the chip (`Build.SOC_MODEL`, `ro.soc.model`, `ro.board.platform`) still saw the device profile's chip, or the phone's real one. Snapdragon and Tensor CPUs; Kirin, Xring and Dimensity CPUs keep the profile's chip.
 *   **Spoof report:** with saved reports, the sheet grew taller than the screen and hid its title and close button. It now scrolls inside, and the buttons are always in view.
 
 ## v0.1.0

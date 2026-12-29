@@ -545,6 +545,7 @@
   const SOC_GPU={'TENSOR G5':'powervr_dxt48','TENSOR G4':'mali_g715','SM8850':'adreno840','SM8750':'adreno830','SM8650':'adreno750','SM8550':'adreno740',
     'SM8475':'adreno730','SM8450':'adreno730','SM8350':'adreno660','SM8250':'adreno650'};
   const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const cpuNameOfSoc=soc=>{const k=String(soc||'').trim().toUpperCase().split('-')[0];return has(SOC_CPU,k)?cpuModelName(SOC_CPU[k]):'';};
   const profileOf=pkgKey=>(pkgKey&&isPlainObject(config[pkgKey+'_DEVICE']))?config[pkgKey+'_DEVICE']:{};
   const modelOf=pkgKey=>{const m=profileOf(pkgKey).MODEL;return typeof m==='string'?m:'';};
   const socOf=pkgKey=>{const s=profileOf(pkgKey).SOC_MODEL;return typeof s==='string'?s.trim().toUpperCase().split('-')[0]:'';};
@@ -1813,11 +1814,15 @@
     //     [{packageName, appLabel, isSystem, versionName, versionCode, uid}].
     try {
       if (typeof ksu !== 'undefined' && typeof ksu.getPackagesInfo === 'function') {
-        let raw = await Promise.resolve(ksu.getPackagesInfo(JSON.stringify(pkgs)));
+        // The call is synchronous and reads every app: hundreds at once would freeze the page.
+        for (let at = 0; at < pkgs.length; at += 24) {
+        if (at) await new Promise(r => setTimeout(r, 0));
+        const group = pkgs.slice(at, at + 24);
+        let raw = await Promise.resolve(ksu.getPackagesInfo(JSON.stringify(group)));
         if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (_) { raw = []; } }
         if (Array.isArray(raw)) raw.forEach((info, i) => {
           if (!info) return;
-          const pkg = info.packageName || info.package || pkgs[i];
+          const pkg = info.packageName || info.package || group[i];
           const label = info.appLabel || info.label;
           if (pkg && label) labels[pkg] = label;
           let sys = null;
@@ -1826,6 +1831,7 @@
           else if (info.flags != null) sys = flagsAreSystem(info.flags);
           if (sys !== null) { sawSystemFlag = true; if (sys && pkg) system.add(pkg); }
         });
+        }
         dlog('enrich: ksu.getPackagesInfo → ' + Object.keys(labels).length + ' labels', 'info');
       }
     } catch (e) { dlog('enrich ksu.getPackagesInfo failed: ' + e, 'warn'); }
@@ -2054,7 +2060,7 @@
     // system / device-environment info
     getSystemInfo, setFullscreen,
     // installed apps + icons (KSU API with pm fallback)
-    getInstalledPackages, getSystemPackages, isInstalled, getAppLabel, listInstalledApps, enrichApps,
+    cpuNameOfSoc, getInstalledPackages, getSystemPackages, isInstalled, getAppLabel, listInstalledApps, enrichApps,
     fetchPlayIconUrl, fetchFdroidIconUrl, fetchAppIconUrl, batchFetchIcons, clearIconCache,
     // per-app actions
     forceStopApp, relaunchApp, clearAppData, uninstallApp, openAppInfo,

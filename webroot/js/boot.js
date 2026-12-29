@@ -59,6 +59,8 @@
     repaintLibrary();
     if (window.I18N && typeof I18N.apply === 'function') I18N.apply();
 
+    if (window.PhoneInfo) PhoneInfo.start();
+
     // Real system/device info (bridge only; preview keeps placeholders).
     if (window.COPG && typeof COPG.getSystemInfo === 'function') {
       COPG.getSystemInfo().then(info => {
