@@ -608,6 +608,108 @@
       "suggestedTags": [
         "cow"
       ]
+    },
+    {
+      "package": "com.miHoYo.GenshinImpact",
+      "name": "Genshin Impact",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.HoYoverse.hkrpgoversea",
+      "name": "Honkai: Star Rail",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.HoYoverse.Nap",
+      "name": "Zenless Zone Zero",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.infoldgames.infinitynikkien",
+      "name": "Infinity Nikki",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.hottagames.nte",
+      "name": "NTE: Neverness to Everness",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.gryphline.endfield.gp",
+      "name": "Arknights: Endfield",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.ubisoft.the.division.mobile.combat.shooting.open.world.rpg",
+      "name": "The Division Resurgence",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.netease.dfjsna",
+      "name": "Racing Master",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.roblox.client",
+      "name": "Roblox",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.netease.anantana",
+      "name": "ANANTA",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "jp.konami.pesam",
+      "name": "eFootball",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.carxtech.sr",
+      "name": "CarX Street",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.h73.jhqyna",
+      "name": "Once Human",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.panstudio.gplay.duetnightabyss.arpg.global",
+      "name": "Duet Night Abyss",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.sega.persona5.the.phantomx.en",
+      "name": "Persona 5: The Phantom X",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.axlebolt.standoff2",
+      "name": "Standoff 2",
+      "deviceKey": null,
+      "suggestedTags": []
+    },
+    {
+      "package": "com.netease.idv.googleplay",
+      "name": "Identity V",
+      "deviceKey": null,
+      "suggestedTags": []
     }
   ]
 }

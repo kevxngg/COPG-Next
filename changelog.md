@@ -12,11 +12,12 @@ Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file 
 ### New
 *   **Choose the WebUI font** in Settings: Figtree (the new default), your phone's own font, an iPhone style (Inter) or a Pixel style (Google Sans Flex). They ship inside the module, so nothing is downloaded. Arabic, Persian, Thai and Chinese always use your phone's font.
 *   **Home shows your phone's hardware:** real model, processor, GPU, RAM and screen, in the System list.
+*   **17 more games in the catalog:** Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, Infinity Nikki, NTE: Neverness to Everness, Arknights: Endfield, The Division Resurgence, Racing Master, Roblox, ANANTA, eFootball, CarX Street, Once Human, Duet Night Abyss, Persona 5: The Phantom X, Standoff 2 and Identity V. They start inactive and without a suggested device: open the game in the Library and pick the one you want.
 
 ### Fixes
 *   **Real phone in partition properties:** with **COW Prop Spoof** on, Android's copies of the identity for each partition (`ro.product.vendor.model`, `ro.system.build.fingerprint` and similar) still named the real phone. They now follow the device you picked, and so do the build description and the maker's own name fields.
 *   **Android version:** `RELEASE_OR_CODENAME`, `RELEASE_OR_PREVIEW_DISPLAY` and the full SDK number now match the version of the device you picked.
-*   **Game icons:** High Energy Heroes, New State and the Xiaomi edition of Mobile Legends had no picture.
+*   **Game icons:** High Energy Heroes, New State, Infinity Ops, Apex Legends Mobile, Epic Games Store and the Xiaomi edition of Mobile Legends had no picture.
 *   **Hide developer options:** when USB was used only for debugging, apps could still read `adb` in the USB properties.
 *   **Chip in system files** (`sysfs`): the list of real CPU speeds was still readable. Apps now get "permission denied" for it, as on phones that don't share it.
 *   **CPU spoof:** the CPU you pick for an app now names the whole chip. Before, it only changed `/proc/cpuinfo`, so apps that ask Android for the chip (`Build.SOC_MODEL`, `ro.soc.model`, `ro.board.platform`) still saw the device profile's chip, or the phone's real one. Snapdragon and Tensor CPUs; Kirin, Xring and Dimensity CPUs keep the profile's chip.

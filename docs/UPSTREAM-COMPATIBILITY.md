@@ -6,7 +6,7 @@ Comparación del 4 de diciembre de 2026 con la [release oficial v7.8.2](https://
 
 | Función | Implementación y alcance |
 | --- | --- |
-| Catálogo oficial | 75 paquetes sugeridos, separados de las apps activadas. Configuración nueva sin objetivos. Sincronizar conserva perfiles propios y no activa los ejemplos. |
+| Catálogo oficial | 75 paquetes sugeridos, separados de las apps activadas, más 17 juegos añadidos por COPG Next sin dispositivo sugerido (`tools/extra-packages.json`). Configuración nueva sin objetivos. Sincronizar conserva perfiles propios y no activa los ejemplos. |
 | Perfiles Build | PRODUCT y DEVICE independientes, 16 campos avanzados, incluidos BASE_OS/RADIO/SKU/ODM_SKU. Perfiles parciales conservan los campos omitidos. Campos no disponibles en la API se ignoran. |
 | Propiedades COW | Editor PROPS validado; solo propiedades existentes, valores de hasta 91 bytes. Las propiedades originalmente largas se omiten para conservar el formato bionic. Cambios privados del proceso. |
 | Android ID | Literal `aid=<16 hex>` y derivación heredada por paquete/semilla. API 31+ usa un proxy residente de Settings que conserva permisos, errores y otros valores Secure. No cubre consultas SQL o transacciones Binder manuales. |

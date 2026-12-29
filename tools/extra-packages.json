@@ -1,0 +1,72 @@
+{
+  "packages": [
+    {
+      "package": "com.miHoYo.GenshinImpact",
+      "name": "Genshin Impact"
+    },
+    {
+      "package": "com.HoYoverse.hkrpgoversea",
+      "name": "Honkai: Star Rail"
+    },
+    {
+      "package": "com.HoYoverse.Nap",
+      "name": "Zenless Zone Zero"
+    },
+    {
+      "package": "com.infoldgames.infinitynikkien",
+      "name": "Infinity Nikki"
+    },
+    {
+      "package": "com.hottagames.nte",
+      "name": "NTE: Neverness to Everness"
+    },
+    {
+      "package": "com.gryphline.endfield.gp",
+      "name": "Arknights: Endfield"
+    },
+    {
+      "package": "com.ubisoft.the.division.mobile.combat.shooting.open.world.rpg",
+      "name": "The Division Resurgence"
+    },
+    {
+      "package": "com.netease.dfjsna",
+      "name": "Racing Master"
+    },
+    {
+      "package": "com.roblox.client",
+      "name": "Roblox"
+    },
+    {
+      "package": "com.netease.anantana",
+      "name": "ANANTA"
+    },
+    {
+      "package": "jp.konami.pesam",
+      "name": "eFootball"
+    },
+    {
+      "package": "com.carxtech.sr",
+      "name": "CarX Street"
+    },
+    {
+      "package": "com.h73.jhqyna",
+      "name": "Once Human"
+    },
+    {
+      "package": "com.panstudio.gplay.duetnightabyss.arpg.global",
+      "name": "Duet Night Abyss"
+    },
+    {
+      "package": "com.sega.persona5.the.phantomx.en",
+      "name": "Persona 5: The Phantom X"
+    },
+    {
+      "package": "com.axlebolt.standoff2",
+      "name": "Standoff 2"
+    },
+    {
+      "package": "com.netease.idv.googleplay",
+      "name": "Identity V"
+    }
+  ]
+}
