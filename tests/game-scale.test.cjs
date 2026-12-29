@@ -40,7 +40,11 @@ test('a refusal is reported and tried again next time',()=>{const p=phone({rejec
 test('before Android 12 it does nothing and says so',()=>{const p=phone({sdk:'30'});const r=p.run(['com.a:scale=70']);assert.deepEqual(r.calls,[]);assert.match(r.out,/unsupported/);});
 test('values Android does not have are ignored',()=>assert.deepEqual(phone().run(['com.a:scale=72','com.b:scale=']).calls,[]));
 test('an unreadable configuration never undoes anything',()=>{const p=phone();p.run(['com.a:scale=70']);fs.rmSync(path.join(p.dir,'COPG.json'));assert.deepEqual(p.sh('scale.sh').calls,[]);assert.equal(p.state().length,1);});
-test('uninstalling gives every game its resolution back',()=>{const p=phone();p.run(['com.a:scale=70','com.b:scale=50']);assert.deepEqual(p.sh('uninstall.sh').calls,[...off('com.a',70),...off('com.b',50)]);});
+test('uninstalling gives every game its resolution back',()=>{const p=phone();p.run(['com.a:scale=70','com.b:scale=50']);p.sh('uninstall.sh');
+ // It works in the background, after the boot: give it time to finish.
+ const want=[...off('com.a',70),...off('com.b',50)],log=path.join(p.dir,'am.log'),calls=()=>fs.existsSync(log)?read(log).trim().split('\n'):[];
+ for(const end=Date.now()+10000;calls().length<want.length&&Date.now()<end;)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50);
+ assert.deepEqual(calls(),want);});
 test('the module runs it at boot and an update keeps what is applied',()=>{assert.match(read('module/service.sh'),/scale\.sh" boot/);assert.match(read('module/customize.sh'),/scale\.list/);});
 
 /* ── Saving from the WebUI ── */
