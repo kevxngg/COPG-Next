@@ -3,10 +3,10 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const LANGS=fs.readdirSync('webroot/js/lang');
 function load(extra={}){const ctx={document:{getElementById:()=>null},...extra};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('webroot/js/phone-info.js','utf8'),ctx);return ctx.PhoneInfo;}
 // Read on a real Redmi Note 13 (Android 16).
-const redmi=['Redmi Note 13','','','Redmi','Xiaomi','23129RAA4G','SM6225','QTI','bengal','16','@@FREQ','1900800','2803200','@@CORES','8','@@GPU','GLES: Qualcomm, Adreno (TM) 610, OpenGL ES 3.2 V@0615.91 (GIT@a63fb93269)','Adreno610v2','@@MEM','MemTotal:        7787792 kB','@@SIZE','Physical size: 1080x2400','@@HZ','120.00001','90.0','60.000004'].join('\n');
+const redmi=['Redmi Note 13','','','Redmi','Xiaomi','23129RAA4G','SM6225','QTI','bengal','16','36','@@FREQ','1900800','2803200','@@CORES','8','@@GPU','GLES: Qualcomm, Adreno (TM) 610, OpenGL ES 3.2 V@0615.91 (GIT@a63fb93269)','Adreno610v2','@@MEM','MemTotal:        7787792 kB','@@SIZE','Physical size: 1080x2400','@@HZ','120.00001','90.0','60.000004'].join('\n');
 const plain=o=>JSON.parse(JSON.stringify(o));
 test('a real phone reads as a short summary',()=>{
- assert.deepEqual(plain(load().parse(redmi)),{name:'Redmi Note 13',model:'23129RAA4G',cpu:'Qualcomm SM6225',cores:8,ghz:'2.80',gpu:'Adreno 610',gles:'OpenGL ES 3.2',ram:8,usable:'7.4',screen:'1080 × 2400',hz:120,android:'16'});
+ assert.deepEqual(plain(load().parse(redmi)),{name:'Redmi Note 13',model:'23129RAA4G',cpu:'Qualcomm SM6225',cores:8,ghz:'2.80',gpu:'Adreno 610',gles:'OpenGL ES 3.2',ram:8,usable:'7.4',screen:'1080 × 2400',hz:120,android:'16',sdk:36});
 });
 test('Home > System shows the hardware in one line each',async()=>{
  const els={};const ctx={I18N:{t:k=>({hw_cores:'{n} cores',hw_usable:'{n} GB usable'})[k]},COPG:{hasBridge:()=>true,execCommand:async()=>redmi},document:{getElementById:id=>els[id]??={}}};

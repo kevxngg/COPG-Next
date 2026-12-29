@@ -11,7 +11,7 @@
   /* Each entry: [toggle row id, ...ids of the sub-rows that belong to it] */
   const GROUPS = [
     { key: 'chip', label: 'de_chip', icon: '<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/>', rows: [['pfWithCpuRow', 'pfCpuRow'], ['pfGpuRow', 'pfGpuSub'], ['pfSysfsRow'], ['pfBlockRow']] },
-    { key: 'screen', label: 'pk_screen', icon: '<path d="M4.5 18a9 9 0 1 1 15 0"/><path d="m12 13 4-5"/>', rows: [['pfScreenRow', 'pfScreenSub'], ['pfGamemodeRow'], ['pfNothermalRow'], ['pfRamRow', 'pfRamSub'], ['pfHdrRow']] },
+    { key: 'screen', label: 'pk_screen', icon: '<path d="M4.5 18a9 9 0 1 1 15 0"/><path d="m12 13 4-5"/>', rows: [['pfScaleRow', 'pfScaleSub'], ['pfScreenRow', 'pfScreenSub'], ['pfGamemodeRow'], ['pfNothermalRow'], ['pfRamRow', 'pfRamSub'], ['pfHdrRow']] },
     { key: 'ids', label: 'de_ids', icon: '<path d="M9 4 7 20M17 4l-2 16M4 9h16M3.5 15h16"/>', rows: [['pfAidRow', 'pfAidExactField'], ['pfBootidRow', 'pfBootidSub'], ['pfGsfRow', 'pfGsfSub'], ['pfGaidRow', 'pfGaidSub'], ['pfDrmRow', 'pfDrmSub'], ['pfTelRow', 'pfTelSub'], ['pfMacRow', 'pfMacSub']] },
     { key: 'net', label: 'grp_net', icon: '<path d="M5 20v-4M10 20v-8M15 20V8M20 20V4"/>', rows: [['pfCellRow', 'pfCellSub'], ['pfProxyRow', 'pfProxySub'], ['pfHidevpnRow']] },
     { key: 'sys', label: 'grp_sys', icon: '<path d="M5 17a7 7 0 0 1 14 0z"/><path d="m8 10-2-3M16 10l2-3M9.5 14v.01M14.5 14v.01"/>', rows: [['pfCowRow'], ['pfHidedevRow'], ['pfMockRow'], ['pfPlaysrcRow'], ['pfAllowssRow']] },
@@ -22,6 +22,7 @@
     pfWithCpuRow: () => COPG.cpuShort(byId('pfCpuModel').dataset.cpuKey || 'sd8elite'),
     pfGpuRow: () => byId('pfGpuModelText').textContent,
     pfScreenRow: () => [val('pfTwRefresh') && val('pfTwRefresh') + ' Hz', val('pfTwDpi') && val('pfTwDpi') + ' DPI'].filter(Boolean).join(' · '),
+    pfScaleRow: () => val('pfTwScale') && I18N.t('gs_short').replace('{n}', val('pfTwScale')),
     pfRamRow: () => val('pfTwRam') && val('pfTwRam') + ' GB RAM',
   };
   const svg = (d, cls = '', size = 20) => `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

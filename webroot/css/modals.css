@@ -603,6 +603,9 @@
 /* Choices that don't fit one row (RAM sizes): four per row, same look as .seg. */
 .seg--grid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); }
 .seg--grid .seg__opt { min-width:0; }
+/* Game resolution: three steps in a row; an imported one wraps below. */
+.seg--three { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); }
+.seg--three .seg__opt { min-width:0; }
 
 /* Two short numeric fields side by side (cell tower LAC/CI, MCC/MNC). */
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

@@ -511,6 +511,8 @@ copg_preserve() {
         COPG_KEPT="$COPG_KEPT $copg_f"
       fi
     done
+    # Resolutions already applied to games: needed to undo them later.
+    [ -s "$COPG_LIVE/scale.list" ] && cp -f "$COPG_LIVE/scale.list" "$MODPATH/scale.list"
     # Keep imported CPU data without replacing updated bundled profiles.
     mkdir -p "$MODPATH/CPU"
     for copg_f in custom-models.json previous-models.json; do

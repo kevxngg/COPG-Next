@@ -536,7 +536,7 @@ function renderPackages() {
       : COPG.gameOptions(pkg);
     if (pkg.type === 'environment' && !opts.length) opts.push({ key: 'env_off' });
     const optsEl = card.querySelector('.package-card__opts');
-    optsEl.textContent = opts.map(o => o.text || I18N.t(o.key)).join(' · ');
+    optsEl.textContent = opts.map(o => o.text || I18N.t(o.key).replace('{n}', o.n)).join(' · ');
     const installed = set.has(pkg.clean);
     // Only bad news from the last spoof report: it needs a look.
     const state = installed && pkg.type === 'device' ? DevicePage.gameState(reports[pkg.clean], true) : null;

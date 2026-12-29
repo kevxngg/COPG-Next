@@ -25,9 +25,15 @@
     `<label class="field"><span class="field__head"><span class="field__label" data-i18n="${label}"></span>${gen ? `<span class="field__gen" id="${id}Gen" role="button" tabindex="0" data-i18n="serial_gen">Generate</span>` : ''}</span>
               <input class="field__input field__input--mono" id="${id}" type="text" autocapitalize="off" spellcheck="false" ${attrs} /></label>`;
   const RAM_CHOICES = [4, 6, 8, 12, 16, 24, 32], RAM_DEFAULT = '12';
+  const SCALE_CHOICES = [['85', 'gs_high'], ['70', 'gs_mid'], ['50', 'gs_low']], SCALE_DEFAULT = '70';
   const TW_SUB = (id, fields) => `<div class="trow-sub trow-sub--stack" id="pf${id}Sub" style="display:none">${fields.join('')}</div>`;
   const TWEAK_ROWS = [
     TW_ROW('Sysfs', 'pkg_t_sysfs', 'sysfs'),
+    TW_ROW('Scale', 'gs_title', 'scale'),
+    TW_SUB('Scale', [`<div class="field"><input type="hidden" id="pfTwScale">` +
+      `<div class="seg seg--three" id="pfTwScaleSeg" role="radiogroup" data-i18n-attr="aria-label:gs_title">` +
+      SCALE_CHOICES.map(([n, key]) => `<button type="button" class="seg__opt" role="radio" aria-checked="false" data-scale="${n}"><span data-i18n="${key}"></span> ${n} %</button>`).join('') +
+      '</div><span class="trow-sub__hint" id="pfScaleHint"></span></div>']),
     TW_ROW('Screen', 'pkg_t_screen', 'screen'),
     TW_SUB('Screen', [TW_FIELD('pfTwRefresh', 'tw_refresh', 'inputmode="numeric" maxlength="3" placeholder="120"'), TW_FIELD('pfTwDpi', 'tw_dpi', 'inputmode="numeric" maxlength="3" placeholder="480"')]),
     TW_ROW('Hdr', 'pkg_t_hdr', 'hdr'),
@@ -702,8 +708,8 @@
   // Spoof toggles (with_cpu/block/cow) are device-type only. Tweak toggles
   // (dnd/dab/kso/nolog) apply to device AND cpu_only. 'blocked' type gets neither.
   // with_cpu (mount) and block (unmount) are mutually exclusive — see wiring below.
-  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow', 'pfScreenRow', 'pfTelRow', 'pfMacRow', 'pfProxyRow', 'pfHidevpnRow', 'pfAllowssRow', 'pfHdrRow', 'pfSysfsRow', 'pfRamRow', 'pfNothermalRow', 'pfGamemodeRow'];
-  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm', 'pfGpu', 'pfScreen', 'pfTel', 'pfMac', 'pfProxy', 'pfHidevpn', 'pfAllowss', 'pfHdr', 'pfRam', 'pfNothermal', 'pfGamemode'];
+  const SPOOF_EL = ['pfSpoofHead', 'pfWithCpuRow', 'pfBlockRow', 'pfCowRow', 'pfAidRow', 'pfAidExactField', 'pfBootidRow', 'pfHidedevRow', 'pfMockRow', 'pfGsfRow', 'pfGaidRow', 'pfCellRow', 'pfPlaysrcRow', 'pfDrmRow', 'pfGpuRow', 'pfScaleRow', 'pfScreenRow', 'pfTelRow', 'pfMacRow', 'pfProxyRow', 'pfHidevpnRow', 'pfAllowssRow', 'pfHdrRow', 'pfSysfsRow', 'pfRamRow', 'pfNothermalRow', 'pfGamemodeRow'];
+  const SPOOF_CB = ['pfWithCpu', 'pfBlock', 'pfCow', 'pfAid', 'pfBootid', 'pfHidedev', 'pfMock', 'pfGsf', 'pfGaid', 'pfCell', 'pfPlaysrc', 'pfDrm', 'pfGpu', 'pfScale', 'pfScreen', 'pfTel', 'pfMac', 'pfProxy', 'pfHidevpn', 'pfAllowss', 'pfHdr', 'pfRam', 'pfNothermal', 'pfGamemode'];
   const TWEAK_EL = ['pfTweakHead', 'pfDndRow', 'pfDabRow', 'pfKsoRow', 'pfNologRow'];
   const TWEAK_CB = ['pfDnd', 'pfDab', 'pfKso', 'pfNolog'];
   function setType(type) {
@@ -807,6 +813,7 @@
     hidevpn:  ['pkg_t_hidevpn',       'info_hidevpn_msg'],
     allowss:  ['pkg_t_allowss',       'info_allowss_msg'],
     ram:      ['pkg_t_ram',           'info_ram_msg'],
+    scale:    ['gs_title',            'info_gs_msg'],
     nothermal:['pkg_t_nothermal',     'info_nothermal_msg'],
     gamemode: ['pkg_t_gamemode',      'info_gamemode_msg'],
     hdr:      ['pkg_t_hdr',           'info_hdr_msg'],
@@ -1008,12 +1015,12 @@
   });
   /* Per-app tweaks: a row's toggle reveals its fields; saving reads only rows that are on. */
   const TW_FIELDS = { Screen: { refresh: 'pfTwRefresh', dpi: 'pfTwDpi' }, Tel: { imei: 'pfTwImei', imsi: 'pfTwImsi', iccid: 'pfTwIccid' },
-    Mac: { wifimac: 'pfTwWifimac', btmac: 'pfTwBtmac' }, Proxy: { proxy: 'pfTwProxy' }, Ram: { ram: 'pfTwRam' } };
+    Mac: { wifimac: 'pfTwWifimac', btmac: 'pfTwBtmac' }, Proxy: { proxy: 'pfTwProxy' }, Ram: { ram: 'pfTwRam' }, Scale: { scale: 'pfTwScale' } };
   const TW_FLAGS = { Hidevpn: 'hidevpn', Allowss: 'allowss', Nothermal: 'nothermal', Gamemode: 'gamemode', Hdr: 'hdr', Sysfs: 'sysfs' };
   const TW_ID = Object.assign({}, ...Object.values(TW_FIELDS));
   function syncTweaks() {
     for (const row of Object.keys(TW_FIELDS)) $m('#pf' + row + 'Sub').style.display = currentType() === 'device' && $m('#pf' + row).checked ? '' : 'none';
-    syncRamSeg();
+    syncRamSeg(); syncScale();
   }
   /* RAM picker: highlight the saved value. A value saved by hand that isn't one of the
      choices (e.g. ram=10 from an imported config) gets its own option so it isn't lost. */
@@ -1035,6 +1042,26 @@
   });
   // Turning RAM on picks a sensible default instead of leaving nothing selected.
   $m('#pfRam').addEventListener('change', () => { if ($m('#pfRam').checked && !$m('#pfTwRam').value.trim()) $m('#pfTwRam').value = RAM_DEFAULT; syncRamSeg(); });
+  /* Game resolution: three steps, plus one from an imported configuration if it is another. */
+  function syncScale() {
+    const seg = $m('#pfTwScaleSeg'), v = $m('#pfTwScale').value;
+    seg.querySelectorAll('[data-extra]').forEach(b => { if (b.dataset.scale !== v) b.remove(); });
+    if (v && !seg.querySelector(`[data-scale="${v}"]`)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'seg__opt'; b.setAttribute('role', 'radio');
+      b.dataset.scale = v; b.dataset.extra = ''; b.textContent = v + ' %';
+      seg.appendChild(b);
+    }
+    seg.querySelectorAll('.seg__opt').forEach(b => { const on = b.dataset.scale === v; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)); });
+    const whole = s => '\u2066' + s.replace(/ /g, '\u00a0') + '\u2069';   // a size never splits in two lines nor reverses in Arabic
+    const phone = (w.PhoneInfo && PhoneInfo.data) || {}, size = COPG.scaledSize(phone.screen, v);
+    $m('#pfScaleHint').textContent = phone.sdk && phone.sdk < 31 ? I18N.t('gs_needs12') : size ? I18N.t('gs_here').replace('{size}', whole(size)).replace('{full}', whole(phone.screen)) : '';
+  }
+  $m('#pfTwScaleSeg').addEventListener('click', e => {
+    const b = e.target.closest('.seg__opt'); if (!b) return;
+    $m('#pfTwScale').value = b.dataset.scale; syncScale();
+  });
+  $m('#pfScale').addEventListener('change', () => { if ($m('#pfScale').checked && !$m('#pfTwScale').value) $m('#pfTwScale').value = SCALE_DEFAULT; syncScale(); });
   function setTweaks(tw) {
     for (const [row, fields] of Object.entries(TW_FIELDS)) {
       let on = false;
@@ -1175,6 +1202,7 @@
     if (saved.res && saved.res.preview) return;   // applyChange already said "preview only"
     // An installed app only picks up the new profile in a fresh process: offer to relaunch it.
     const app = COPG.clean(raw);
+    if (COPG.scaleProblems().includes(app)) { showToast(I18N.t('gs_failed')); return; }
     if (COPG.hasBridge() && COPG.installedSet.has(app) && w.showSnackbar) {
       showSnackbar(msg + ' ' + I18N.t('relaunch_prompt'), I18N.t('relaunch_now'), async () => {
         try { await COPG.relaunchApp(app); showToast(I18N.t('act_relaunch_done').replace('{app}', $m('#pfName').value.trim() || app)); }

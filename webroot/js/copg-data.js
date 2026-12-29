@@ -162,7 +162,7 @@
   const BUILTIN_GPU_MODELS = [{ key: 'adreno830', name: 'Adreno 830 (Snapdragon 8 Elite)', renderer: 'Adreno (TM) 830' }, { key: 'adreno840', name: 'Adreno 840 (Snapdragon 8 Elite Gen 5)', renderer: 'Adreno (TM) 840' }];
   /* Per-app device tweaks (engine runtime, AppTweaks.java). Tags use '-' where the value
      needs ':' (the tag separator): wifimac=AA-BB-.., proxy=<host>-<port>. Same limits as the runtime. */
-  const TWEAK_VALUE = ['refresh=', 'dpi=', 'imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'proxy=', 'ram='];
+  const TWEAK_VALUE = ['refresh=', 'dpi=', 'imei=', 'imsi=', 'iccid=', 'wifimac=', 'btmac=', 'proxy=', 'ram=', 'scale='];
   const TWEAK_FLAG = ['hidevpn', 'allowss', 'nothermal', 'gamemode', 'hdr', 'sysfs'];
   const TWEAK_RULES = {
     refresh: v => /^\d{2,3}$/.test(v) && +v >= 24 && +v <= 240,
@@ -171,9 +171,10 @@
     wifimac: v => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v), btmac: v => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v),
     proxy: v => { const m = /^([A-Za-z0-9.-]{1,253}):(\d{1,5})$/.exec(v); return !!m && +m[2] >= 1 && +m[2] <= 65535; },
     ram: v => /^[1-9]\d?$/.test(v) && +v <= 32,   // reported RAM size in GB
+    scale: v => /^[3-9][05]$/.test(v) && +v <= 90,   // real resolution, % of the screen (module/scale.sh)
   };
   function tweaksOf(pkg) {
-    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', ram: '', hidevpn: false, allowss: false, nothermal: false, gamemode: false, hdr: false, sysfs: false };
+    const out = { refresh: '', dpi: '', imei: '', imsi: '', iccid: '', wifimac: '', btmac: '', proxy: '', ram: '', scale: '', hidevpn: false, allowss: false, nothermal: false, gamemode: false, hdr: false, sysfs: false };
     for (const t of tagsOf(pkg)) {
       const i = t.indexOf('='); const k = i > 0 ? t.slice(0, i) : t; let v = i > 0 ? t.slice(i + 1) : '';
       if (TWEAK_FLAG.includes(k)) { out[k] = true; continue; }
@@ -440,6 +441,7 @@
     if (lstParsed.error) next.push({ file: 'list.json', error: lstParsed.error });
     unreadable = next;
     config = cfgParsed.value || {};
+    scaleUsed = String(cfg.text || '').includes(':scale=');
     names = lstParsed.value || {};
     keyOrder = Object.keys(config);
     touch();
@@ -944,13 +946,14 @@
   }
 
   /* What one entry changes, as short words for its card: { text } is ready, { key } is a
-     translation key. What decides the game's options goes first. */
+     translation key, with n for its {n}. What decides the game's options goes first. */
   function gameOptions(row) {
     const out = [], tw = row.tweaks || {}, add = (on, item) => { if (on) out.push(item); };
     add(row.with_cpu, row.cpuModel ? { text: cpuShort(row.cpuModel) } : { key: 'tag_withcpu' });
     add(row.gpuModel, gpuModelName(row.gpuModel) !== row.gpuModel ? { text: gpuShort(row.gpuModel) } : { key: 'tag_gpu' });
     add(row.blocked, { key: 'tag_block' });
     add(tw.refresh, { text: tw.refresh + ' Hz' });
+    add(tw.scale, { key: 'gs_short', n: tw.scale });
     add(tw.ram, { text: tw.ram + ' GB RAM' });
     for (const k of ['cow', 'dnd', 'dab', 'kso', 'nolog']) add(row[k], { key: 'tag_' + k });
     for (const k of ['sim', 'location', 'region']) add(row.environment?.[k]?.enabled, { key: 'env_' + k });
@@ -1065,8 +1068,23 @@
         ...items.map(it=>`mv -f ${quote(it.temp)} ${quote(it.path)}`),
         'ok=1'].join('\n');
       committing=true;await execCommand(commit);
+      const cfg=files.find(f=>f[0]===CONFIG_PATH);if(cfg)await applyScale(cfg[1]);
     }catch(e){if(!committing)try{await execCommand(cleanup);}catch(_){}throw e;}
   });writeQueue=run.catch(()=>{});return run;}
+
+  /* Game resolution: the scale= tags are applied by the module's scale.sh, only when the saved
+     file has one or had one before. The save stands even if Android refuses it. */
+  let scaleUsed=false,scaleFailed=[];
+  async function applyScale(text){
+    const uses=text.includes(':scale=');scaleFailed=[];
+    if(!uses&&!scaleUsed)return;
+    scaleUsed=uses;
+    try{scaleFailed=[...String(await execCommand(`sh ${MODULE_DIR}/scale.sh`)).matchAll(/^failed (\S+)$/gm)].map(m=>m[1]);}
+    catch(e){dlog('Game resolution not applied: '+e,'warn');}
+  }
+  const scaleProblems=()=>scaleFailed.slice();
+  /* '1080 × 2400' at 70 → '756 × 1680' */
+  const scaledSize=(screen,pct)=>{const m=/(\d+)\D+(\d+)/.exec(screen||'');return m&&TWEAK_RULES.scale(String(pct))?[m[1],m[2]].map(n=>Math.round(n*pct/100)).join(' × '):'';};
 
   /* Write one plain file (backups, logs) through base64 so no shell ever interprets
      its text: staged as <path>.part, size-checked, then renamed. */
@@ -2124,7 +2142,7 @@
     // selectors
     listDevices, listPackages, counts, nameFor, locate, deviceNameExists,
     setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,catalogEditorDefaults,deviceCpuOf,deviceGpuOf,deviceHardwareSwitch,
-    hardwareOf, chipName, cpuShort, gpuShort, chipKeys, chipFields, followChip, fingerprintAndroid, androidMismatch, addGames, gameOptions,
+    hardwareOf, chipName, cpuShort, gpuShort, chipKeys, chipFields, followChip, fingerprintAndroid, androidMismatch, addGames, gameOptions, scaleProblems, scaledSize,
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage, exportDevice, parseSharedDevice, importDevice,

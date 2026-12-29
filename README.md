@@ -202,6 +202,7 @@ flowchart TD
 | ✅ | **Chip in system files** | `sysfs` | GPU model, chip number, core type and top speed in `/sys`, matching the chosen CPU and GPU. Private to the app. |
 | ✅ | **System properties** | — | Property editor, private to each process (copy-on-write). `ro.board.platform` follows the profile's chip on its own, unless the phone needs the real one to load its graphics driver. |
 | ✅ | **Display** | `refresh=<hz>` `dpi=<n>` | Refresh rate and density the app reads. |
+| ✅ | **Game resolution** | `scale=<30–90>` | Android really draws the game at that percentage of your screen (steps of 5) and enlarges it: a bit less sharp, less work for the GPU. Uses Android's own per-app switch, so it needs Android 12 or newer. Checked on Android 16; the same code is in Android 12 to 17. |
 | ⏳ | Sensors | — | |
 
 > The GPU spoof changes what the app *reads*. Your real GPU, its extensions and its performance stay the same.

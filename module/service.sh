@@ -11,6 +11,9 @@ sleep 5
 chmod 0644 "$MODDIR/COPG.json"
 chcon u:object_r:system_file:s0 "$MODDIR/COPG.json"
 
+# Game resolutions chosen in the editor.
+[ -f "$MODDIR/scale.sh" ] && sh "$MODDIR/scale.sh" boot >/dev/null 2>&1
+
 stamp() { date '+%m-%d %H:%M:%S'; }
 
 # Watchdog: restart the controller if it dies, with a growing pause so a crash loop
