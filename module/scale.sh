@@ -15,6 +15,8 @@ MODDIR=${0%/*}
 CONFIG="$MODDIR/COPG.json"
 STATE="$MODDIR/scale.list"
 DOWNSCALED=168419799
+# At boot the default would leave scale.list writable by everyone.
+umask 077
 
 if [ "$(getprop ro.build.version.sdk)" -lt 31 ]; then echo unsupported; exit 0; fi
 # Unreadable configuration: undoing everything would be a guess.

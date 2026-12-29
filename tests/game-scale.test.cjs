@@ -45,6 +45,7 @@ test('uninstalling gives every game its resolution back',()=>{const p=phone();p.
  const want=[...off('com.a',70),...off('com.b',50)],log=path.join(p.dir,'am.log'),calls=()=>fs.existsSync(log)?read(log).trim().split('\n'):[];
  for(const end=Date.now()+10000;calls().length<want.length&&Date.now()<end;)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50);
  assert.deepEqual(calls(),want);});
+test('the list root reads back is written for root only, also at boot',()=>assert.ok(/^umask 077$/m.test(read('module/scale.sh').replace(/\r/g,''))));
 test('the module runs it at boot and an update keeps what is applied',()=>{assert.match(read('module/service.sh'),/scale\.sh" boot/);assert.match(read('module/customize.sh'),/scale\.list/);});
 
 /* ── Saving from the WebUI ── */
