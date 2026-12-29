@@ -450,7 +450,7 @@
   /* ─── Selectors ─── */
   let packageCatalog=new Map(),catalogRequest=null;
   const validCatalogPackage=s=>typeof s==='string'&&s.length<=255&&/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/.test(s);
-  function setPackageCatalog(data){touch();const next=new Map();for(const row of Array.isArray(data?.packages)?data.packages:[]){if(next.size>=2000)break;if(!row||!validCatalogPackage(row.package)||next.has(row.package))continue;next.set(row.package,{package:row.package,name:String(row.name||row.package).slice(0,160),deviceKey:typeof row.deviceKey==='string'&&row.deviceKey.startsWith('PACKAGES_')?row.deviceKey:null,tags:(Array.isArray(row.suggestedTags)?row.suggestedTags:[]).filter(t=>typeof t==='string'&&/^[a-z_]{2,16}(?:=[A-Za-z0-9_.-]{1,64})?$/.test(t)).slice(0,16)});}packageCatalog=next;}
+  function setPackageCatalog(data){touch();const next=new Map();for(const row of Array.isArray(data?.packages)?data.packages:[]){if(next.size>=2000)break;if(!row||!validCatalogPackage(row.package)||next.has(row.package))continue;next.set(row.package,{package:row.package,name:String(row.name||row.package).slice(0,160),deviceKey:typeof row.deviceKey==='string'&&row.deviceKey.startsWith('PACKAGES_')?row.deviceKey:null,tags:(Array.isArray(row.suggestedTags)?row.suggestedTags:[]).filter(t=>typeof t==='string'&&/^[a-z_]{2,16}(?:=[A-Za-z0-9_.-]{1,64})?$/.test(t)).slice(0,16),untested:row.untested===true});}packageCatalog=next;}
   function loadPackageCatalog(){return catalogRequest||(catalogRequest=readFilePreview('data/package-presets.json').then(raw=>{setPackageCatalog(JSON.parse(raw));return packageCatalog.size;}).catch(()=>{catalogRequest=null;return 0;}));}
   const nameFor = c => names[c] || packageCatalog.get(c)?.name || c;
 
@@ -494,7 +494,8 @@
     }
     return count;
   }
-  const catalogPackages=()=>listPackages().filter(p=>p.type==='catalog'&&p.deviceKey).map(p=>p.clean);
+  // "Activate all" leaves out suggestions nobody has confirmed yet: those are switched on one by one.
+  const catalogPackages=()=>listPackages().filter(p=>p.type==='catalog'&&p.deviceKey&&!p.untested).map(p=>p.clean);
   /* Editor fields that one config entry's tags turn on. */
   function tagFieldsOf(raw){
     return {
@@ -594,7 +595,7 @@
       if (w.EnvironmentConfig && EnvironmentConfig.validPackage(pkg)) push(pkg, 'environment');
     }
     // Presets are discoverable recommendations, never native configuration or enabled tags.
-    for(const row of packageCatalog.values())if(!seen.has(row.package)){push(row.package,'catalog',catalogTarget(row),catalogDeviceName(row));out[out.length-1].suggestedTags=row.tags;}
+    for(const row of packageCatalog.values())if(!seen.has(row.package)){push(row.package,'catalog',catalogTarget(row),catalogDeviceName(row));const last=out[out.length-1];last.suggestedTags=row.tags;last.untested=row.untested;}
     return out;
   }
 

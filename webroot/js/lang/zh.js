@@ -499,4 +499,6 @@ I18N.register('zh', {
   font_pixel: "Pixel 风格 (Google Sans Flex)",
   font_phone_hint: "你的三星、小米等手机正在使用的字体",
   font_figtree: "Figtree",
+  catalog_untested: "待测试",
+  act_activate_untested: "最有可能解锁帧率和画质选项的机型，尚未有人确认",
 });

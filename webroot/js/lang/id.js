@@ -499,4 +499,6 @@ I18N.register('id', {
   font_pixel: "Gaya Pixel (Google Sans Flex)",
   font_phone_hint: "Yang sudah dipakai Samsung, Xiaomi… Anda",
   font_figtree: "Figtree",
+  catalog_untested: "Untuk dicoba",
+  act_activate_untested: "Pilihan terbaik untuk membuka opsi FPS dan grafis. Belum ada yang mengonfirmasi",
 });

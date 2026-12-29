@@ -118,7 +118,7 @@ const AppActions = (() => {
     if (window.Icons) Icons.load(icon, pkg.clean, pkg.name);
     const list = sheet.querySelector('.app-actions__list'); list.replaceChildren();
     const group = () => { const g = document.createElement('div'); g.className = 'app-actions__group'; list.appendChild(g); return g; };
-    if (pkg.type === 'catalog' && pkg.deviceKey) group().appendChild(button('activate', 'act_activate', 'act_activate_sub'));
+    if (pkg.type === 'catalog' && pkg.deviceKey) group().appendChild(button('activate', 'act_activate', pkg.untested ? 'act_activate_untested' : 'act_activate_sub'));
     const profile = group(); profile.appendChild(button('edit', 'act_edit_profile', 'act_edit_profile_sub'));
     if (pkg.type !== 'catalog' && window.AppPicker) profile.appendChild(button('copy', 'act_copy', 'act_copy_sub'));
     if (opts.installed && pkg.type !== 'catalog' && window.SpoofReport) group().appendChild(button('report', 'act_report', 'act_report_sub'));
@@ -513,7 +513,7 @@ function renderPackages() {
 
     // chips: tags + installed (type now shown above the name, not as a chip)
     const chips = card.querySelector('.package-card__chips');
-    if(pkg.type==='catalog')chips.appendChild(chip('chip--tweak',I18N.t('catalog_inactive')));
+    if(pkg.type==='catalog'){chips.appendChild(chip('chip--tweak',I18N.t('catalog_inactive')));if(pkg.untested)chips.appendChild(chip('chip--tweak',I18N.t('catalog_untested')));}
     if (pkg.with_cpu) {
       // The chip drops the maker ("Snapdragon 8 Elite Extreme Gen 6") so the generation still fits; full name in the tooltip.
       const full = pkg.cpuModel ? COPG.cpuModelName(pkg.cpuModel) : '';

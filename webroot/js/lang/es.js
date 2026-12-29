@@ -2,7 +2,7 @@
    es.js — Español (Spanish)
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 I18N.register('es', {
-  catalog_available:'Paquete del catálogo',catalog_inactive:'Sin activar',
+  catalog_available:'Paquete del catálogo',catalog_inactive:'Sin activar',catalog_untested:'Para probar',act_activate_untested:'La mejor opción para desbloquear sus FPS y gráficos. Nadie lo ha confirmado aún',
   sync_busy:'Espera a que termine la actualización del catálogo y vuelve a intentarlo.',
   aid_exact:'Android ID exacto para esta app',aid_exact_help:'16 caracteres hexadecimales. Vacío usa la semilla del dispositivo. Solo se aplica con el interruptor activado.',aid_exact_invalid:'Introduce 16 caracteres hexadecimales.',
   custom_props:'Propiedades personalizadas',custom_props_help:'Una clave=valor existente por línea. Solo se aplica con COW activado.',custom_props_invalid:'Revisa clave=valor, claves repetidas y el límite de 91 bytes por valor.',

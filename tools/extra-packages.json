@@ -2,71 +2,183 @@
   "packages": [
     {
       "package": "com.miHoYo.GenshinImpact",
-      "name": "Genshin Impact"
+      "name": "Genshin Impact",
+      "deviceKey": "PACKAGES_ROG_PHONE_8",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.HoYoverse.hkrpgoversea",
-      "name": "Honkai: Star Rail"
+      "name": "Honkai: Star Rail",
+      "deviceKey": "PACKAGES_ROG_PHONE_8",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.HoYoverse.Nap",
-      "name": "Zenless Zone Zero"
+      "name": "Zenless Zone Zero",
+      "deviceKey": null,
+      "suggestedTags": []
     },
     {
       "package": "com.infoldgames.infinitynikkien",
-      "name": "Infinity Nikki"
+      "name": "Infinity Nikki",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.hottagames.nte",
-      "name": "NTE: Neverness to Everness"
+      "name": "NTE: Neverness to Everness",
+      "deviceKey": "PACKAGES_ONEPLUS_15",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8elite_g5",
+        "gpu=adreno840",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.gryphline.endfield.gp",
-      "name": "Arknights: Endfield"
+      "name": "Arknights: Endfield",
+      "deviceKey": null,
+      "suggestedTags": []
     },
     {
       "package": "com.ubisoft.the.division.mobile.combat.shooting.open.world.rpg",
-      "name": "The Division Resurgence"
+      "name": "The Division Resurgence",
+      "deviceKey": "PACKAGES_GALAXY_S24_ULTRA",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.netease.dfjsna",
-      "name": "Racing Master"
+      "name": "Racing Master",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.roblox.client",
-      "name": "Roblox"
+      "name": "Roblox",
+      "deviceKey": "PACKAGES_GALAXY_S25_ULTRA",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8elite",
+        "gpu=adreno830",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.netease.anantana",
-      "name": "ANANTA"
+      "name": "ANANTA",
+      "deviceKey": null,
+      "suggestedTags": []
     },
     {
       "package": "jp.konami.pesam",
-      "name": "eFootball"
+      "name": "eFootball",
+      "deviceKey": "PACKAGES_ONEPLUS_15",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8elite_g5",
+        "gpu=adreno840",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.carxtech.sr",
-      "name": "CarX Street"
+      "name": "CarX Street",
+      "deviceKey": "PACKAGES_ROG_PHONE_8",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.h73.jhqyna",
-      "name": "Once Human"
+      "name": "Once Human",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.panstudio.gplay.duetnightabyss.arpg.global",
-      "name": "Duet Night Abyss"
+      "name": "Duet Night Abyss",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.sega.persona5.the.phantomx.en",
-      "name": "Persona 5: The Phantom X"
+      "name": "Persona 5: The Phantom X",
+      "deviceKey": null,
+      "suggestedTags": []
     },
     {
       "package": "com.axlebolt.standoff2",
-      "name": "Standoff 2"
+      "name": "Standoff 2",
+      "deviceKey": "PACKAGES_ROG_PHONE_8",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     },
     {
       "package": "com.netease.idv.googleplay",
-      "name": "Identity V"
+      "name": "Identity V",
+      "deviceKey": "PACKAGES_REDMAGIC_9_PRO",
+      "suggestedTags": [
+        "cow",
+        "cpu=sd8gen3",
+        "gpu=adreno750",
+        "refresh=120"
+      ],
+      "untested": true
     }
   ]
 }

@@ -499,4 +499,6 @@ I18N.register('ar', {
   font_pixel: "نمط Pixel ‏(Google Sans Flex)",
   font_phone_hint: "الخط الذي يستخدمه هاتفك Samsung أو Xiaomi…",
   font_figtree: "Figtree",
+  catalog_untested: "للتجربة",
+  act_activate_untested: "أفضل خيار لإظهار خيارات FPS والرسوميات. لم يؤكده أحد بعد",
 });

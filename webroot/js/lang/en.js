@@ -2,7 +2,7 @@
    en.js — English (reference language)
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 I18N.register('en', {
-  catalog_available:'Available preset',catalog_inactive:'Not activated',
+  catalog_available:'Available preset',catalog_inactive:'Not activated',catalog_untested:'To try',act_activate_untested:'Best guess to unlock its FPS and graphics options. Nobody has confirmed it yet',
   sync_busy:'Wait for the catalog update to finish, then try again.',
   aid_exact:'Exact Android ID for this app',aid_exact_help:'16 hexadecimal digits. Leave blank to use the device seed. Applies only when the toggle is enabled.',aid_exact_invalid:'Enter 16 hexadecimal digits.',
   custom_props:'Custom properties',custom_props_help:'One existing key=value per line. Applies only with COW enabled.',custom_props_invalid:'Check key=value, duplicate keys and the 91-byte limit per value.',

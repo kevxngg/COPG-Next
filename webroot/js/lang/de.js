@@ -499,4 +499,6 @@ I18N.register('de', {
   font_pixel: "Pixel-Stil (Google Sans Flex)",
   font_phone_hint: "Die, die dein Samsung, Xiaomi… schon verwendet",
   font_figtree: "Figtree",
+  catalog_untested: "Zum Testen",
+  act_activate_untested: "Beste Wahl, um FPS- und Grafikoptionen freizuschalten. Noch von niemandem bestätigt",
 });

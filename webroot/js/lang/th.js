@@ -499,4 +499,6 @@ I18N.register('th', {
   font_pixel: "สไตล์ Pixel (Google Sans Flex)",
   font_phone_hint: "แบบที่ Samsung, Xiaomi… ของคุณใช้อยู่แล้ว",
   font_figtree: "Figtree",
+  catalog_untested: "ให้ลองใช้",
+  act_activate_untested: "ตัวเลือกที่ดีที่สุดเพื่อปลดล็อก FPS และกราฟิก ยังไม่มีใครยืนยัน",
 });

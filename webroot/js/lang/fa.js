@@ -500,4 +500,6 @@ I18N.register('fa', {
   font_pixel: "سبک Pixel ‏(Google Sans Flex)",
   font_phone_hint: "همان فونتی که Samsung یا Xiaomi شما استفاده می‌کند",
   font_figtree: "Figtree",
+  catalog_untested: "برای آزمایش",
+  act_activate_untested: "بهترین گزینه برای باز کردن تنظیمات FPS و گرافیک. هنوز کسی آن را تأیید نکرده",
 });

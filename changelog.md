@@ -2,6 +2,13 @@
 Fork of [COPG](https://github.com/AlirezaParsi/COPG) by AlirezaParsi. This file lists COPG Next releases only; the original COPG history before the fork is in [docs/UPSTREAM-CHANGELOG.md](docs/UPSTREAM-CHANGELOG.md).
 - Issues: https://github.com/kevxngg/COPG-Next/issues
 ---
+## v0.1.2
+*Suggested devices for the new games.*
+
+### New
+*   **A device for 13 of the new games**, chosen to make their higher FPS and graphics options appear: Genshin Impact, Honkai: Star Rail, CarX Street and Standoff 2 (ROG Phone 8), Racing Master, Identity V, Once Human, Infinity Nikki and Duet Night Abyss (REDMAGIC 9 Pro), eFootball and NTE (OnePlus 15), Roblox (Galaxy S25 Ultra) and The Division Resurgence (Galaxy S24 Ultra). Each one also sets the matching CPU, GPU, system properties and a 120 Hz screen.
+*   They are marked **To try**, because nobody has confirmed them yet. **Activate all** leaves them out: open the game's menu in the Library and tap Activate. Tell us which ones work.
+
 ## v0.1.1
 *The CPU you pick now shows everywhere, fewer traces of the real phone, and a faster WebUI.*
 
