@@ -69,7 +69,7 @@ test('the editor keeps every field it had, inside the five groups',()=>{const sr
   assert.equal(form.split(`id="${id}"`).length,2,id);
  assert.match(form,/novalidate/,'a required field inside a closed group would block Save without a word');});
 test('every text of the new screens exists in the 8 languages',()=>{
- const used=new Set();for(const f of ['device-page.js','modals.js','library.js','apppicker.js'])for(const m of fs.readFileSync('webroot/js/'+f,'utf8').matchAll(/['"`:]((?:dp|de)_[a-z_]+)/g))used.add(m[1]);
+ const used=new Set();for(const f of ['device-page.js','modals.js','library.js','apppicker.js','spoof-groups.js'])for(const m of fs.readFileSync('webroot/js/'+f,'utf8').matchAll(/['"`:]((?:dp|de|pk)_[a-z_]+)/g))used.add(m[1]);
  assert.ok(used.size>25,String(used.size));
  for(const lang of fs.readdirSync('webroot/js/lang')){const t={};vm.runInNewContext(fs.readFileSync('webroot/js/lang/'+lang,'utf8'),{I18N:{register:(_,o)=>Object.assign(t,o)},window:{}});
   for(const k of used)assert.ok(typeof t[k]==='string'&&t[k].trim(),lang+' '+k);}});

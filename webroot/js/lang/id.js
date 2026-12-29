@@ -503,7 +503,7 @@ I18N.register('id', {
   act_activate_untested: "Pilihan terbaik untuk membuka opsi FPS dan grafis. Belum ada yang mengonfirmasi",
   // device page (dp_) and device editor (de_)
   dp_games: "Game",
-  dp_play: "Main",
+  dp_play: "Buka",
   dp_add_games: "Tambah game",
   dp_add_n: "Tambah ({n})",
   dp_added: "Game ditambahkan: {n}",
@@ -538,4 +538,10 @@ I18N.register('id', {
   de_android_keep: "Versi ponsel Anda, tidak berubah",
   de_android_sum_bad: "Versinya tidak cocok",
   de_android_bad: "Fingerprint menyebut Android {v}. Game yang membandingkan keduanya bisa mengetahuinya.",
+  // package editor and cards
+  pk_screen: "Layar dan performa",
+  pk_looks: "Terlihat sebagai",
+  pk_options: "Opsi",
+  pk_pick_app: "Pilih aplikasi",
+  pk_activate: "Aktifkan",
 });

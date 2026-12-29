@@ -503,7 +503,7 @@ I18N.register('th', {
   act_activate_untested: "ตัวเลือกที่ดีที่สุดเพื่อปลดล็อก FPS และกราฟิก ยังไม่มีใครยืนยัน",
   // device page (dp_) and device editor (de_)
   dp_games: "เกม",
-  dp_play: "เล่น",
+  dp_play: "เปิด",
   dp_add_games: "เพิ่มเกม",
   dp_add_n: "เพิ่ม ({n})",
   dp_added: "เพิ่มเกมแล้ว: {n}",
@@ -538,4 +538,10 @@ I18N.register('th', {
   de_android_keep: "เวอร์ชันของโทรศัพท์คุณ ไม่เปลี่ยน",
   de_android_sum_bad: "เวอร์ชันไม่ตรงกัน",
   de_android_bad: "Fingerprint ระบุ Android {v} เกมที่เทียบทั้งสองค่าอาจสังเกตเห็นได้",
+  // package editor and cards
+  pk_screen: "หน้าจอและประสิทธิภาพ",
+  pk_looks: "แสดงเป็น",
+  pk_options: "ตัวเลือก",
+  pk_pick_app: "เลือกแอป",
+  pk_activate: "เปิดใช้",
 });

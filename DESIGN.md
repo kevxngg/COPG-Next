@@ -27,3 +27,5 @@ User correction: show the complete phone image with object-fit:contain; no half-
 - Values a profile leaves empty are shown as unchanged, never as simulated.
 - Long forms are grouped (`.egroup`): closed by default, each group summed up in one line, and a group with something to fix opens by itself. Cancel and Save sit in a fixed bar (`.edit-bar`).
 - While another sheet is over the page, the page is dimmed and a tap on it only closes that sheet.
+- The app editor follows the same order as the decision: the app, the device it is seen as, then its options (`js/spoof-groups.js`). A group with something on says it in the accent colour.
+- An app card shows name, device and one line of options in words, not chips; Open or Activate appears only for installed apps.

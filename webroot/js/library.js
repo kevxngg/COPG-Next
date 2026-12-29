@@ -491,6 +491,8 @@ function renderPackages() {
   if (q) rows = rows.filter(p => (p.name + ' ' + p.clean).toLowerCase().includes(q));
   rows = sortPackages(rows);
 
+  const reports = window.SpoofReport ? SpoofReport.latest() : {}, sameName = new Map();
+  for (const p of pkgs) sameName.set(p.name, (sameName.get(p.name) || 0) + 1);
   const generation = ++LibraryPaint.generation;
   if (window.Icons && Icons.release) Icons.release(list);
   const settle = holdScroll(list);
@@ -506,21 +508,17 @@ function renderPackages() {
     card.innerHTML = `
       <div class="package-card__icon" data-icon></div>
       <div class="package-card__info">
-        <div class="package-card__device"></div>
         <div class="package-card__name"></div>
-        <div class="package-card__pkg"></div>
-        <div class="package-card__chips"></div>
+        <div class="package-card__device"></div>
+        <div class="package-card__opts"></div>
       </div>
       <div class="card-actions">
         <button class="card-btn card-btn--more" aria-label="${I18N.t('act_more')}">${SVG_MORE}</button>
       </div>`;
     card.querySelector('.package-card__name').textContent = pkg.name;
     card.querySelector('.package-card__name').title = pkg.name;
-    card.querySelector('.package-card__pkg').textContent = pkg.clean;
-    card.querySelector('.package-card__pkg').title = pkg.clean;
 
-    // Dim text ABOVE the name (same slot/style as the device model): the device
-    // name for device packages, or the spoof type for cpu_only / blocked.
+    // Under the name: the device it is seen as, or what kind of entry it is.
     const devEl = card.querySelector('.package-card__device');
     let aboveText = '';
     if (pkg.type === 'device')        aboveText = pkg.deviceName || '';
@@ -528,45 +526,36 @@ function renderPackages() {
     else if (pkg.type === 'blocked')  aboveText = I18N.t('pkgtype_blocked');    // "Block CPU Spoof"
     else if (pkg.type === 'environment') aboveText = I18N.t('env_profile');
     else if (pkg.type === 'catalog') aboveText = pkg.deviceName || I18N.t('catalog_available');
+    if (sameName.get(pkg.name) > 1) aboveText = [aboveText, pkg.clean].filter(Boolean).join(' · ');   // two regional editions: tell them apart
     if (aboveText) { devEl.textContent = aboveText; devEl.title = aboveText; }
     else devEl.remove();
 
-    // chips: tags + installed (type now shown above the name, not as a chip)
-    const chips = card.querySelector('.package-card__chips');
-    if(pkg.type==='catalog'){chips.appendChild(chip('chip--tweak',I18N.t('catalog_inactive')));if(pkg.untested)chips.appendChild(chip('chip--tweak',I18N.t('catalog_untested')));}
-    if (pkg.with_cpu) {
-      // The chip drops the maker ("Snapdragon 8 Elite Extreme Gen 6") so the generation still fits; full name in the tooltip.
-      const full = pkg.cpuModel ? COPG.cpuModelName(pkg.cpuModel) : '';
-      const c = chip('chip--withcpu', full ? full.replace(/^(Qualcomm|MediaTek|HiSilicon|Xiaomi) /, '') : I18N.t('tag_withcpu'));
-      if (full) c.title = full;
-      chips.appendChild(c);
+    // One quiet line with what it changes; catalog games say they are not on yet.
+    const opts = pkg.type === 'catalog'
+      ? [{ key: 'catalog_inactive' }, ...(pkg.untested ? [{ key: 'catalog_untested' }] : [])]
+      : COPG.gameOptions(pkg);
+    if (pkg.type === 'environment' && !opts.length) opts.push({ key: 'env_off' });
+    const optsEl = card.querySelector('.package-card__opts');
+    optsEl.textContent = opts.map(o => o.text || I18N.t(o.key)).join(' · ');
+    const installed = set.has(pkg.clean);
+    // Only bad news from the last spoof report: it needs a look.
+    const state = installed && pkg.type === 'device' ? DevicePage.gameState(reports[pkg.clean], true) : null;
+    if (state && state.kind === 'warn') optsEl.after(DevicePage.stateNode(state));
+    if (installed && (pkg.type !== 'catalog' || pkg.deviceKey)) {
+      const go = document.createElement('button');
+      go.type = 'button'; go.className = 'game-row__play package-card__go';
+      const label = I18N.t(pkg.type === 'catalog' ? 'pk_activate' : 'dp_play');
+      go.textContent = label; go.setAttribute('aria-label', `${label}: ${pkg.name}`);
+      go.addEventListener('click', e => { e.stopPropagation(); if (pkg.type === 'catalog') activateCatalogApps([pkg.clean]); else DevicePage.play(pkg, go); });
+      card.querySelector('.card-actions').prepend(go);
     }
-    if (pkg.gpuModel) {
-      // Known model → "Adreno 840"; a key the manifest no longer has → plain "GPU" (raw key in the tooltip).
-      const full = COPG.gpuModelName(pkg.gpuModel);
-      const c = chip('chip--withcpu', full && full !== pkg.gpuModel ? full.split(' (')[0] : I18N.t('tag_gpu'));
-      c.title = full || pkg.gpuModel;
-      chips.appendChild(c);
-    }
-    if (pkg.blocked)     chips.appendChild(chip('chip--blocked', I18N.t('tag_block')));
-    if (pkg.cow)         chips.appendChild(chip('chip--cow', I18N.t('tag_cow')));
-    // tweak tags — muted shared style so they read as a group, not as loud as spoof chips
-    if (pkg.dnd)         chips.appendChild(chip('chip--tweak', I18N.t('tag_dnd')));
-    if (pkg.dab)         chips.appendChild(chip('chip--tweak', I18N.t('tag_dab')));
-    if (pkg.kso)         chips.appendChild(chip('chip--tweak', I18N.t('tag_kso')));
-    if (pkg.nolog)       chips.appendChild(chip('chip--tweak', I18N.t('tag_nolog')));
-    if (set.has(pkg.clean)) chips.appendChild(chip('chip--installed', I18N.t('badge_installed')));
-    for(const [key,label] of [['sim','env_sim'],['location','env_location'],['region','env_region']]) {
-      if(pkg.environment?.[key]?.enabled)chips.appendChild(chip('chip--tweak',I18N.t(label)));
-    }
-    if(pkg.type==='environment'&&!['sim','location','region'].some(k=>pkg.environment?.[k]?.enabled))chips.appendChild(chip('chip--tweak',I18N.t('env_off')));
 
     // lazy icon
     if (window.Icons) Icons.load(card.querySelector('[data-icon]'), pkg.clean, pkg.name);
 
     card.querySelector('.card-btn--more').addEventListener('click', e => {
       e.stopPropagation(); spawnRipple(e, card);
-      AppActions.open(pkg, { installed: set.has(pkg.clean), onEdit: () => openPackageEditor(pkg), onRemove: pkg.type === 'catalog' ? null : () => askRemovePackage(pkg) });
+      AppActions.open(pkg, { installed, onEdit: () => openPackageEditor(pkg), onRemove: pkg.type === 'catalog' ? null : () => askRemovePackage(pkg) });
     });
     card.addEventListener('click', e => { spawnRipple(e, card); openPackageEditor(pkg); });
     return card;

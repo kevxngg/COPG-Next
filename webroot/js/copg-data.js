@@ -943,6 +943,20 @@
     if (names[cleanName]) delete names[cleanName];
   }
 
+  /* What one entry changes, as short words for its card: { text } is ready, { key } is a
+     translation key. What decides the game's options goes first. */
+  function gameOptions(row) {
+    const out = [], tw = row.tweaks || {}, add = (on, item) => { if (on) out.push(item); };
+    add(row.with_cpu, row.cpuModel ? { text: cpuShort(row.cpuModel) } : { key: 'tag_withcpu' });
+    add(row.gpuModel, gpuModelName(row.gpuModel) !== row.gpuModel ? { text: gpuShort(row.gpuModel) } : { key: 'tag_gpu' });
+    add(row.blocked, { key: 'tag_block' });
+    add(tw.refresh, { text: tw.refresh + ' Hz' });
+    add(tw.ram, { text: tw.ram + ' GB RAM' });
+    for (const k of ['cow', 'dnd', 'dab', 'kso', 'nolog']) add(row[k], { key: 'tag_' + k });
+    for (const k of ['sim', 'location', 'region']) add(row.environment?.[k]?.enabled, { key: 'env_' + k });
+    return out;
+  }
+
   /* Device page > Add games: puts apps on a device with its CPU and GPU. An app that was
      on another device moves and keeps its other options; a new one starts from its catalog
      options, or COW. Returns { added, moved }. */
@@ -2110,7 +2124,7 @@
     // selectors
     listDevices, listPackages, counts, nameFor, locate, deviceNameExists,
     setPackageCatalog,loadPackageCatalog,mergeCatalogConfig,activateCatalog,catalogPackages,catalogEditorDefaults,deviceCpuOf,deviceGpuOf,deviceHardwareSwitch,
-    hardwareOf, chipName, cpuShort, gpuShort, chipKeys, chipFields, followChip, fingerprintAndroid, androidMismatch, addGames,
+    hardwareOf, chipName, cpuShort, gpuShort, chipKeys, chipFields, followChip, fingerprintAndroid, androidMismatch, addGames, gameOptions,
     parseProps,normalizeProps,validExactAndroidId,
     // mutations
     upsertDevice, deleteDevice, upsertPackage, deletePackage, exportDevice, parseSharedDevice, importDevice,

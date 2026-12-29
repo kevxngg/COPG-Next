@@ -3,7 +3,7 @@
    modals.js owns the form (fields, load, validation, save). This file opens and
    closes its five groups, sums each one up in a line, fills the chip fields from a
    list and points out an Android version that contradicts the fingerprint.
-   window.DeviceEditor = { reset(isNew), reveal(el) }
+   window.DeviceEditor = { reset(isNew), reveal(el), setOpen(group, open) } — the last two serve any .egroup
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 (function (w) {
   const $e = id => document.getElementById(id);
@@ -81,5 +81,5 @@
     a.dispatchEvent(new Event('input', { bubbles: true }));   // fills the SDK too
   });
 
-  w.DeviceEditor = { reset, reveal };
+  w.DeviceEditor = { reset, reveal, setOpen };
 })(window);

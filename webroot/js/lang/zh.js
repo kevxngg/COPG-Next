@@ -503,7 +503,7 @@ I18N.register('zh', {
   act_activate_untested: "最有可能解锁帧率和画质选项的机型，尚未有人确认",
   // device page (dp_) and device editor (de_)
   dp_games: "游戏",
-  dp_play: "开始",
+  dp_play: "打开",
   dp_add_games: "添加游戏",
   dp_add_n: "添加（{n}）",
   dp_added: "已添加游戏：{n}",
@@ -538,4 +538,10 @@ I18N.register('zh', {
   de_android_keep: "你手机的版本，未更改",
   de_android_sum_bad: "版本不一致",
   de_android_bad: "指纹显示为 Android {v}。同时比较两者的游戏可能会发现。",
+  // package editor and cards
+  pk_screen: "屏幕与性能",
+  pk_looks: "显示为",
+  pk_options: "选项",
+  pk_pick_app: "选择应用",
+  pk_activate: "启用",
 });

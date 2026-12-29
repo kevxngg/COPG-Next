@@ -503,7 +503,7 @@ I18N.register('de', {
   act_activate_untested: "Beste Wahl, um FPS- und Grafikoptionen freizuschalten. Noch von niemandem bestätigt",
   // device page (dp_) and device editor (de_)
   dp_games: "Spiele",
-  dp_play: "Spielen",
+  dp_play: "Öffnen",
   dp_add_games: "Spiele hinzufügen",
   dp_add_n: "Hinzufügen ({n})",
   dp_added: "Hinzugefügte Spiele: {n}",
@@ -538,4 +538,10 @@ I18N.register('de', {
   de_android_keep: "Version deines Handys, unverändert",
   de_android_sum_bad: "Die Version passt nicht",
   de_android_bad: "Der Fingerprint nennt Android {v}. Ein Spiel, das beides vergleicht, kann es bemerken.",
+  // package editor and cards
+  pk_screen: "Bildschirm und Leistung",
+  pk_looks: "Erscheint als",
+  pk_options: "Optionen",
+  pk_pick_app: "App auswählen",
+  pk_activate: "Aktivieren",
 });

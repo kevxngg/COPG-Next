@@ -503,7 +503,7 @@ I18N.register('ar', {
   act_activate_untested: "أفضل خيار لإظهار خيارات FPS والرسوميات. لم يؤكده أحد بعد",
   // device page (dp_) and device editor (de_)
   dp_games: "الألعاب",
-  dp_play: "العب",
+  dp_play: "فتح",
   dp_add_games: "إضافة ألعاب",
   dp_add_n: "إضافة ({n})",
   dp_added: "الألعاب المضافة: {n}",
@@ -538,4 +538,10 @@ I18N.register('ar', {
   de_android_keep: "إصدار هاتفك دون تغيير",
   de_android_sum_bad: "الإصدار غير مطابق",
   de_android_bad: "البصمة تشير إلى Android {v}. قد تلاحظ ذلك لعبة تقارن بينهما.",
+  // package editor and cards
+  pk_screen: "الشاشة والأداء",
+  pk_looks: "يظهر كأنه",
+  pk_options: "الخيارات",
+  pk_pick_app: "اختر تطبيقًا",
+  pk_activate: "تفعيل",
 });

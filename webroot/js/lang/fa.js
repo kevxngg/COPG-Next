@@ -504,7 +504,7 @@ I18N.register('fa', {
   act_activate_untested: "بهترین گزینه برای باز کردن تنظیمات FPS و گرافیک. هنوز کسی آن را تأیید نکرده",
   // device page (dp_) and device editor (de_)
   dp_games: "بازی‌ها",
-  dp_play: "اجرا",
+  dp_play: "باز کردن",
   dp_add_games: "افزودن بازی",
   dp_add_n: "افزودن ({n})",
   dp_added: "بازی‌های افزوده‌شده: {n}",
@@ -539,4 +539,10 @@ I18N.register('fa', {
   de_android_keep: "نسخه گوشی شما، بدون تغییر",
   de_android_sum_bad: "نسخه هم‌خوان نیست",
   de_android_bad: "اثر انگشت Android {v} را نشان می‌دهد. بازی‌ای که این دو را مقایسه کند ممکن است متوجه شود.",
+  // package editor and cards
+  pk_screen: "نمایشگر و کارایی",
+  pk_looks: "دیده می‌شود به‌عنوان",
+  pk_options: "گزینه‌ها",
+  pk_pick_app: "یک برنامه انتخاب کنید",
+  pk_activate: "فعال‌سازی",
 });

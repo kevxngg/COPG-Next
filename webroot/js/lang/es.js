@@ -668,7 +668,7 @@ I18N.register('es', {
   font_figtree: "Figtree",
   // device page (dp_) and device editor (de_)
   dp_games: "Juegos",
-  dp_play: "Jugar",
+  dp_play: "Abrir",
   dp_add_games: "Añadir juegos",
   dp_add_n: "Añadir ({n})",
   dp_added: "Juegos añadidos: {n}",
@@ -703,4 +703,10 @@ I18N.register('es', {
   de_android_keep: "La versión de tu teléfono, sin cambios",
   de_android_sum_bad: "La versión no coincide",
   de_android_bad: "El fingerprint dice Android {v}. Un juego que compare los dos puede notarlo.",
+  // package editor and cards
+  pk_screen: "Pantalla y rendimiento",
+  pk_looks: "Se ve como",
+  pk_options: "Opciones",
+  pk_pick_app: "Elige una app",
+  pk_activate: "Activar",
 });

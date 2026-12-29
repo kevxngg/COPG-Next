@@ -4,7 +4,7 @@
    and can be played with the profile; tapping it opens its options (AppActions).
    Also holds the device's ⋮ menu (edit, share, delete), used by the cards too.
    gameState() and compareRows() are pure so tests can feed them data.
-   window.DevicePage = { open, close, refresh, follow, menu }
+   window.DevicePage = { open, close, refresh, follow, menu, play, stateNode }
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 (function (w) {
   const t = (k, vars) => Object.entries(vars || {}).reduce((s, [n, v]) => s.replace(`{${n}}`, () => v), I18N.t(k));
@@ -240,5 +240,5 @@
     try { await COPG.getGpuModels(); paint(); } catch (_) { /* the short key stays */ }
   }
 
-  w.DevicePage = { open, close, refresh, follow, menu, gameState, compareRows };
+  w.DevicePage = { open, close, refresh, follow, menu, play, stateNode, gameState, compareRows };
 })(window);

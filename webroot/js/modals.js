@@ -153,7 +153,7 @@
     </div>
 
     <!-- PACKAGE MODAL -->
-    <div class="bottom-sheet sheet--form" id="packageModal" role="dialog" aria-modal="true">
+    <div class="bottom-sheet sheet--form sheet--full" id="packageModal" role="dialog" aria-modal="true">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <span class="sheet-header__title" id="packageModalTitle" data-i18n="pkg_add_title">Add Package</span>
@@ -161,7 +161,16 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <form class="sheet-body form-body" id="packageForm" autocomplete="off">
+      <form class="form-body edit-form" id="packageForm" autocomplete="off" novalidate>
+        <div class="edit-scroll">
+        <div class="egroups">
+          <section class="egroup" data-group="app">
+            <button type="button" class="egroup__head" aria-expanded="false" aria-controls="pkBody_app">
+              <span class="egroup__icon pk-icon" id="pkAppIcon"></span>
+              <span class="egroup__text"><span class="egroup__title" id="pkAppName"></span><span class="egroup__sum" id="pkAppId"></span></span>
+              <svg class="egroup__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="egroup__body" id="pkBody_app" hidden>
         <label class="field"><span class="field__label" data-i18n="pkg_f_package">Package Name</span>
           <div class="field-with-btn">
             <input class="field__input field__input--mono" id="pfPackage" type="text" required placeholder="com.example.app" />
@@ -179,15 +188,19 @@
             <button type="button" class="seg__opt"        data-type="blocked"   data-i18n="pkgtype_blocked">Blocked</button>
           </div>
         </div>
+            </div>
+          </section>
+        </div>
 
-        <div class="field" id="pfDeviceField"><span class="field__label" data-i18n="pkg_f_device">Device Profile</span>
-          <button type="button" class="field__input field__picker" id="pfDevice" data-i18n-attr="aria-label:pkg_f_device" aria-label="Device Profile">
-            <span class="field__picker-text is-placeholder" id="pfDeviceText" data-i18n="pkg_pick_device">Choose a device…</span>
-            <svg class="field__picker-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </button></div>
+        <div class="field pk-device" id="pfDeviceField"><span class="pk-label" id="pkDeviceLabel" data-i18n="pk_looks">Games see</span>
+          <div class="egroups"><button type="button" class="egroup__head" id="pfDevice" aria-labelledby="pkDeviceLabel pfDeviceText pkDeviceChip">
+            <span class="pk-photo" id="pkDevicePhoto" data-key="?"></span>
+            <span class="egroup__text"><span class="egroup__title is-placeholder" id="pfDeviceText" data-i18n="pkg_pick_device">Choose a device…</span><span class="egroup__sum" id="pkDeviceChip"></span></span>
+            <svg class="egroup__chev pk-next" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
+          </button></div></div>
 
         <div class="toggles" id="pfToggles">
-          <div class="toggles__head" id="pfSpoofHead" data-i18n="pkg_sec_spoofing">Spoofing</div>
+          <div class="pk-label" id="pfSpoofHead" data-i18n="pk_options">Options</div>
           <label class="trow" id="pfWithCpuRow">
             <span class="trow__label"><span data-i18n="pkg_t_withcpu">With CPU Spoofing</span>
               <span class="trow__info" role="button" tabindex="0" data-info="withcpu" data-i18n-attr="aria-label:info_aria" aria-label="What's this?">${INFO_SVG}</span></span>
@@ -325,16 +338,19 @@
         </div>
 
         <div class="env-cards" id="pfEnvCards">
-          <div class="env-cards__head"><span data-i18n="env_cards_head">SIM, location and region</span><span class="env-cards__note" data-i18n="env_cards_note">Android 12+ · saved separately</span></div>
-          ${ENV_CARD('sim', 'env_sim', '<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 11h6v6H9z"/>')}
+          <div class="env-cards__head"><span class="pk-label" data-i18n="env_cards_head">SIM, location and region</span><span class="env-cards__note" data-i18n="env_cards_note">Android 12+ · saved separately</span></div>
+          <div class="egroups">${ENV_CARD('sim', 'env_sim', '<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 11h6v6H9z"/>')}
           ${ENV_CARD('location', 'env_location', '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')}
-          ${ENV_CARD('region', 'env_region', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}
+          ${ENV_CARD('region', 'env_region', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}</div>
         </div>
 
-        <div class="form-error" id="pfError" hidden></div>
-        <div class="form-buttons">
-          <button type="button" class="btn btn--ghost" data-close="packageModal" data-i18n="btn_cancel">Cancel</button>
-          <button type="submit" class="btn btn--primary" data-i18n="btn_save">Save</button>
+        </div>
+        <div class="edit-bar">
+          <div class="form-error" id="pfError" hidden></div>
+          <div class="form-buttons">
+            <button type="button" class="btn btn--ghost" data-close="packageModal" data-i18n="btn_cancel">Cancel</button>
+            <button type="submit" class="btn btn--primary" data-i18n="btn_save">Save</button>
+          </div>
         </div>
       </form>
     </div>
@@ -418,6 +434,7 @@
     span.textContent = msg;
     field.appendChild(span);
     if (w.DeviceEditor) DeviceEditor.reveal(field);   // a closed group must not hide the reason
+    if (field.closest('form')?.querySelector('.field--error') === field) field.scrollIntoView({ block: 'center' });
   }
   function clearFieldError(inputEl) {
     const field = inputEl.closest('.field') || inputEl.parentNode;
@@ -595,7 +612,7 @@
     for (const [, el] of Object.entries(fields)) {
       if (!el.value.trim()) { markError(el, I18N.t('msg_required')); bad = true; }
     }
-    if (bad) { form.querySelector('.field--error')?.scrollIntoView({ block: 'center' }); return; }
+    if (bad) return;
 
     const name = fields.name.value.trim();
     const model = fields.model.value.trim();
@@ -659,6 +676,7 @@
       text.dataset.i18n = devs.length ? 'pkg_pick_device' : 'pkg_no_devices';
     }
     clearFieldError(btn);
+    w.SpoofGroups?.refresh();
     syncAidAvail();                              // AID toggle depends on the chosen device's seed
   }
   // kept name for the existing call sites (preselect on open/edit)
@@ -732,7 +750,7 @@
     });
     if (next.cpu !== null) { $m('#pfWithCpu').checked = !!next.cpu; setCpuSelection(next.cpu); syncCpuPick(); }
     // Programmatic changes fire no 'change' event: recount the groups (the Hardware badge) once done.
-    Promise.resolve(next.gpu !== null ? setGpu(next.gpu) : null).then(() => w.SpoofGroups?.refresh(false));
+    Promise.resolve(next.gpu !== null ? setGpu(next.gpu) : null).then(() => w.SpoofGroups?.refresh());
   }
   // CPU spoof is opt-in (v4.7.3): "With CPU Spoofing" mounts the fake cpuinfo,
   // "Block CPU" unmounts it (forces real cpuinfo even if a global mount leaked).
@@ -756,7 +774,7 @@
   }
   $m('#pfCpuModel').addEventListener('click', () => {
     if (!w.CpuPicker) return;
-    CpuPicker.open($m('#pfCpuModel').dataset.cpuKey || '', sel => setCpuSelection(sel.key));
+    CpuPicker.open($m('#pfCpuModel').dataset.cpuKey || '', sel => { setCpuSelection(sel.key); w.SpoofGroups?.refresh(); });
   });
 
   // COW Prop Spoof is stealth (per-process copy-on-write prop edit, module
@@ -833,6 +851,7 @@
     $m('#pfAidExact').value=pkg?.androidId||'';
     editingPkg = pkg&&!pkg.catalog ? { clean: pkg.clean, type: pkg.type, deviceKey: pkg.deviceKey } : null;
     $m('#packageModalTitle').textContent = I18N.t(pkg&&!pkg.catalog ? 'pkg_edit_title' : 'pkg_add_title');
+    form.dataset.kind = pkg&&pkg.catalog ? I18N.t('catalog_inactive') : '';
 
     if (pkg) {
       $m('#pfPackage').value = pkg.clean;
@@ -875,6 +894,7 @@
     syncAidAvail();                             // final gate after checkboxes are set
     syncCpuPick();
     refreshEnvCards();
+    w.SpoofGroups?.reset(!pkg);
     openModal('packageModal');
   }
 
@@ -973,11 +993,13 @@
     $m('#pfGpuModel').dataset.gpuKey = key || '';
     $m('#pfGpuModelText').textContent = gpu;
     $m('#pfGpuHint').textContent = soc;
+    w.SpoofGroups?.refresh();
   }
   async function setGpu(key) {
     const models = await COPG.getGpuModels();
     showGpu(key || (models[0] ? models[0].key : ''), models);
     $m('#pfGpu').checked = !!key; syncGpu();
+    w.SpoofGroups?.refresh();
   }
   $m('#pfGpu').addEventListener('change', syncGpu);
   $m('#pfGpuModel').addEventListener('click', () => {
@@ -1213,8 +1235,9 @@
     w.AppPicker.open(app => {
       $m('#pfPackage').value = app.pkg;
       if (app.label) $m('#pfName').value = app.label;
-      $m('#pfPackage').closest('.field')?.classList.remove('field--error');
+      clearFieldError($m('#pfPackage'));
       refreshEnvCards();
+      if (w.SpoofGroups) { SpoofGroups.refresh(); SpoofGroups.paintApp(); DeviceEditor.setOpen($m('#pkBody_app').parentNode, false); }
     });
   });
 

@@ -101,3 +101,41 @@ body:has(.bottom-sheet.open:not(.device-page)) .device-page::after { content:'';
 .app-row__pkg--note { font-family:var(--font-sans); font-size:.74rem; color:var(--text-secondary); }
 .picker-add[hidden] { display:none; }
 @media (prefers-reduced-motion:reduce) { .egroup__chev, .game-row__play { transition:none; } }
+
+/* ── Package editor ── */
+.pk-label { display:block; margin:0 4px 8px; font-size:.95rem; font-weight:650; letter-spacing:0; text-transform:none; color:var(--text-primary); }
+.pk-device { margin:22px 0 0; gap:0; }
+.pk-icon { width:44px; height:44px; overflow:hidden; }
+.pk-icon .app-icon-img { width:100%; height:100%; display:block; object-fit:cover; }
+.pk-photo { width:44px; height:48px; flex-shrink:0; display:grid; place-items:center; color:var(--accent-primary); }
+.pk-next { color:var(--text-secondary); }
+[dir="rtl"] .pk-next { transform:scaleX(-1); }
+#pfDevice .is-placeholder { color:var(--accent-primary); }
+#pfDevice .egroup__sum:empty { display:none; }
+.pk-device.field--error .egroups { border-color:var(--accent-danger); }
+.pk-device .field-msg { margin:6px 4px 0; font-size:.78rem; }
+#packageForm .toggles { margin:22px 0 0; border:0; background:none; border-radius:0; overflow:visible; }
+#packageForm .tfilter { margin:0 0 10px; min-height:44px; }
+.egroup__sum.is-on { color:var(--accent-primary); }
+.egroup[hidden] { display:none; }
+.egroup__body--rows { padding:0; border-top:1px solid var(--glass-border); }
+#packageForm .env-cards { margin:22px 0 0; gap:0; }
+#packageForm .env-cards__head { align-items:baseline; margin:0; letter-spacing:0; text-transform:none; }
+#packageForm .env-cards__note { font-size:.75rem; text-align:end; }
+#packageForm .env-card { min-height:68px; padding:10px 14px; border:0; border-radius:0; background:transparent; }
+#packageForm .env-card + .env-card { border-top:1px solid var(--glass-border); }
+#packageForm .env-card:active { transform:none; background:var(--bg-surface-2); }
+#packageForm .env-card__icon { width:40px; height:40px; border-radius:12px; background:var(--bg-surface-2); color:var(--accent-primary); }
+#packageForm .env-card__title { font-size:.92rem; }
+#packageForm .env-card__sum { font-size:.8rem; }
+
+/* ── Package cards ── */
+.package-card { align-items:center; }
+.package-card__name { margin-bottom:1px; }
+#packageList .package-card__device { font-size:.78rem; font-weight:500; line-height:1.35; letter-spacing:0; text-transform:none; color:var(--text-secondary); white-space:normal; overflow-wrap:anywhere; }
+.package-card__opts { font-size:.75rem; line-height:1.4; color:var(--text-secondary); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.package-card__opts:empty { display:none; }
+.package-card .game-state { margin-top:3px; }
+.package-card .card-actions { align-items:center; }
+.package-card__go { margin-inline-end:0; padding:0 14px; }
+@media (max-width:360px) { .package-card .card-actions { flex-direction:row; } }

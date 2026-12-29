@@ -669,7 +669,7 @@ I18N.register('en', {
   font_figtree: "Figtree",
   // device page (dp_) and device editor (de_)
   dp_games: "Games",
-  dp_play: "Play",
+  dp_play: "Open",
   dp_add_games: "Add games",
   dp_add_n: "Add ({n})",
   dp_added: "Games added: {n}",
@@ -704,4 +704,10 @@ I18N.register('en', {
   de_android_keep: "Your phone's version, unchanged",
   de_android_sum_bad: "The version does not match",
   de_android_bad: "The fingerprint says Android {v}. A game that compares both can notice.",
+  // package editor and cards
+  pk_screen: "Screen and performance",
+  pk_looks: "Seen as",
+  pk_options: "Options",
+  pk_pick_app: "Choose an app",
+  pk_activate: "Activate",
 });

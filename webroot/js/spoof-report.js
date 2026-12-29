@@ -502,6 +502,7 @@
       const raw = parsed.log.map(l => `${l.tag}: ${l.msg}`).join('\n');
       saveReport(current.clean, result, raw);
       if (w.DevicePage) DevicePage.refresh();
+      if (typeof LibraryPaint !== 'undefined') { LibraryPaint.packages = ''; scheduleLibraryRepaint(); }   // its card shows problems
       showSaved(historyOf(current.clean)[0], 0);
       btn.textContent = t('rep_again');
     } catch (e) {
