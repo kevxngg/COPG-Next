@@ -9,7 +9,7 @@ on:
         required: true
         default: false
       upload_to_telegram:
-        description: 'Post the ZIP to the Telegram channel? (skipped if the TELEGRAM_TOKEN / TELEGRAM_CHAT_ID secrets are not set)'
+        description: 'Post the ZIP to the Telegram channel and group? (skipped if the TELEGRAM_TOKEN secret is not set)'
         type: boolean
         required: true
         default: true
@@ -383,9 +383,8 @@ jobs:
           async def send_notification():
               try:
                   bot_token = os.getenv('TELEGRAM_TOKEN')
-                  chat_raw = os.getenv('TELEGRAM_CHAT_ID').strip()
-                  # Numeric id (-100…) for private channels, or @username for public ones.
-                  chat_id = int(chat_raw) if re.fullmatch(r'-?\d+', chat_raw) else chat_raw
+                  # Numeric ids (-100…) for private chats, or @username for public ones.
+                  chats = [int(c) if re.fullmatch(r'-?\d+', c) else c for c in os.getenv('TELEGRAM_CHATS').split()]
                   zip_name = os.getenv('ZIP_NAME')
                   title = os.getenv('TITLE')
                   version = os.getenv('VERSION')
@@ -465,17 +464,26 @@ jobs:
 
                   message += f"🔗 [View Workflow Run]({workflow_url})"
 
-                  await client.send_file(
-                      chat_id,
-                      file=zip_name,
-                      caption=message,
-                      thumb=os.getenv('THUMBNAIL_PATH'),
-                      parse_mode='markdown'
-                  )
-                  print(f"✅ Message sent successfully!")
+                  failed = []
+                  for chat in chats:
+                      # If one chat fails, the others still get their post
+                      try:
+                          await client.send_file(
+                              chat,
+                              file=zip_name,
+                              caption=message,
+                              thumb=os.getenv('THUMBNAIL_PATH'),
+                              parse_mode='markdown'
+                          )
+                          print(f"✅ Posted to {chat}")
+                      except Exception as e:
+                          failed.append(chat)
+                          print(f"❌ {chat}: {e}")
                   if telegraph_url:
                       print(f"📄 Changelog published at: {telegraph_url}")
                   await client.disconnect()
+                  if failed:
+                      exit(1)
               except Exception as e:
                   print(f"❌ Failed to send notification: {e}")
                   exit(1)
@@ -487,7 +495,7 @@ jobs:
         if: github.event.inputs.upload_to_telegram == 'true'
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_CHATS: '@kevin_lab @copgnext'
           ZIP_NAME: ${{ env.ZIP_NAME }}
           THUMBNAIL_PATH: icon_thumb.jpg
           TITLE: ${{ github.event.inputs.title || 'New COPG Next build' }}
@@ -498,8 +506,8 @@ jobs:
           COMMIT: ${{ github.sha }}
           CHANGELOG: ${{ env.CHANGELOG }}
         run: |
-          if [ -z "$TELEGRAM_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "::warning::TELEGRAM_TOKEN or TELEGRAM_CHAT_ID secret is not set, so nothing was posted to Telegram."
+          if [ -z "$TELEGRAM_TOKEN" ]; then
+            echo "::warning::The TELEGRAM_TOKEN secret is not set, so nothing was posted to Telegram."
             exit 0
           fi
           python3 send_telegram.py
