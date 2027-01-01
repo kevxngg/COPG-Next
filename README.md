@@ -21,6 +21,7 @@ Open-source engine · Per-app only · No reboot · Managed from a WebUI.**
 <a href="https://kevxngg.github.io/copg-next-site/webui/"><img src="https://img.shields.io/badge/📖_Guide-1f2937?style=for-the-badge" alt="WebUI guide" /></a>
 <a href="#-faq"><img src="https://img.shields.io/badge/❓_FAQ-1f2937?style=for-the-badge" alt="FAQ" /></a>
 <a href="https://github.com/kevxngg/COPG-Next/issues"><img src="https://img.shields.io/badge/🐞_Report_a_bug-1f2937?style=for-the-badge" alt="Issues" /></a>
+<a href="https://t.me/copgnext"><img src="https://img.shields.io/badge/Join_on_Telegram-1f2937?style=for-the-badge&logo=telegram&logoColor=white" alt="Join on Telegram" /></a>
 
 </div>
 
